@@ -121,7 +121,7 @@ class RepondreQuestionWebTest {
         repondre("{\"idQuestion\": 1001, \"liens\": [{\"gauche\": 1000, \"droite\": 1000}]}")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("QUESTION_CLOSE"))
-                .andExpect(jsonPath("$.error").value("Cette session est terminée."));
+                .andExpect(jsonPath("$.error").value("Cette question n'attend plus de réponse."));
     }
 
     @Test
@@ -129,7 +129,30 @@ class RepondreQuestionWebTest {
         jdbc.sql("UPDATE session_quiz SET etat = 'CLOTUREE' WHERE id_session = 1000").update();
         repondre("{\"idQuestion\": 1000, \"idPropositions\": [1000]}")
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("QUESTION_CLOSE"));
+                .andExpect(jsonPath("$.code").value("QUESTION_CLOSE"))
+                .andExpect(jsonPath("$.error").value("Cette session est terminée."));
+    }
+
+    @Test
+    void une_reponse_a_la_question_deja_close_par_la_minuterie_est_refusee_avec_hors_delai() throws Exception {
+        // QUIZZARD-86 : la minuterie a clos la question (échéance effacée) avant que la réponse arrive.
+        jdbc.sql("UPDATE session_quiz SET echeance_question = NULL WHERE id_session = 1000").update();
+        repondre("{\"idQuestion\": 1000, \"idPropositions\": [1000]}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("HORS_DELAI"))
+                .andExpect(jsonPath("$.error").value("Temps écoulé : réponse non prise en compte."));
+        assertThat(score()).isZero();
+    }
+
+    @Test
+    void une_reponse_avant_la_premiere_question_est_refusee_avec_seance_non_demarree() throws Exception {
+        // QUIZZARD-87 : distinct d'une séance terminée.
+        jdbc.sql("UPDATE session_quiz SET etat = 'PREPAREE', position_courante = 0, echeance_question = NULL "
+                + "WHERE id_session = 1000").update();
+        repondre("{\"idQuestion\": 1000, \"idPropositions\": [1000]}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SEANCE_NON_DEMARREE"))
+                .andExpect(jsonPath("$.error").value("Le quiz n'a pas encore commencé : attends la première question."));
     }
 
     @Test

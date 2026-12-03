@@ -441,8 +441,10 @@ Le temps de réponse est **mesuré par le serveur** ; aucun horodatage envoyé p
 | Cas (UC9) | Statut | `code` | `error` |
 |---|---|---|---|
 | Jeton absent, inconnu, remplacé ou d'une autre séance | `401` | `JETON_INVALIDE` | Ta session a expiré, rejoins le quiz à nouveau. |
-| Séance non en cours, ou question qui n'est pas la question ouverte | `409` | `QUESTION_CLOSE` | Cette session est terminée. |
-| Réponse après l'échéance (horloge du serveur) | `409` | `HORS_DELAI` | Temps écoulé : réponse non prise en compte. |
+| Séance pas encore démarrée (première question pas ouverte) | `409` | `SEANCE_NON_DEMARREE` | Le quiz n'a pas encore commencé : attends la première question. |
+| Séance terminée | `409` | `QUESTION_CLOSE` | Cette session est terminée. |
+| Séance en cours, question visée qui n'est pas celle de la position courante | `409` | `QUESTION_CLOSE` | Cette question n'attend plus de réponse. |
+| Réponse après l'échéance (horloge du serveur), que la question soit encore ouverte ou déjà close | `409` | `HORS_DELAI` | Temps écoulé : réponse non prise en compte. |
 | Réponse déjà enregistrée | `409` | `DEJA_REPONDU` | Tu as déjà répondu. |
 | Contenu incohérent avec la question | `422` | `REPONSE_INVALIDE` | Réponse incomplète, vérifie ta saisie. |
 | `idQuestion` absent | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. (`champs.idQuestion`) |

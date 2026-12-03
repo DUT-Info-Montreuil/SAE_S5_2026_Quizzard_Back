@@ -60,13 +60,12 @@ public class RepondreQuestionUseCase {
         Map<String, Object> champs = Map.of("idSession", session.idSession(), "idQuestion",
                 String.valueOf(dto.idQuestion()));
 
-        if (!session.aUneQuestionOuverte()) {
-            throw new QuestionCloseException();
-        }
-        Question question = questions.trouverParId(session.idQuestionOuverte())
-                .orElseThrow(QuestionCloseException::new);
+        Question question;
         long tempsMs;
         try {
+            session.verifierQuestionOuverte(dto.idQuestion());
+            question = questions.trouverParId(session.idQuestionOuverte())
+                    .orElseThrow(QuestionCloseException::autreQuestion);
             tempsMs = session.verifierReponseAcceptee(dto.idQuestion(), question.dureeSec(), maintenant);
         } catch (HorsDelaiException e) {
             journal.regleRefusee("reponse_hors_delai", champs);
