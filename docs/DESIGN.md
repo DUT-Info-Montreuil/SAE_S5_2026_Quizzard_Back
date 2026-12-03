@@ -68,9 +68,24 @@ libellés et, pour les points à relier, les deux colonnes mélangées.
 
 ### 3.1 Barème d'une question
 
-- `points_max` : 1000 par défaut (bornes à fixer).
+- `points_max` : 1000 par défaut, entier de 0 à 2 000 *(bornes proposées par le dossier de conception, à valider
+  avec le client ; 0 sert à une question d'échauffement)*.
 - `decroissance_temps` : si vrai, les points baissent avec le temps de réponse, façon Kahoot.
-- `points_partiels` : si vrai, une réponse partiellement juste rapporte une part des points.
+- `points_partiels` : si vrai, une réponse partiellement juste rapporte une part des points. Refusé pour une
+  `REPONSE_LIBRE`, toujours notée en tout ou rien.
+- `duree_sec` : 10 à 600 secondes *(à valider)*, ou NULL pour la durée par défaut du quiz.
+
+Le barème est paramétré par l'enseignant (UC13, `PUT /api/questions/{idQuestion}/bareme`) : objet de valeur `Bareme`
+de `features/quiz/domain`, dont la fabrique `Bareme.creer` contrôle les bornes ; la séance l'importe depuis ce
+domaine. Il reste modifiable tant qu'aucune séance du quiz n'est lancée et non terminée (état `PREPAREE` ou
+`EN_COURS`), y compris après une première séance : seuls l'énoncé et les réponses attendues sont verrouillés.
+L'enregistrement verrouille la ligne du quiz (`SELECT … FOR UPDATE`) ; le lancement d'une séance (UC7) prend le
+même verrou en premier, si bien qu'un paramétrage concurrent attend la fin du lancement puis est refusé (`409`). Ce
+n'est pas une action sensible : événement `bareme_parametre` dans les logs seulement.
+
+Reste à faire avec l'UC16 : copier au lancement le barème et la durée effective de chaque question dans une table
+`seance_question` (nouvelle migration), lue par le calcul des points et la correction, pour qu'une modification du
+barème n'ait aucun effet sur une séance lancée ou passée. D'ici là, la séance lit le barème dans `question`.
 
 ### 3.2 Formule
 

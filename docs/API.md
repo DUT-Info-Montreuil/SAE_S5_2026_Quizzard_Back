@@ -299,6 +299,7 @@ relève de l'UC4/UC5 (§3.3).
 | `DELETE` | `/api/quiz/{idQuiz}` | Ens. | M | Archiver le quiz → `204` |
 | `POST` | `/api/quiz/{idQuiz}/questions` | Ens. | M | Créer une question (voir exemple ci-dessous) → `201` |
 | `PUT` | `/api/questions/{idQuestion}` | Ens. | M | Remplacer une question ; `409` si verrouillée |
+| `PUT` | `/api/questions/{idQuestion}/bareme` | Ens. | M | **Fait (UC13).** Barème et durée de la question (détail ci-dessous) ; modifiable hors séance, même verrouillée |
 | `DELETE` | `/api/questions/{idQuestion}` | Ens. | M | Archiver une question → `204` |
 | `POST` | `/api/questions/{idQuestion}/motifs/test` | Ens. | S | Tester des motifs sur un exemple `{motifs, exemple}` → `{accepte, motifQuiAccepte}` |
 | `PUT` | `/api/questions/{idQuestion}/image` | Ens. | C | Ajouter ou remplacer l'image (PNG, JPEG, WebP) |
@@ -325,6 +326,49 @@ Exemple de création d'une question QCM :
 
 Pour `POINTS_A_RELIER`, `propositions` est remplacé par `paires: [{gauche, droite}]` ; pour `REPONSE_LIBRE`, par
 `motifs: [{motif, mode: "SIMPLE" | "REGEX"}]`.
+
+**Fait (UC13) : `PUT /api/questions/{idQuestion}/bareme`**, paramétrer le barème et la durée d'une question
+(écran E3, éléments 8 et 12, bouton « Enregistrer »). Enseignant connecté, propriétaire du cours de la question,
+jeton CSRF. Les quatre valeurs sont envoyées et enregistrées ensemble (tout ou rien) :
+
+```json
+{ "pointsMax": 1000, "decroissanceTemps": true, "pointsPartiels": false, "dureeSec": 20 }
+```
+
+| Champ | Contenu |
+|---|---|
+| `pointsMax` | Entier de 0 à 2 000, obligatoire *(bornes à valider avec le client ; 0 = question d'échauffement)* |
+| `decroissanceTemps` | Booléen, obligatoire : les points baissent avec le temps de réponse (DESIGN.md §3.2) |
+| `pointsPartiels` | Booléen, obligatoire ; toujours `false` pour une `REPONSE_LIBRE` (tout ou rien) |
+| `dureeSec` | Entier de 10 à 600, ou `null`/absent pour reprendre la durée par défaut du quiz *(bornes à valider)* |
+
+`200`, le barème enregistré, pour l'aperçu de E3 (élément 4). Route idempotente : renvoyer les mêmes valeurs ne
+change rien.
+
+```json
+{ "idQuestion": 12, "pointsMax": 1000, "decroissanceTemps": true, "pointsPartiels": false, "dureeSec": null,
+  "dureeEffectiveSec": 20, "pointsMinimumJuste": 500 }
+```
+
+`dureeEffectiveSec` est la durée appliquée en séance (celle de la question, sinon celle du quiz) ;
+`pointsMinimumJuste` les points d'une réponse juste à la dernière milliseconde (`pointsMax / 2` avec décroissance,
+`pointsMax` sans). L'aperçu affiche par exemple « Réponse juste : de 1 000 à 500 points, 20 s » sans refaire le calcul.
+
+| Cas (UC13) | Statut | `code` | `error` |
+|---|---|---|---|
+| Pas connecté | `401` | — | Vous devez être connecté. |
+| Champ obligatoire absent (`champs.<champ>`) | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. |
+| JSON illisible ou valeur qui n'est pas un entier ou un booléen | `400` | — | La requête est mal formée. |
+| Question inexistante, archivée, d'un quiz ou d'un cours archivé, ou d'un autre enseignant | `404` | `QUESTION_INTROUVABLE` | Question introuvable : rechargez l'éditeur. |
+| Une séance du quiz est lancée et pas terminée (`PREPAREE` ou `EN_COURS`) | `409` | `QUIZ_EN_SEANCE` | Ce quiz est en cours de séance : réessayez après sa clôture. |
+| Points maximum hors bornes (`champs.pointsMax`) | `422` | `BAREME_INVALIDE` | Les points maximum vont de 0 à 2 000. |
+| Points partiels pour une réponse libre (`champs.pointsPartiels`) | `422` | `BAREME_INVALIDE` | Pas de points partiels pour une réponse libre. |
+| Durée hors bornes (`champs.dureeSec`) | `422` | `DUREE_INVALIDE` | La durée va de 10 s à 10 min. |
+| Base en panne (barème inchangé) | `500` | `ERREUR_SERVEUR` | Message générique ; le front affiche « L'enregistrement a échoué, réessayez. » |
+
+Le barème reste modifiable entre deux séances, même quand la question est verrouillée (seuls l'énoncé et les
+réponses attendues le sont). La ligne du quiz est verrouillée pendant l'enregistrement (`SELECT … FOR UPDATE`), comme
+pendant le lancement d'une séance : un enregistrement envoyé pendant un lancement attend sa fin, puis reçoit `409`.
 
 ### 3.4 Séances, côté enseignant (`seance`) : UC7, UC14
 
