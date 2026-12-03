@@ -4,7 +4,11 @@ import java.io.IOException;
 
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AuthenticationTrustResolver;
+import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.stereotype.Component;
@@ -23,6 +27,7 @@ import tools.jackson.databind.json.JsonMapper;
 class ReponsesRefusAcces implements AuthenticationEntryPoint, AccessDeniedHandler {
 
     private final JsonMapper json;
+    private final AuthenticationTrustResolver confiance = new AuthenticationTrustResolverImpl();
 
     ReponsesRefusAcces(JsonMapper json) {
         this.json = json;
@@ -35,11 +40,24 @@ class ReponsesRefusAcces implements AuthenticationEntryPoint, AccessDeniedHandle
         ecrire(requete, reponse, e, HttpServletResponse.SC_UNAUTHORIZED, "Vous devez être connecté.");
     }
 
-    /** Connecté sans le droit, ou jeton CSRF absent. */
+    /**
+     * Connecté sans le droit, ou jeton CSRF absent. Le filtre CSRF passe avant le contrôle de connexion : une requête
+     * sans session ni jeton CSRF arrive donc ici, et reçoit 401 comme toute requête sans session (QUIZZARD-74,
+     * QUIZZARD-68).
+     */
     @Override
     public void handle(HttpServletRequest requete, HttpServletResponse reponse, AccessDeniedException e)
             throws IOException {
+        if (!estConnecte()) {
+            ecrire(requete, reponse, e, HttpServletResponse.SC_UNAUTHORIZED, "Vous devez être connecté.");
+            return;
+        }
         ecrire(requete, reponse, e, HttpServletResponse.SC_FORBIDDEN, "Action non autorisée.");
+    }
+
+    private boolean estConnecte() {
+        Authentication connecte = SecurityContextHolder.getContext().getAuthentication();
+        return connecte != null && connecte.isAuthenticated() && !confiance.isAnonymous(connecte);
     }
 
     private void ecrire(HttpServletRequest requete, HttpServletResponse reponse, Exception e, int statut,

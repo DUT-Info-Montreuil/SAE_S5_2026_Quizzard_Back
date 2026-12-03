@@ -140,6 +140,10 @@ class ImportCoursWebTest {
         mvc.perform(requete("Réseaux", PdfDeTest.pages(1)).with(csrf()))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("Vous devez être connecté."));
+        // Sans session ni jeton CSRF : 401 aussi, le refus CSRF ne doit pas masquer l'absence de connexion.
+        mvc.perform(requete("Réseaux", PdfDeTest.pages(1)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Vous devez être connecté."));
         mvc.perform(requete("Réseaux", PdfDeTest.pages(1)).with(user(enseignant.identifiant())))
                 .andExpect(status().isForbidden());
 

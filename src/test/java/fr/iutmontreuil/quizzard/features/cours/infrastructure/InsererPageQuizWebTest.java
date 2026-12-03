@@ -178,3 +178,22 @@ class InsererPageQuizWebTest {
                 .andExpect(header().string("Content-Type", containsString("json")));
     }
 }
+
+    @Test
+    void sans_connexion_ni_jeton_csrf_la_route_repond_401_et_non_403() throws Exception {
+        mvc.perform(post("/api/cours/2000/pages-quiz")
+                        .with(org.springframework.security.test.web.servlet.request
+                                .SecurityMockMvcRequestPostProcessors.anonymous())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idVersion\": 2001, \"numeroPage\": 1, \"ordre\": 0}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Vous devez être connecté."));
+    }
+
+    @Test
+    void connecte_sans_jeton_csrf_la_route_repond_403() throws Exception {
+        mvc.perform(post("/api/cours/2000/pages-quiz")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idVersion\": 2001, \"numeroPage\": 1, \"ordre\": 0}"))
+                .andExpect(status().isForbidden());
+    }
