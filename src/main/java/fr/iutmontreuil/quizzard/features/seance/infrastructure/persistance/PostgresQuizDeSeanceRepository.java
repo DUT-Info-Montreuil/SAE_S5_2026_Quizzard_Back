@@ -84,6 +84,26 @@ class PostgresQuizDeSeanceRepository implements QuizDeSeanceRepository {
                 .update();
     }
 
+    @Override
+    public void figerBaremes(Long idSession, Collection<Long> idQuestions) {
+        if (idQuestions.isEmpty()) {
+            return;
+        }
+        // Même durée effective que la lecture des questions de la séance : celle de la question, sinon celle du quiz.
+        jdbc.sql("""
+                        INSERT INTO seance_question (id_session, id_question, points_max, decroissance_temps,
+                                                     points_partiels, duree_sec)
+                        SELECT :idSession, q.id_question, q.points_max, q.decroissance_temps, q.points_partiels,
+                               COALESCE(q.duree_sec, z.duree_par_defaut_sec)
+                          FROM question q
+                          JOIN quiz z ON z.id_quiz = q.id_quiz
+                         WHERE q.id_question IN (:ids)
+                        """)
+                .param("idSession", idSession)
+                .param("ids", idQuestions)
+                .update();
+    }
+
     private Optional<Entete> entete(String sql, Long idQuiz) {
         return jdbc.sql(sql)
                 .param("idQuiz", idQuiz)

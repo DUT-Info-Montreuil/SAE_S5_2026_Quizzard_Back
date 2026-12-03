@@ -116,6 +116,14 @@ class LancementWebTest {
                 .containsEntry("identite_non_verifiee_autorisee", false);
         assertThat(jdbc.sql("SELECT verrouillee FROM question WHERE id_question = :id").param("id", qcm)
                 .query(Boolean.class).single()).isTrue();
+        // Barème et durée effective (celle du quiz : 20 s) figés pour la séance (V4).
+        assertThat(jdbc.sql("""
+                        SELECT points_max || '|' || decroissance_temps || '|' || points_partiels || '|' || duree_sec
+                          FROM seance_question WHERE id_session = :idSession AND id_question = :idQuestion
+                        """).param("idSession", idSession).param("idQuestion", qcm).query(String.class).single())
+                .isEqualTo("1000|true|false|20");
+        assertThat(jdbc.sql("SELECT count(*) FROM seance_question WHERE id_session = :id").param("id", idSession)
+                .query(Long.class).single()).isEqualTo(2);
 
         Map<String, Object> trace = jdbc.sql(
                         "SELECT * FROM journal_evenement WHERE type_action = 'quiz_lance' AND cible = :cible")

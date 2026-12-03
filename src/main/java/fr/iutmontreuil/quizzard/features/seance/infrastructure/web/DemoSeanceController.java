@@ -90,7 +90,7 @@ class DemoSeanceController implements ApplicationRunner {
         if (session.idQuestionOuverte() == null) {
             return ResponseEntity.notFound().build();
         }
-        Question question = questions.trouverParId(session.idQuestionOuverte())
+        Question question = questions.trouverPourSeance(session.idSession(), session.idQuestionOuverte())
                 .orElseThrow(SessionIntrouvableException::new);
         LocalDateTime echeance = LocalDateTime.now(horloge).plusSeconds(question.dureeSec());
         jdbc.sql("UPDATE session_quiz SET echeance_question = :e WHERE code_acces = :c")

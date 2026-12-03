@@ -20,8 +20,9 @@ import fr.iutmontreuil.quizzard.features.seance.domain.TypeQuestion;
 import fr.iutmontreuil.quizzard.features.seance.domain.VerificateurMotif;
 
 /**
- * Lecture seule des questions pour la séance. Les tables appartiennent à la feature {@code quiz}, qui n'a pas
- * encore de code : la séance les lit en SQL, sans entité JPA, pour ne pas imposer de modèle à cette feature.
+ * Lecture seule des questions pour la séance. Les tables appartiennent à la feature {@code quiz} : la séance les lit
+ * en SQL, sans entité JPA, pour ne pas imposer de modèle à cette feature. Le barème et la durée viennent de la copie
+ * figée au lancement ({@code seance_question}).
  */
 @Repository
 class PostgresQuestionRepository implements QuestionRepository {
@@ -38,15 +39,16 @@ class PostgresQuestionRepository implements QuestionRepository {
     }
 
     @Override
-    public Optional<Question> trouverParId(Long idQuestion) {
+    public Optional<Question> trouverPourSeance(Long idSession, Long idQuestion) {
+        // Barème et durée : la copie figée au lancement (seance_question), jamais les colonnes de question.
         return jdbc.sql("""
-                        SELECT q.id_question, q.type, q.enonce,
-                               COALESCE(q.duree_sec, z.duree_par_defaut_sec) AS duree_sec,
-                               q.points_max, q.decroissance_temps, q.points_partiels
-                          FROM question q
-                          JOIN quiz z ON z.id_quiz = q.id_quiz
-                         WHERE q.id_question = :idQuestion
+                        SELECT q.id_question, q.type, q.enonce, f.duree_sec,
+                               f.points_max, f.decroissance_temps, f.points_partiels
+                          FROM seance_question f
+                          JOIN question q ON q.id_question = f.id_question
+                         WHERE f.id_session = :idSession AND f.id_question = :idQuestion
                         """)
+                .param("idSession", idSession)
                 .param("idQuestion", idQuestion)
                 .query((ligne, i) -> new Entete(ligne.getLong("id_question"),
                         TypeQuestion.valueOf(ligne.getString("type")), ligne.getString("enonce"),

@@ -49,6 +49,12 @@ INSERT INTO session_quiz (id_session, code_acces, etat, est_notee, date_lancemen
                           echeance_question, id_quiz, id_version)
 VALUES (1000, 'QUIZ-UC9', 'EN_COURS', FALSE, LOCALTIMESTAMP, 1, NULL, 1000, 1000);
 
+-- Barème et durée effective figés au lancement (V4), comme le fait l'UC7.
+INSERT INTO seance_question (id_session, id_question, points_max, decroissance_temps, points_partiels, duree_sec)
+VALUES (1000, 1000, 1000, TRUE, FALSE, 20),
+       (1000, 1001, 1000, TRUE, TRUE, 30),
+       (1000, 1002, 1000, TRUE, FALSE, 20);
+
 -- Jeton en clair : « jeton-de-test-uc9 » ; seule son empreinte SHA-256 est stockée.
 INSERT INTO participant (id_participant, pseudonyme, identite_verifiee, score_total, date_entree,
                          jeton_reconnexion, derniere_activite, id_session)

@@ -86,7 +86,9 @@ public class LancerQuizUseCase {
         JetonSession jeton = generateurJeton.generer();
         SeanceAnimee seance = seances.enregistrer(SeanceAnimee.ouvrir(quiz, dto.idEnseignant(), jeton,
                 identiteNonVerifiee, LocalDateTime.now(horloge)));
-        quizzes.verrouillerQuestions(quiz.questions().stream().map(QuestionDeSeance::idQuestion).toList());
+        List<Long> idQuestions = quiz.questions().stream().map(QuestionDeSeance::idQuestion).toList();
+        quizzes.verrouillerQuestions(idQuestions);
+        quizzes.figerBaremes(seance.idSession(), idQuestions);
 
         String lien = liens.lienAcces(jeton);
         QrCode qrCode = generateurQrCode.generer(lien);
