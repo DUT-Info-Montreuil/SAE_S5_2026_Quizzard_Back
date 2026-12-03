@@ -447,7 +447,14 @@ Le temps de réponse est **mesuré par le serveur** ; aucun horodatage envoyé p
 | Séance en cours, question visée qui n'est pas celle de la position courante | `409` | `QUESTION_CLOSE` | Cette question n'attend plus de réponse. |
 | Réponse après l'échéance (horloge du serveur), que la question soit encore ouverte ou déjà close | `409` | `HORS_DELAI` | Temps écoulé : réponse non prise en compte. |
 | Réponse déjà enregistrée | `409` | `DEJA_REPONDU` | Tu as déjà répondu. |
-| Contenu incohérent avec la question | `422` | `REPONSE_INVALIDE` | Réponse incomplète, vérifie ta saisie. |
+| Aucune proposition cochée (`champs.idPropositions`) | `422` | `REPONSE_INVALIDE` | Choisis au moins une réponse. |
+| Proposition d'une autre question, ou cochée deux fois (`champs.idPropositions`) | `422` | `REPONSE_INVALIDE` | Une des réponses choisies n'existe pas pour cette question. |
+| Plusieurs propositions alors que `choixMultiple` est faux (`champs.idPropositions`) | `422` | `REPONSE_INVALIDE` | Une seule réponse est possible pour cette question. |
+| Aucun lien (`champs.liens`) | `422` | `REPONSE_INVALIDE` | Relie au moins un élément. |
+| Élément d'une autre question, ou relié deux fois (`champs.liens`) | `422` | `REPONSE_INVALIDE` | Chaque élément de cette question se relie une seule fois. |
+| Texte libre absent ou vide (`champs.texteLibre`) | `422` | `REPONSE_INVALIDE` | Ta réponse est vide. |
+| Texte libre de plus de 1 000 caractères (`champs.texteLibre`) | `422` | `REPONSE_INVALIDE` | Ta réponse dépasse 1000 caractères. |
+| Contenu qui ne correspond pas au type de la question (sans champ) | `422` | `REPONSE_INVALIDE` | Réponse incomplète, vérifie ta saisie. |
 | `idQuestion` absent | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. (`champs.idQuestion`) |
 | Corps illisible | `400` | — | La requête est mal formée. |
 | Erreur de base de données (rien n'est enregistré) | `500` | — | Message générique |

@@ -21,11 +21,14 @@ public final class ReponseQcm extends Reponse {
     /** Propositions de cette question, sans doublon ; une seule si la question n'a qu'une bonne réponse. */
     @Override
     public void valider(Question question) {
-        if (!(question instanceof QuestionQcm qcm)
-                || new HashSet<>(choix).size() != choix.size()
-                || !choix.stream().allMatch(qcm::contient)
-                || (!qcm.choixMultiple() && choix.size() > 1)) {
+        if (!(question instanceof QuestionQcm qcm)) {
             throw new ReponseInvalideException();
+        }
+        if (new HashSet<>(choix).size() != choix.size() || !choix.stream().allMatch(qcm::contient)) {
+            throw ReponseInvalideException.propositionInconnue();
+        }
+        if (!qcm.choixMultiple() && choix.size() > 1) {
+            throw ReponseInvalideException.uneSeuleProposition();
         }
     }
 }

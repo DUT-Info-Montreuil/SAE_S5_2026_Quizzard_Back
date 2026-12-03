@@ -168,13 +168,21 @@ class RepondreQuestionWebTest {
 
     @Test
     void un_contenu_incoherent_est_refuse_avec_reponse_invalide() throws Exception {
+        // QUIZZARD-85 : le champ fautif et la raison.
         repondre("{\"idQuestion\": 1000, \"idPropositions\": [1000, 1001]}")
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("REPONSE_INVALIDE"))
-                .andExpect(jsonPath("$.error").value("Réponse incomplète, vérifie ta saisie."));
+                .andExpect(jsonPath("$.error").value("Une seule réponse est possible pour cette question."))
+                .andExpect(jsonPath("$.champs.idPropositions")
+                        .value("Une seule réponse est possible pour cette question."));
         repondre("{\"idQuestion\": 1000, \"texteLibre\": \"LDAP\"}")
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.code").value("REPONSE_INVALIDE"));
+                .andExpect(jsonPath("$.code").value("REPONSE_INVALIDE"))
+                .andExpect(jsonPath("$.champs.idPropositions").value("Choisis au moins une réponse."));
+        repondre("{\"idQuestion\": 1000, \"idPropositions\": [999999]}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.champs.idPropositions")
+                        .value("Une des réponses choisies n'existe pas pour cette question."));
         assertThat(score()).isZero();
     }
 
