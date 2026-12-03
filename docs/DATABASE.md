@@ -121,7 +121,7 @@ erDiagram
 
 | Table | Rôle | Points clés |
 |---|---|---|
-| `journal_evenement` | Connexions et actions sensibles | Écrit par `JournalEvenements.actionSensible` ; `type_action` ≤ 30 caractères (snake_case au passé : `cours_importe`) ; `acteur`, `cible`, `adresse_ip`, `details` (JSON) ; index sur `date_heure` pour la purge. |
+| `journal_evenement` | Connexions et actions sensibles | Écrit par `JournalEvenements.actionSensible` ; `type_action` ≤ 30 caractères (snake_case au passé : `cours_importe`) ; `acteur`, `cible`, `adresse_ip` (tronquée, jamais complète : 3 premiers octets d'une IPv4, 48 premiers bits d'une IPv6), `details` (JSON) ; index sur `date_heure` pour la purge. |
 
 ## 5. Conservation des données (RGPD)
 
