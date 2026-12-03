@@ -30,19 +30,29 @@ class PostgresQuestionAParametrerRepository implements QuestionAParametrerReposi
                          DureeQuestion duree) {
     }
 
+    private static final String SELECTION = """
+            SELECT q.id_question, q.id_quiz, q.type, q.duree_sec, q.points_max, q.decroissance_temps,
+                   q.points_partiels, z.duree_par_defaut_sec
+              FROM question q
+              JOIN quiz z ON z.id_quiz = q.id_quiz
+              JOIN cours c ON c.id_cours = z.id_cours
+             WHERE q.id_question = :idQuestion
+               AND c.id_enseignant = :idEnseignant
+               AND NOT q.archivee AND NOT z.archive AND NOT c.archive
+            """;
+
+    @Override
+    public Optional<QuestionAParametrer> trouver(Long idQuestion, Long idEnseignant) {
+        return chercher(SELECTION, idQuestion, idEnseignant);
+    }
+
     @Override
     public Optional<QuestionAParametrer> trouverPourModification(Long idQuestion, Long idEnseignant) {
-        return jdbc.sql("""
-                        SELECT q.id_question, q.id_quiz, q.type, q.duree_sec, q.points_max, q.decroissance_temps,
-                               q.points_partiels, z.duree_par_defaut_sec
-                          FROM question q
-                          JOIN quiz z ON z.id_quiz = q.id_quiz
-                          JOIN cours c ON c.id_cours = z.id_cours
-                         WHERE q.id_question = :idQuestion
-                           AND c.id_enseignant = :idEnseignant
-                           AND NOT q.archivee AND NOT z.archive AND NOT c.archive
-                           FOR UPDATE OF z
-                        """)
+        return chercher(SELECTION + " FOR UPDATE OF z", idQuestion, idEnseignant);
+    }
+
+    private Optional<QuestionAParametrer> chercher(String sql, Long idQuestion, Long idEnseignant) {
+        return jdbc.sql(sql)
                 .param("idQuestion", idQuestion)
                 .param("idEnseignant", idEnseignant)
                 .query((l, i) -> new Ligne(l.getLong("id_question"), l.getLong("id_quiz"),

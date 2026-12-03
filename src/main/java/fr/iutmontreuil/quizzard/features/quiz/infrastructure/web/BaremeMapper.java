@@ -18,6 +18,6 @@ final class BaremeMapper {
         long dureeMs = q.dureeEffectiveSec() * 1000L;
         return new BaremeResponse(q.idQuestion(), bareme.pointsMax(), bareme.decroissanceTemps(),
                 bareme.pointsPartiels(), q.dureeSec(), q.dureeEffectiveSec(),
-                bareme.calculerPoints(dureeMs, dureeMs, 1));
+                bareme.calculerPoints(dureeMs, dureeMs, 1), q.modifiable());
     }
 }

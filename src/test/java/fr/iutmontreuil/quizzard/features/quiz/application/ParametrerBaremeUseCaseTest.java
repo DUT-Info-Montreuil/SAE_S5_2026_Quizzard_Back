@@ -122,6 +122,11 @@ class ParametrerBaremeUseCaseTest {
     private final class Questions implements QuestionAParametrerRepository {
 
         @Override
+        public Optional<QuestionAParametrer> trouver(Long idQuestion, Long idEnseignant) {
+            throw new AssertionError("le paramétrage lit la question avec verrou");
+        }
+
+        @Override
         public Optional<QuestionAParametrer> trouverPourModification(Long idQuestion, Long idEnseignant) {
             return ENSEIGNANT.equals(idEnseignant) ? Optional.ofNullable(questions.get(idQuestion)) : Optional.empty();
         }

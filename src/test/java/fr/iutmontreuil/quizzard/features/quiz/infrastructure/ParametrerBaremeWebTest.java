@@ -65,7 +65,8 @@ class ParametrerBaremeWebTest {
                 .andExpect(jsonPath("$.pointsPartiels").value(true))
                 .andExpect(jsonPath("$.dureeSec").value(30))
                 .andExpect(jsonPath("$.dureeEffectiveSec").value(30))
-                .andExpect(jsonPath("$.pointsMinimumJuste").value(750));
+                .andExpect(jsonPath("$.pointsMinimumJuste").value(750))
+                .andExpect(jsonPath("$.modifiable").value(true));
 
         assertThat(baremeEnBase(3000)).isEqualTo("1500|true|true|30");
         assertThat(jdbc.sql("SELECT count(*) FROM journal_evenement WHERE type_action = 'bareme_parametre'")

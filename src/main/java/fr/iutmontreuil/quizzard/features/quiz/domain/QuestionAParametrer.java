@@ -63,6 +63,11 @@ public class QuestionAParametrer {
         this.duree = nouvelleDuree;
     }
 
+    /** Vrai si aucune séance du quiz n'est en cours : E3 peut alors activer « Enregistrer ». */
+    public boolean estModifiable() {
+        return !quizEnSeance;
+    }
+
     /** Durée appliquée en séance : celle de la question, sinon celle du quiz. */
     public int dureeEffectiveSec() {
         return duree.estCelleDuQuiz() ? dureeParDefautQuizSec : duree.secondes();

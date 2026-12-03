@@ -299,6 +299,7 @@ relève de l'UC4/UC5 (§3.3).
 | `DELETE` | `/api/quiz/{idQuiz}` | Ens. | M | Archiver le quiz → `204` |
 | `POST` | `/api/quiz/{idQuiz}/questions` | Ens. | M | Créer une question (voir exemple ci-dessous) → `201` |
 | `PUT` | `/api/questions/{idQuestion}` | Ens. | M | Remplacer une question ; `409` si verrouillée |
+| `GET` | `/api/questions/{idQuestion}/bareme` | Ens. | M | **Fait (UC13).** Barème et durée actuels, pour remplir le formulaire de E3 (détail ci-dessous) |
 | `PUT` | `/api/questions/{idQuestion}/bareme` | Ens. | M | **Fait (UC13).** Barème et durée de la question (détail ci-dessous) ; modifiable hors séance, même verrouillée |
 | `DELETE` | `/api/questions/{idQuestion}` | Ens. | M | Archiver une question → `204` |
 | `POST` | `/api/questions/{idQuestion}/motifs/test` | Ens. | S | Tester des motifs sur un exemple `{motifs, exemple}` → `{accepte, motifQuiAccepte}` |
@@ -347,12 +348,20 @@ change rien.
 
 ```json
 { "idQuestion": 12, "pointsMax": 1000, "decroissanceTemps": true, "pointsPartiels": false, "dureeSec": null,
-  "dureeEffectiveSec": 20, "pointsMinimumJuste": 500 }
+  "dureeEffectiveSec": 20, "pointsMinimumJuste": 500, "modifiable": true }
 ```
 
 `dureeEffectiveSec` est la durée appliquée en séance (celle de la question, sinon celle du quiz) ;
 `pointsMinimumJuste` les points d'une réponse juste à la dernière milliseconde (`pointsMax / 2` avec décroissance,
 `pointsMax` sans). L'aperçu affiche par exemple « Réponse juste : de 1 000 à 500 points, 20 s » sans refaire le calcul.
+`modifiable` vaut `false` quand une séance du quiz est lancée et pas terminée : un enregistrement recevrait `409`.
+`dureeSec` absent : la question reprend la durée du quiz.
+
+**Fait (UC13) : `GET /api/questions/{idQuestion}/bareme`**, lire le barème actuel pour remplir le formulaire de E3
+(éléments 8 et 12) quand l'enseignant sélectionne une page de quiz, avant « Enregistrer ». `200`, même réponse que le
+`PUT` ; une question d'un quiz en séance se lit (`modifiable: false`, le front grise « Enregistrer »). Lecture seule :
+ni verrou ni trace. Erreurs : `401` pas connecté, `400` identifiant qui n'est pas un nombre, `404`
+`QUESTION_INTROUVABLE` dans les mêmes cas que le `PUT`.
 
 | Cas (UC13) | Statut | `code` | `error` |
 |---|---|---|---|
