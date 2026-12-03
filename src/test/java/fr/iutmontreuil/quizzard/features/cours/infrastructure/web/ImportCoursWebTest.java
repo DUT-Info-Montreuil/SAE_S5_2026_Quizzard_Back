@@ -185,7 +185,17 @@ class ImportCoursWebTest {
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.code").value("FICHIER_NON_PDF"))
                 .andExpect(jsonPath("$.error").value("Le fichier n'est pas un PDF."));
-        importer(enseignant, "Réseaux", "vide.pdf", new byte[0]).andExpect(status().isUnsupportedMediaType());
+
+        rienNAEteCree();
+    }
+
+    @Test
+    void un_fichier_vide_repond_422_et_non_415() throws Exception {
+        // QUIZZARD-59 : le type n'est pas en cause, c'est le contenu qui manque.
+        importer(enseignant, "Réseaux", "vide.pdf", new byte[0])
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("FICHIER_VIDE"))
+                .andExpect(jsonPath("$.champs.fichier").value("Le fichier est vide."));
 
         rienNAEteCree();
     }
@@ -209,7 +219,7 @@ class ImportCoursWebTest {
     @Test
     void un_pdf_deja_importe_demande_une_confirmation(CapturedOutput logs) throws Exception {
         byte[] pdf = PdfDeTest.pages(2);
-        importer(enseignant, "Réseaux", "cours.pdf", pdf).andExpect(status().isCreated());
+        importer(enseignant, "Titre confidentiel", "cours.pdf", pdf).andExpect(status().isCreated());
 
         importer(enseignant, "Autre titre", "autre-nom.pdf", pdf)
                 .andExpect(status().isConflict())
@@ -231,7 +241,7 @@ class ImportCoursWebTest {
     @Test
     void le_doublon_ne_concerne_que_les_cours_non_archives_du_meme_enseignant() throws Exception {
         byte[] pdf = PdfDeTest.pages(2);
-        importer(enseignant, "Titre confidentiel", "cours.pdf", pdf).andExpect(status().isCreated());
+        importer(enseignant, "Réseaux", "cours.pdf", pdf).andExpect(status().isCreated());
 
         importer(fixtures.creerEnseignant(), "Réseaux", "cours.pdf", pdf).andExpect(status().isCreated());
         jdbc.sql("UPDATE cours SET archive = TRUE WHERE id_enseignant = :id").param("id", enseignant.id()).update();
