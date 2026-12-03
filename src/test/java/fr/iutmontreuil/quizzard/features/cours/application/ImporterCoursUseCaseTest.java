@@ -75,8 +75,11 @@ class ImporterCoursUseCaseTest {
         doubles.depot.existant = coursExistant();
 
         assertThatThrownBy(() -> importer("Réseaux", false))
-                .isInstanceOf(DoublonCoursException.class)
-                .hasMessage("Vous avez déjà importé ce PDF dans le cours « Ancien cours ». Importer quand même ?");
+                .isInstanceOfSatisfying(DoublonCoursException.class, e -> {
+                    assertThat(e.messageClient()).isEqualTo(
+                            "Vous avez déjà importé ce PDF dans le cours « Ancien cours ». Importer quand même ?");
+                    assertThat(e.getMessage()).doesNotContain("Ancien cours");
+                });
 
         assertThat(doubles.appels).doesNotContain("deplacer", "enregistrer", "journal").endsWith("supprimer");
         assertThat(doubles.journal.lignes).singleElement().satisfies(ligne -> {

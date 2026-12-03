@@ -163,7 +163,7 @@ la ressource), « Étu. » = étudiant avec jeton de participant, « Admin » = 
 | Fichier de plus de 50 Mo | `413` | — | Le fichier envoyé est trop volumineux. |
 | Titre absent, vide ou trop long (`champs.titre`) | `422` | `TITRE_INVALIDE` | Le titre est obligatoire (200 caractères au plus). |
 | PDF corrompu, chiffré ou sans page (`champs.fichier`) | `422` | `PDF_ILLISIBLE` | Le PDF est illisible ou protégé par un mot de passe. |
-| PDF déjà importé par cet enseignant dans un cours non archivé | `409` | `DOUBLON_COURS` | Vous avez déjà importé ce PDF dans le cours « … ». Importer quand même ? |
+| PDF déjà importé par cet enseignant dans un cours non archivé (le titre n'est pas écrit dans les logs) | `409` | `DOUBLON_COURS` | Vous avez déjà importé ce PDF dans le cours « … ». Importer quand même ? |
 | Disque ou base en panne (rien n'est créé) | `500` | — | Message générique ; le front affiche « L'import a échoué, réessayez. » |
 
 Le contrôle porte sur le contenu (signature `%PDF-` au début, lecture par PDFBox), pas sur le nom ni sur le type

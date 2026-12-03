@@ -207,7 +207,7 @@ class ImportCoursWebTest {
     }
 
     @Test
-    void un_pdf_deja_importe_demande_une_confirmation() throws Exception {
+    void un_pdf_deja_importe_demande_une_confirmation(CapturedOutput logs) throws Exception {
         byte[] pdf = PdfDeTest.pages(2);
         importer(enseignant, "Réseaux", "cours.pdf", pdf).andExpect(status().isCreated());
 
@@ -215,7 +215,9 @@ class ImportCoursWebTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("DOUBLON_COURS"))
                 .andExpect(jsonPath("$.error").value(
-                        "Vous avez déjà importé ce PDF dans le cours « Réseaux ». Importer quand même ?"));
+                        "Vous avez déjà importé ce PDF dans le cours « Titre confidentiel ». Importer quand même ?"));
+        // QUIZZARD-63 : le titre est montré à l'enseignant, jamais écrit dans les logs.
+        assertThat(logs.getOut()).contains("DoublonCoursException").doesNotContain("Titre confidentiel");
         assertThat(fixtures.nombreDeCours(enseignant)).isEqualTo(1);
         assertThat(fichiersStockes()).hasSize(1);
 
@@ -229,7 +231,7 @@ class ImportCoursWebTest {
     @Test
     void le_doublon_ne_concerne_que_les_cours_non_archives_du_meme_enseignant() throws Exception {
         byte[] pdf = PdfDeTest.pages(2);
-        importer(enseignant, "Réseaux", "cours.pdf", pdf).andExpect(status().isCreated());
+        importer(enseignant, "Titre confidentiel", "cours.pdf", pdf).andExpect(status().isCreated());
 
         importer(fixtures.creerEnseignant(), "Réseaux", "cours.pdf", pdf).andExpect(status().isCreated());
         jdbc.sql("UPDATE cours SET archive = TRUE WHERE id_enseignant = :id").param("id", enseignant.id()).update();
