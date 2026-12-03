@@ -161,6 +161,20 @@ class InsererPageQuizWebTest {
     }
 
     @Test
+    void une_position_decimale_ou_ecrite_en_texte_est_refusee_et_rien_n_est_cree() throws Exception {
+        // QUIZZARD-73 : 1.5 n'est plus tronqué en 1, ni "1" converti en nombre.
+        for (String valeur : new String[] {"1.5", "1.0", "\"1\"", "\"abc\"", "true"}) {
+            inserer(2000, "{\"idVersion\": 2001, \"numeroPage\": " + valeur + ", \"ordre\": 0}")
+                    .andExpect(status().isBadRequest());
+            inserer(2000, "{\"idVersion\": 2001, \"numeroPage\": 1, \"ordre\": " + valeur + "}")
+                    .andExpect(status().isBadRequest());
+        }
+        // Seule la page du jeu de test est là.
+        assertThat(jdbc.sql("SELECT count(*) FROM page_inseree WHERE id_version = 2001").query(Long.class).single())
+                .isEqualTo(1);
+    }
+
+    @Test
     @WithMockUser(username = "inconnu")
     void un_utilisateur_qui_n_est_pas_un_enseignant_connu_est_refuse() throws Exception {
         inserer(2000, "{\"idVersion\": 2001, \"numeroPage\": 1, \"ordre\": 0}")
@@ -177,7 +191,6 @@ class InsererPageQuizWebTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(header().string("Content-Type", containsString("json")));
     }
-}
 
     @Test
     void sans_connexion_ni_jeton_csrf_la_route_repond_401_et_non_403() throws Exception {
@@ -197,3 +210,4 @@ class InsererPageQuizWebTest {
                         .content("{\"idVersion\": 2001, \"numeroPage\": 1, \"ordre\": 0}"))
                 .andExpect(status().isForbidden());
     }
+}
