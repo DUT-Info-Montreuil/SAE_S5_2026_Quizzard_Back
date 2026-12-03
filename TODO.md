@@ -12,6 +12,11 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
   migration V2 (position des pages différée). Contrat dans [docs/API.md](docs/API.md) §3.2.
 - **UC13 « Paramétrer le barème d'une question »** : `PUT /api/questions/{idQuestion}/bareme` ; `Bareme` déplacé
   de `seance/domain` vers `quiz/domain`. Contrat dans [docs/API.md](docs/API.md) §3.3.
+- **Copie figée du barème** (migration V4, table `seance_question`) : remplie au lancement (UC7), lue par le calcul
+  des points (UC9) et la correction (UC16) ; un barème modifié après coup ne touche plus une séance lancée ou passée.
+- **UC16 « Corriger les réponses libres »** (feature `resultat`) : `GET .../questions/{idQuestion}/reponses-libres`,
+  `POST .../motifs/test`, `PUT .../corrections` sous `/api/sessions/{idSession}`. Contrat dans
+  [docs/API.md](docs/API.md) §3.7.
 - **Éditeur E3, pages insérées** : `GET /api/cours/{idCours}/versions/{idVersion}/pages`, `DELETE` et `PATCH`
   `/api/pages/{idPage}` (retirer, déplacer), `GET .../versions/{idVersion}/fichier` (PDF pour PDF.js).
 
@@ -24,6 +29,10 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
 - Supprimer le profil `demo` : l'UC7 et l'UC8 sont fusionnées, il double maintenant l'UC7.
 - PDF d'une version pour les étudiants (affichage du cours en séance) : la lecture enseignant est faite.
 - Rapprocher `LectureFichiersCours` (UC3, lecture) et `StockageFichiers` (UC2, écriture) : l'UC2 est fusionnée.
+- Déroulement (UC7) : l'échéance d'une question ouverte se calcule encore avec la durée lue dans `question`
+  (`QuizDeSeanceRepository.trouverPourSeance`), pas dans `seance_question`. Sans effet aujourd'hui (le barème ne se
+  modifie pas pendant une séance), mais à aligner sur la copie figée.
+- Résultats (UC17) : signaler `resteAExaminer` d'un quiz noté (réponses libres pas encore corrigées).
 
 ## Essayer l'UC9 sans l'UC7 ni l'UC8 (profil `demo`)
 

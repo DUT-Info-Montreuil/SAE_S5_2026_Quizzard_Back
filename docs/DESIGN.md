@@ -83,9 +83,11 @@ L'enregistrement verrouille la ligne du quiz (`SELECT … FOR UPDATE`) ; le lanc
 même verrou en premier, si bien qu'un paramétrage concurrent attend la fin du lancement puis est refusé (`409`). Ce
 n'est pas une action sensible : événement `bareme_parametre` dans les logs seulement.
 
-Reste à faire avec l'UC16 : copier au lancement le barème et la durée effective de chaque question dans une table
-`seance_question` (nouvelle migration), lue par le calcul des points et la correction, pour qu'une modification du
-barème n'ait aucun effet sur une séance lancée ou passée. D'ici là, la séance lit le barème dans `question`.
+Copie figée (migration V4) : au lancement (UC7), dans la même transaction, le barème et la durée effective de chaque
+question jouée sont copiés dans `seance_question` (`QuizDeSeanceRepository.figerBaremes`). Le calcul des points
+(UC9, `QuestionRepository.trouverPourSeance`) et la correction des réponses libres (UC16) lisent cette copie, jamais
+les colonnes de `question` : modifier le barème n'a aucun effet sur une séance lancée ou passée, et une séance notée
+reste prouvable. Les séances lancées avant la V4 ont reçu le barème de leurs questions au moment de la migration.
 
 ### 3.2 Formule
 
@@ -95,7 +97,8 @@ points       = arrondi( points_max × tauxReussite × facteurTemps )
 ```
 
 - `t` = temps de réponse en millisecondes, mesuré **par le serveur** entre l'ouverture de la question et la
-  réception de la réponse ; `T` = durée de la question (`question.duree_sec`, sinon `quiz.duree_par_defaut_sec`).
+  réception de la réponse ; `T` = durée de la question (`question.duree_sec`, sinon `quiz.duree_par_defaut_sec`),
+  figée au lancement dans `seance_question.duree_sec`.
 - `t` est borné à `[0, T]` : une réponse instantanée vaut 100 % des points, une réponse à la dernière milliseconde
   en vaut 50 %.
 - `arrondi` = arrondi à l'entier le plus proche (`Math.round`).
@@ -245,9 +248,33 @@ Les questions qui ne sont pas des réponses libres ont le statut `SANS_OBJET`.
 - Pendant la séance, la correspondance par motifs donne des points **provisoires**.
 - Après la séance, l'enseignant valide ou refuse chaque groupe de réponses identiques ; la décision prime sur les
   motifs, elle est journalisée (`correction`, `journal_evenement`).
-- Ajouter un motif après coup l'applique aux réponses `A_EXAMINER` de la séance.
-- « Enregistrer et recalculer » met à jour `points_finaux`, `score_total` et les classements.
+- Un motif supplémentaire peut être **testé** sur les groupes `A_EXAMINER` : il propose « Valider » pour ceux qu'il
+  accepte, sans rien écrire ni être ajouté à la question (verrouillée depuis la séance).
+- « Enregistrer et recalculer » met à jour `points_finaux` et `score_total` ; les classements, calculés à la lecture,
+  suivent.
 - Un quiz noté ne doit pas servir à l'évaluation tant qu'il reste des réponses `A_EXAMINER` : les résultats l'indiquent.
+
+### Corriger les réponses libres (UC16)
+
+- Feature `resultat` : `SeanceACorriger`, `CorrectionQuestion`, `GroupeReponses`, `ReponseACorriger` sont des vues de
+  la séance limitées à ce cas, lues par les adaptateurs SQL de `resultat` (jamais l'infrastructure de `seance`).
+  `Bareme` vient du domaine `quiz` ; normalisation, statuts et moteur de motifs viennent du domaine `seance`.
+- Préconditions, dans l'ordre, communes aux trois routes : séance existante (404), de l'enseignant connecté (403),
+  `CLOTUREE` (409 `SEANCE_NON_TERMINEE`) ; question jouée dans la séance, c'est-à-dire présente dans
+  `seance_question` (404), et à réponse libre (422 `QUESTION_NON_LIBRE`).
+- Groupes : réponses de la question données par les participants de la séance, regroupées par
+  `TexteReponse.normaliser` ; les plus nombreux d'abord, puis par texte. Exemple affiché : le premier texte reçu.
+- Points : une réponse validée reçoit `Bareme.calculerPoints(tempsReponseMs, T, 1)` avec le barème et `T` figés
+  (exemple : 1 000 points, décroissance, T = 30 s, réponse en 12 s → 800) ; refusée, 0. `points_calcules` ne change
+  jamais. Valider une réponse déjà acceptée par motif change son statut, pas ses points.
+- Une décision peut être changée : écriture « insérer ou mettre à jour » sur `uq_correction_texte`, l'identifiant de
+  la correction est conservé. Reprendre la même décision ne modifie aucune réponse.
+- Tout ou rien : toutes les décisions sont contrôlées (`GroupeInconnuException`, 422) avant la première écriture ; la
+  ligne de la séance est verrouillée (`SELECT … FOR UPDATE`). Ordre des écritures : corrections, réponses (lot
+  `UPDATE`), scores (une requête qui ne touche que les scores changés et renvoie l'ancien et le nouveau).
+- Action sensible `reponses_libres_corrigees` : `cible` (idSession), `idQuestion`, `nbGroupes`, `nbReponses`,
+  `nbParticipantsModifies`. Ni texte de réponse ni pseudonyme dans les logs ; les objets qui portent un texte ou un
+  pseudonyme le masquent dans `toString()`.
 
 ## 6. Réapplication des quiz sur une nouvelle version (UC6)
 
