@@ -139,6 +139,11 @@ class DoublesLancement {
         }
 
         @Override
+        public void verrouiller(Long idQuiz) {
+            appels.add("verrouQuiz");
+        }
+
+        @Override
         public Optional<Quiz> trouverParId(Long idQuiz) {
             return Optional.ofNullable(parId.get(idQuiz));
         }

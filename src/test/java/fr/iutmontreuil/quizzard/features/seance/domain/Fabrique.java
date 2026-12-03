@@ -3,6 +3,8 @@ package fr.iutmontreuil.quizzard.features.seance.domain;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import fr.iutmontreuil.quizzard.features.quiz.domain.Bareme;
+
 /** Données de test du domaine de la séance. */
 final class Fabrique {
 

@@ -14,7 +14,7 @@ import fr.iutmontreuil.quizzard.features.seance.application.port.ParticipantRepo
 import fr.iutmontreuil.quizzard.features.seance.application.port.QuestionRepository;
 import fr.iutmontreuil.quizzard.features.seance.application.port.ReponseRepository;
 import fr.iutmontreuil.quizzard.features.seance.application.port.SessionQuizRepository;
-import fr.iutmontreuil.quizzard.features.seance.domain.Bareme;
+import fr.iutmontreuil.quizzard.features.quiz.domain.Bareme;
 import fr.iutmontreuil.quizzard.features.seance.domain.EtatSession;
 import fr.iutmontreuil.quizzard.features.seance.domain.JetonParticipant;
 import fr.iutmontreuil.quizzard.features.seance.domain.Participant;

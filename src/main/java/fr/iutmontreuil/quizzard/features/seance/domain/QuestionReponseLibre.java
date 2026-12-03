@@ -2,6 +2,8 @@ package fr.iutmontreuil.quizzard.features.seance.domain;
 
 import java.util.List;
 
+import fr.iutmontreuil.quizzard.features.quiz.domain.Bareme;
+
 /**
  * Question à réponse libre : la réponse est acceptée si un motif correspond au texte normalisé. Tout ou rien, sans
  * points partiels ; les points sont provisoires jusqu'à la correction par l'enseignant (UC16).

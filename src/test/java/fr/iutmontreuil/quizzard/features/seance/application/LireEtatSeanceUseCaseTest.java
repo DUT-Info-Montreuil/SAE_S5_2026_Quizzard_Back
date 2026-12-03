@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.EtatSeanceEtudiant;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.QuestionPourEtudiant;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.QuestionPourEtudiant.Choix;
-import fr.iutmontreuil.quizzard.features.seance.domain.Bareme;
+import fr.iutmontreuil.quizzard.features.quiz.domain.Bareme;
 import fr.iutmontreuil.quizzard.features.seance.domain.EtatSession;
 import fr.iutmontreuil.quizzard.features.seance.domain.Paire;
 import fr.iutmontreuil.quizzard.features.seance.domain.Participant;

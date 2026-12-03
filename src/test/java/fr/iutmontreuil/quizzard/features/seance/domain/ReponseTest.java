@@ -11,6 +11,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import fr.iutmontreuil.quizzard.features.quiz.domain.Bareme;
+
 /** Fabrication et validation du contenu d'une réponse : ReponseInvalideException (422) pour tout contenu incohérent. */
 class ReponseTest {
 

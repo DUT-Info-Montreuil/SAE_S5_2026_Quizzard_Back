@@ -39,8 +39,9 @@ class LancerQuizUseCaseTest {
         assertThat(lancee.lienAcces()).isEqualTo(DoublesLancement.URL_FRONT + "/rejoindre/jeton-1");
         assertThat(lancee.qrCode().png()).isEqualTo(lancee.lienAcces().getBytes());
         assertThat(doubles.quizzes.verrouillees).containsExactly(1L, 2L);
-        // Un quiz non noté n'interroge pas l'annuaire ; le verrou précède la recherche d'une séance ouverte.
-        assertThat(doubles.appels).containsExactly("verrou", "chercherOuverte", "enregistrer", "qrCode",
+        // Le quiz est verrouillé en premier (même verrou que l'UC13) ; un quiz non noté n'interroge pas l'annuaire ;
+        // le verrou de l'enseignant précède la recherche d'une séance ouverte.
+        assertThat(doubles.appels).containsExactly("verrouQuiz", "verrou", "chercherOuverte", "enregistrer", "qrCode",
                 "ouvrirCanal", "journal");
     }
 

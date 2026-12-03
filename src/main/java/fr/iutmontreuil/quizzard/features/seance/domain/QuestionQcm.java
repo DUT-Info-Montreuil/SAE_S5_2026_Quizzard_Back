@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import fr.iutmontreuil.quizzard.features.quiz.domain.Bareme;
+
 /** Question à choix multiples : au moins 2 propositions, au moins une correcte. */
 public final class QuestionQcm extends Question {
 

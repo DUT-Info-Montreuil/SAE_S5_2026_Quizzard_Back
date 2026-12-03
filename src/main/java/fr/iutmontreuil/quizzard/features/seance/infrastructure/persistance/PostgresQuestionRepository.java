@@ -7,7 +7,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import fr.iutmontreuil.quizzard.features.seance.application.port.QuestionRepository;
-import fr.iutmontreuil.quizzard.features.seance.domain.Bareme;
+import fr.iutmontreuil.quizzard.features.quiz.domain.Bareme;
 import fr.iutmontreuil.quizzard.features.seance.domain.ModeMotif;
 import fr.iutmontreuil.quizzard.features.seance.domain.Motif;
 import fr.iutmontreuil.quizzard.features.seance.domain.Paire;
