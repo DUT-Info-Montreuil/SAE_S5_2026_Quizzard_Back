@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 import org.springframework.stereotype.Service;
@@ -15,16 +16,19 @@ import fr.iutmontreuil.quizzard.features.seance.application.dto.QuestionPourEtud
 import fr.iutmontreuil.quizzard.features.seance.application.dto.QuestionPourEtudiant.Choix;
 import fr.iutmontreuil.quizzard.features.seance.application.port.QuestionRepository;
 import fr.iutmontreuil.quizzard.features.seance.application.port.ReponseRepository;
+import fr.iutmontreuil.quizzard.features.seance.application.port.SuiviSeanceRepository;
+import fr.iutmontreuil.quizzard.features.seance.domain.ClassementDeSeance;
 import fr.iutmontreuil.quizzard.features.seance.domain.Proposition;
 import fr.iutmontreuil.quizzard.features.seance.domain.Question;
 import fr.iutmontreuil.quizzard.features.seance.domain.QuestionPointsARelier;
 import fr.iutmontreuil.quizzard.features.seance.domain.QuestionQcm;
 import fr.iutmontreuil.quizzard.features.seance.domain.QuestionReponseLibre;
+import fr.iutmontreuil.quizzard.features.seance.domain.ScoreParticipant;
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionQuiz;
 
 /**
  * État de la séance pour un étudiant (écran E8, au chargement et après une reconnexion) : la question ouverte sans
- * ses réponses attendues, si l'étudiant y a déjà répondu, et son score.
+ * ses réponses attendues, si l'étudiant y a déjà répondu, et son score et son rang à la dernière clôture.
  */
 @Service
 public class LireEtatSeanceUseCase {
@@ -32,12 +36,14 @@ public class LireEtatSeanceUseCase {
     private final IdentificationParticipant identification;
     private final QuestionRepository questions;
     private final ReponseRepository reponses;
+    private final SuiviSeanceRepository suivi;
 
     public LireEtatSeanceUseCase(IdentificationParticipant identification, QuestionRepository questions,
-                                 ReponseRepository reponses) {
+                                 ReponseRepository reponses, SuiviSeanceRepository suivi) {
         this.identification = identification;
         this.questions = questions;
         this.reponses = reponses;
+        this.suivi = suivi;
     }
 
     @Transactional(readOnly = true)
@@ -45,14 +51,39 @@ public class LireEtatSeanceUseCase {
         ParticipantEnSeance acces = identification.identifier(codeAcces, jeton);
         SessionQuiz session = acces.session();
         Long idParticipant = acces.participant().idParticipant();
-        int score = acces.participant().scoreTotal();
+        Classement classement = classement(session, idParticipant, acces.participant().scoreTotal());
         if (!session.aUneQuestionOuverte()) {
-            return new EtatSeanceEtudiant(null, false, score);
+            return classement.etat(null, false);
         }
         return questions.trouverParId(session.idQuestionOuverte())
-                .map(q -> new EtatSeanceEtudiant(pourEtudiant(q, session),
-                        reponses.existePour(idParticipant, q.idQuestion()), score))
-                .orElseGet(() -> new EtatSeanceEtudiant(null, false, score));
+                .map(q -> classement.etat(pourEtudiant(q, session), reponses.existePour(idParticipant, q.idQuestion())))
+                .orElseGet(() -> classement.etat(null, false));
+    }
+
+    /** Score et rang de l'étudiant à la dernière clôture, et nombre de participants. */
+    private record Classement(int score, Integer rang, int nombreParticipants) {
+
+        EtatSeanceEtudiant etat(QuestionPourEtudiant question, boolean dejaRepondu) {
+            return new EtatSeanceEtudiant(question, dejaRepondu, score, rang, nombreParticipants);
+        }
+    }
+
+    /**
+     * Pendant une question ouverte, ses points ne comptent pas encore (QUIZZARD-84) : sinon le score qui monte juste
+     * après la réponse dirait si elle est juste. Pas de rang avant la première clôture.
+     */
+    private Classement classement(SessionQuiz session, Long idParticipant, int scoreEnregistre) {
+        boolean questionOuverte = session.aUneQuestionOuverte();
+        List<ScoreParticipant> scores = suivi.scores(session.idSession(), session.idQuestionOuverte());
+        boolean aucuneCloture = session.positionCourante() == 0 || session.positionCourante() == 1 && questionOuverte;
+        Map<Long, Integer> rangs = aucuneCloture ? Map.of()
+                : ClassementDeSeance.rangsALaDerniereCloture(scores, questionOuverte);
+        int score = scores.stream()
+                .filter(s -> s.idParticipant().equals(idParticipant))
+                .findFirst()
+                .map(s -> ClassementDeSeance.scoreALaDerniereCloture(s, questionOuverte))
+                .orElse(questionOuverte ? 0 : scoreEnregistre);
+        return new Classement(score, rangs.get(idParticipant), scores.size());
     }
 
     /** Vue sans réponses attendues : seuls l'énoncé et les libellés sortent du serveur. */

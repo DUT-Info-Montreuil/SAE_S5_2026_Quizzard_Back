@@ -469,11 +469,17 @@ Le temps de réponse est **mesuré par le serveur** ; aucun horodatage envoyé p
     "propositions": [ { "idProposition": 41, "libelle": "LDAP" } ], "choixMultiple": false
   },
   "dejaRepondu": false,
-  "scoreTotal": 0
+  "scoreTotal": 1250,
+  "rang": 3,
+  "nombreParticipants": 28
 }
 ```
 
 - `question` vaut `null` s'il n'y a pas de question ouverte.
+- `scoreTotal` et `rang` sont ceux de la **dernière question close**, pour être affichés en permanence (QUIZZARD-84) :
+  les points d'une question encore ouverte n'y entrent pas, sinon le score qui monte juste après la réponse dirait si
+  elle est juste. Ils sont à jour dès la clôture, comme `/user/queue/resultat`. `rang` est absent avant la première
+  clôture ; même ordre que le résultat envoyé à la clôture (score, puis temps cumulé, puis arrivée).
 - `POINTS_A_RELIER` : `elementsGauche` et `elementsDroite` (`[{id, libelle}]`, `id` = identifiant de la paire),
   mélangés séparément, dans le même ordre pour tous et à chaque lecture. `REPONSE_LIBRE` : ni propositions ni
   éléments.

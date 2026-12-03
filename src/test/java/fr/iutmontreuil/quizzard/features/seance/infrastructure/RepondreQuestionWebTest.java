@@ -264,11 +264,24 @@ class RepondreQuestionWebTest {
     }
 
     @Test
-    void apres_une_reponse_l_etat_indique_deja_repondu_et_le_score() throws Exception {
+    void apres_une_reponse_le_score_ne_bouge_qu_a_la_cloture_de_la_question() throws Exception {
         repondre("{\"idQuestion\": 1000, \"idPropositions\": [1000]}").andExpect(status().isCreated());
+        assertThat(score()).isPositive();
+
+        // QUIZZARD-84 : question encore ouverte, le score montré ne dit pas si la réponse est juste.
         mvc.perform(get(ETAT).header("X-Jeton-Participant", JETON))
                 .andExpect(jsonPath("$.dejaRepondu").value(true))
-                .andExpect(jsonPath("$.scoreTotal").value(score()));
+                .andExpect(jsonPath("$.scoreTotal").value(0))
+                .andExpect(jsonPath("$.rang").doesNotExist())
+                .andExpect(jsonPath("$.nombreParticipants").value(1));
+
+        // Question close : score et rang à jour, affichables en permanence.
+        jdbc.sql("UPDATE session_quiz SET echeance_question = NULL WHERE id_session = 1000").update();
+        mvc.perform(get(ETAT).header("X-Jeton-Participant", JETON))
+                .andExpect(jsonPath("$.question").doesNotExist())
+                .andExpect(jsonPath("$.scoreTotal").value(score()))
+                .andExpect(jsonPath("$.rang").value(1))
+                .andExpect(jsonPath("$.nombreParticipants").value(1));
     }
 
     @Test
