@@ -26,6 +26,14 @@ public interface StockageFichiers {
     void deplacer(FichierTemporaire fichier, String cheminStockage);
 
     /**
+     * Copie un fichier rangé vers un nouvel emplacement du stockage (image d'une question verrouillée copiée, UC4).
+     * Comme pour {@link #deplacer}, la copie est supprimée si la transaction en cours est annulée.
+     *
+     * @throws StockageFichierException si le fichier source est absent ou ne peut pas être copié
+     */
+    void copier(String cheminSource, String cheminCible);
+
+    /**
      * Supprime un fichier temporaire. Sans effet s'il n'existe plus ; un échec est journalisé et le fichier restant
      * sera traité comme orphelin (UC20).
      */

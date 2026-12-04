@@ -78,6 +78,19 @@ class DisqueStockageFichiers implements StockageFichiers {
     }
 
     @Override
+    public void copier(String cheminSource, String cheminCible) {
+        Path source = dansLeStockage(cheminSource);
+        Path cible = dansLeStockage(cheminCible);
+        try {
+            Files.createDirectories(cible.getParent());
+            Files.copy(source, cible);
+        } catch (IOException e) {
+            throw new StockageFichierException("Copie du fichier impossible.", e);
+        }
+        supprimerSiAnnulation(cible);
+    }
+
+    @Override
     public void supprimer(Path chemin) {
         try {
             Files.deleteIfExists(chemin);
