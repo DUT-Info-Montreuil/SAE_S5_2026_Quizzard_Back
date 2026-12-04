@@ -75,6 +75,8 @@ public class LancerQuizUseCase {
      */
     @Transactional
     public SessionLancee executer(LancerQuizDto dto) {
+        // Même verrou que le paramétrage du barème (UC13) : le barème ne change pas pendant le lancement.
+        quizzes.verrouiller(dto.idQuiz());
         Quiz quiz = quizzes.trouverParId(dto.idQuiz()).orElseThrow(QuizIntrouvableException::new);
         quiz.verifierPropriete(dto.idEnseignant());
         verifierPret(quiz);
@@ -84,7 +86,9 @@ public class LancerQuizUseCase {
         JetonSession jeton = generateurJeton.generer();
         SeanceAnimee seance = seances.enregistrer(SeanceAnimee.ouvrir(quiz, dto.idEnseignant(), jeton,
                 identiteNonVerifiee, LocalDateTime.now(horloge)));
-        quizzes.verrouillerQuestions(quiz.questions().stream().map(QuestionDeSeance::idQuestion).toList());
+        List<Long> idQuestions = quiz.questions().stream().map(QuestionDeSeance::idQuestion).toList();
+        quizzes.verrouillerQuestions(idQuestions);
+        quizzes.figerBaremes(seance.idSession(), idQuestions);
 
         String lien = liens.lienAcces(jeton);
         QrCode qrCode = generateurQrCode.generer(lien);

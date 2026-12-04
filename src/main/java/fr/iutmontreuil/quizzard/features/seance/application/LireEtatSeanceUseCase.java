@@ -55,7 +55,7 @@ public class LireEtatSeanceUseCase {
         if (!session.aUneQuestionOuverte()) {
             return classement.etat(null, false);
         }
-        return questions.trouverParId(session.idQuestionOuverte())
+        return questions.trouverPourSeance(session.idSession(), session.idQuestionOuverte())
                 .map(q -> classement.etat(pourEtudiant(q, session), reponses.existePour(idParticipant, q.idQuestion())))
                 .orElseGet(() -> classement.etat(null, false));
     }

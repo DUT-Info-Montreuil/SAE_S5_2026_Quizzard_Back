@@ -11,6 +11,13 @@ import fr.iutmontreuil.quizzard.features.seance.domain.Quiz;
  */
 public interface QuizDeSeanceRepository {
 
+    /**
+     * Verrouille la ligne du quiz jusqu'à la fin de la transaction ({@code SELECT … FOR UPDATE}) : le paramétrage du
+     * barème (UC13) prend le même verrou, pour qu'un barème ne change pas pendant qu'une séance démarre. Sans effet
+     * si le quiz n'existe pas.
+     */
+    void verrouiller(Long idQuiz);
+
     /** Quiz à lancer, avec les questions de la dernière version du cours. Un quiz archivé est introuvable. */
     Optional<Quiz> trouverParId(Long idQuiz);
 
@@ -19,4 +26,11 @@ public interface QuizDeSeanceRepository {
 
     /** Verrouille les questions jouées : les modifier n'altérera pas les séances passées (DESIGN.md §4). */
     void verrouillerQuestions(Collection<Long> idQuestions);
+
+    /**
+     * Copie le barème et la durée effective (celle de la question, sinon celle du quiz) de chaque question jouée dans
+     * {@code seance_question}. Le calcul des points (UC9) et la correction (UC16) lisent cette copie : modifier le
+     * barème ensuite (UC13) n'a aucun effet sur une séance lancée ou passée.
+     */
+    void figerBaremes(Long idSession, Collection<Long> idQuestions);
 }

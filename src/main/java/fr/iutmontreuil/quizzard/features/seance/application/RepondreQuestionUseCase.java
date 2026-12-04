@@ -64,7 +64,7 @@ public class RepondreQuestionUseCase {
         long tempsMs;
         try {
             session.verifierQuestionOuverte(dto.idQuestion());
-            question = questions.trouverParId(session.idQuestionOuverte())
+                        question = questions.trouverPourSeance(session.idSession(), session.idQuestionOuverte())
                     .orElseThrow(QuestionCloseException::autreQuestion);
             tempsMs = session.verifierReponseAcceptee(dto.idQuestion(), question.dureeSec(), maintenant);
         } catch (HorsDelaiException e) {

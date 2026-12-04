@@ -133,9 +133,15 @@ class DoublesLancement {
 
         final Map<Long, Quiz> parId = new LinkedHashMap<>();
         final List<Long> verrouillees = new ArrayList<>();
+        final Map<Long, List<Long>> figees = new LinkedHashMap<>();
 
         void ajouter(Quiz quiz) {
             parId.put(quiz.idQuiz(), quiz);
+        }
+
+        @Override
+        public void verrouiller(Long idQuiz) {
+            appels.add("verrouQuiz");
         }
 
         @Override
@@ -151,6 +157,11 @@ class DoublesLancement {
         @Override
         public void verrouillerQuestions(Collection<Long> idQuestions) {
             verrouillees.addAll(idQuestions);
+        }
+
+        @Override
+        public void figerBaremes(Long idSession, Collection<Long> idQuestions) {
+            figees.put(idSession, List.copyOf(idQuestions));
         }
     }
 

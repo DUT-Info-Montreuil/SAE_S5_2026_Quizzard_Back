@@ -97,6 +97,19 @@ class RepondreQuestionWebTest {
     }
 
     @Test
+    void les_points_sont_calcules_avec_le_bareme_fige_au_lancement_pas_celui_de_la_question() throws Exception {
+        // Barème modifié après le lancement (UC13 entre deux séances) : sans effet sur cette séance.
+        jdbc.sql("UPDATE question SET points_max = 2000, decroissance_temps = FALSE WHERE id_question = 1000")
+                .update();
+
+        repondre("{\"idQuestion\": 1000, \"idPropositions\": [1000]}").andExpect(status().isCreated());
+
+        int points = jdbc.sql("SELECT points_calcules FROM reponse WHERE id_participant = 1000")
+                .query(Integer.class).single();
+        assertThat(points).isBetween(800, 900);
+    }
+
+    @Test
     void une_seconde_reponse_est_refusee_avec_deja_repondu() throws Exception {
         repondre("{\"idQuestion\": 1000, \"idPropositions\": [1000]}").andExpect(status().isCreated());
         repondre("{\"idQuestion\": 1000, \"idPropositions\": [1001]}")

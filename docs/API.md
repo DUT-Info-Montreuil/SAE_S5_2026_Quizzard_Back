@@ -300,6 +300,8 @@ relève de l'UC4/UC5 (§3.3).
 | `DELETE` | `/api/quiz/{idQuiz}` | Ens. | M | Archiver le quiz → `204` |
 | `POST` | `/api/quiz/{idQuiz}/questions` | Ens. | M | Créer une question (voir exemple ci-dessous) → `201` |
 | `PUT` | `/api/questions/{idQuestion}` | Ens. | M | Remplacer une question ; `409` si verrouillée |
+| `GET` | `/api/questions/{idQuestion}/bareme` | Ens. | M | **Fait (UC13).** Barème et durée actuels, pour remplir le formulaire de E3 (détail ci-dessous) |
+| `PUT` | `/api/questions/{idQuestion}/bareme` | Ens. | M | **Fait (UC13).** Barème et durée de la question (détail ci-dessous) ; modifiable hors séance, même verrouillée |
 | `DELETE` | `/api/questions/{idQuestion}` | Ens. | M | Archiver une question → `204` |
 | `POST` | `/api/questions/{idQuestion}/motifs/test` | Ens. | S | Tester des motifs sur un exemple `{motifs, exemple}` → `{accepte, motifQuiAccepte}` |
 | `PUT` | `/api/questions/{idQuestion}/image` | Ens. | C | Ajouter ou remplacer l'image (PNG, JPEG, WebP) |
@@ -326,6 +328,57 @@ Exemple de création d'une question QCM :
 
 Pour `POINTS_A_RELIER`, `propositions` est remplacé par `paires: [{gauche, droite}]` ; pour `REPONSE_LIBRE`, par
 `motifs: [{motif, mode: "SIMPLE" | "REGEX"}]`.
+
+**Fait (UC13) : `PUT /api/questions/{idQuestion}/bareme`**, paramétrer le barème et la durée d'une question
+(écran E3, éléments 8 et 12, bouton « Enregistrer »). Enseignant connecté, propriétaire du cours de la question,
+jeton CSRF. Les quatre valeurs sont envoyées et enregistrées ensemble (tout ou rien) :
+
+```json
+{ "pointsMax": 1000, "decroissanceTemps": true, "pointsPartiels": false, "dureeSec": 20 }
+```
+
+| Champ | Contenu |
+|---|---|
+| `pointsMax` | Entier de 0 à 2 000, obligatoire *(bornes à valider avec le client ; 0 = question d'échauffement)* |
+| `decroissanceTemps` | Booléen, obligatoire : les points baissent avec le temps de réponse (DESIGN.md §3.2) |
+| `pointsPartiels` | Booléen, obligatoire ; toujours `false` pour une `REPONSE_LIBRE` (tout ou rien) |
+| `dureeSec` | Entier de 10 à 600, ou `null`/absent pour reprendre la durée par défaut du quiz *(bornes à valider)* |
+
+`200`, le barème enregistré, pour l'aperçu de E3 (élément 4). Route idempotente : renvoyer les mêmes valeurs ne
+change rien.
+
+```json
+{ "idQuestion": 12, "pointsMax": 1000, "decroissanceTemps": true, "pointsPartiels": false, "dureeSec": null,
+  "dureeEffectiveSec": 20, "pointsMinimumJuste": 500, "modifiable": true }
+```
+
+`dureeEffectiveSec` est la durée appliquée en séance (celle de la question, sinon celle du quiz) ;
+`pointsMinimumJuste` les points d'une réponse juste à la dernière milliseconde (`pointsMax / 2` avec décroissance,
+`pointsMax` sans). L'aperçu affiche par exemple « Réponse juste : de 1 000 à 500 points, 20 s » sans refaire le calcul.
+`modifiable` vaut `false` quand une séance du quiz est lancée et pas terminée : un enregistrement recevrait `409`.
+`dureeSec` absent : la question reprend la durée du quiz.
+
+**Fait (UC13) : `GET /api/questions/{idQuestion}/bareme`**, lire le barème actuel pour remplir le formulaire de E3
+(éléments 8 et 12) quand l'enseignant sélectionne une page de quiz, avant « Enregistrer ». `200`, même réponse que le
+`PUT` ; une question d'un quiz en séance se lit (`modifiable: false`, le front grise « Enregistrer »). Lecture seule :
+ni verrou ni trace. Erreurs : `401` pas connecté, `400` identifiant qui n'est pas un nombre, `404`
+`QUESTION_INTROUVABLE` dans les mêmes cas que le `PUT`.
+
+| Cas (UC13) | Statut | `code` | `error` |
+|---|---|---|---|
+| Pas connecté | `401` | — | Vous devez être connecté. |
+| Champ obligatoire absent (`champs.<champ>`) | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. |
+| JSON illisible ou valeur qui n'est pas un entier ou un booléen | `400` | — | La requête est mal formée. |
+| Question inexistante, archivée, d'un quiz ou d'un cours archivé, ou d'un autre enseignant | `404` | `QUESTION_INTROUVABLE` | Question introuvable : rechargez l'éditeur. |
+| Une séance du quiz est lancée et pas terminée (`PREPAREE` ou `EN_COURS`) | `409` | `QUIZ_EN_SEANCE` | Ce quiz est en cours de séance : réessayez après sa clôture. |
+| Points maximum hors bornes (`champs.pointsMax`) | `422` | `BAREME_INVALIDE` | Les points maximum vont de 0 à 2 000. |
+| Points partiels pour une réponse libre (`champs.pointsPartiels`) | `422` | `BAREME_INVALIDE` | Pas de points partiels pour une réponse libre. |
+| Durée hors bornes (`champs.dureeSec`) | `422` | `DUREE_INVALIDE` | La durée va de 10 s à 10 min. |
+| Base en panne (barème inchangé) | `500` | `ERREUR_SERVEUR` | Message générique ; le front affiche « L'enregistrement a échoué, réessayez. » |
+
+Le barème reste modifiable entre deux séances, même quand la question est verrouillée (seuls l'énoncé et les
+réponses attendues le sont). La ligne du quiz est verrouillée pendant l'enregistrement (`SELECT … FOR UPDATE`), comme
+pendant le lancement d'une séance : un enregistrement envoyé pendant un lancement attend sa fin, puis reçoit `409`.
 
 ### 3.4 Séances, côté enseignant (`seance`) : UC7, UC14
 
@@ -504,11 +557,67 @@ Le temps de réponse est **mesuré par le serveur** ; aucun horodatage envoyé p
 |---|---|---|---|---|
 | `GET` | `/api/cours/{idCours}/sessions` | Ens. | S | Séances du cours : date, quiz, nombre de participants |
 | `GET` | `/api/sessions/{idSession}/resultats` | Ens. | S | Résultats par question et par participant (E10) |
-| `GET` | `/api/sessions/{idSession}/questions/{idQuestion}/reponses-libres` | Ens. | S | Groupes de réponses identiques avec leur statut (E11) |
-| `PUT` | `/api/sessions/{idSession}/questions/{idQuestion}/corrections` | Ens. | S | Décisions `[{texteNormalise, decision: "VALIDEE" | "REFUSEE"}]` |
-| `POST` | `/api/sessions/{idSession}/questions/{idQuestion}/motifs` | Ens. | S | Ajouter un motif et l'appliquer aux réponses de la séance |
-| `POST` | `/api/sessions/{idSession}/recalcul` | Ens. | S | Recalcule les scores et les classements → résumé des changements |
+| `GET` | `/api/sessions/{idSession}/questions/{idQuestion}/reponses-libres` | Ens. | S | **Fait (UC16).** Énoncé, motifs et groupes de réponses identiques avec leur statut (E11) |
+| `POST` | `/api/sessions/{idSession}/questions/{idQuestion}/motifs/test` | Ens. | S | **Fait (UC16).** Tester un motif sur les groupes à examiner, sans écriture |
+| `PUT` | `/api/sessions/{idSession}/questions/{idQuestion}/corrections` | Ens. | S | **Fait (UC16).** « Enregistrer et recalculer » : décisions, points finaux, scores |
 | `GET` | `/api/sessions/{idSession}/export.csv` | Ens. | S | Export CSV (`text/csv`), journalisé |
+
+La route « ajouter un motif et l'appliquer » et la route `POST /api/sessions/{idSession}/recalcul` prévues au départ
+sont remplacées par le test d'un motif et par le recalcul fait dans la même requête que les décisions (dossier de
+conception, UC16).
+
+**Fait (UC16) : corriger les réponses libres** (écran E11, ouvert depuis les résultats de la séance). Enseignant
+connecté, propriétaire de la séance ; jeton CSRF pour `POST` et `PUT`. Les trois routes renvoient
+`Cache-Control: no-store` (textes d'étudiants, pseudonymes) et font les mêmes contrôles, dans cet ordre :
+
+| Cas (UC16) | Statut | `code` | `error` |
+|---|---|---|---|
+| Pas connecté | `401` | — | Vous devez être connecté. |
+| Corps mal formé (`champs.<champ>`) : liste vide ou de plus de 300 décisions, texte vide ou de plus de 1 000 caractères, même texte deux fois (`champs.sansDoublon`) | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. |
+| JSON illisible, décision autre que `VALIDEE` ou `REFUSEE`, mode autre que `SIMPLE` ou `REGEX` | `400` | — | La requête est mal formée. |
+| Séance inexistante ou supprimée (purge) | `404` | `SEANCE_INTROUVABLE` | Cette séance n'existe pas ou a été supprimée. |
+| Séance d'un autre enseignant | `403` | — | Action non autorisée. |
+| Séance pas encore clôturée | `409` | `SEANCE_NON_TERMINEE` | La correction se fait après la séance : clôturez-la d'abord. |
+| Question pas jouée dans la séance (hors du quiz, ou ajoutée après le lancement) | `404` | `QUESTION_INTROUVABLE` | Question introuvable. |
+| Question qui n'est pas à réponse libre | `422` | `QUESTION_NON_LIBRE` | Seules les réponses libres se corrigent. |
+| Décision sur un groupe qui n'existe pas (aucune écriture) | `422` | `GROUPE_INCONNU` | Les réponses ont changé : rechargez la page. |
+| Motif testé de plus de 500 caractères ou qui ne compile pas (`champs.motif`) | `422` | `MOTIF_INVALIDE` | Motif invalide : 500 caractères au plus, syntaxe correcte. |
+| Base en panne (aucune décision ni aucun score modifié) | `500` | `ERREUR_SERVEUR` | Message générique ; le front affiche « La correction a échoué, réessayez. » |
+
+`GET …/reponses-libres` → `200` ; les groupes les plus nombreux d'abord, `exemple` est un texte tel que saisi,
+`decision` est absente tant que le groupe n'est pas tranché :
+
+```json
+{ "idSession": 4, "idQuestion": 12, "enonce": "Quel protocole sert à l'annuaire ?",
+  "motifs": [{ "motif": "ldap", "mode": "SIMPLE" }],
+  "groupes": [
+    { "texteNormalise": "annuaire ldap", "exemple": "Annuaire LDAP", "nbReponses": 2, "statut": "A_EXAMINER" },
+    { "texteNormalise": "ldap", "exemple": "LDAP", "nbReponses": 2, "statut": "VALIDEE", "decision": "VALIDEE" }
+  ],
+  "resteAExaminer": 2 }
+```
+
+`POST …/motifs/test`, corps `{ "motif": "*ldap", "mode": "SIMPLE" }` → `200 { "groupesAcceptes": ["annuaire ldap"] }`,
+parmi les seuls groupes `A_EXAMINER`, avec le même moteur (RE2/J) que les motifs de la question. Le motif n'est pas
+ajouté à la question.
+
+`PUT …/corrections`, corps : 1 à 300 décisions, une par groupe, le texte tel que renvoyé par la lecture :
+
+```json
+{ "decisions": [{ "texteNormalise": "annuaire ldap", "decision": "VALIDEE" },
+                { "texteNormalise": "smtp", "decision": "REFUSEE" }] }
+```
+
+`200`, l'effet sur les scores (élément « Effet sur les scores » de E11) :
+
+```json
+{ "idSession": 4, "idQuestion": 12, "nbGroupesCorriges": 2, "nbReponsesModifiees": 3, "resteAExaminer": 0,
+  "participantsModifies": [{ "idParticipant": 31, "pseudonyme": "Chloé", "ancienScore": 0, "nouveauScore": 800 }] }
+```
+
+Une réponse validée reçoit les points d'une réponse juste avec le barème **figé au lancement** et son temps de
+réponse ; refusée, 0. Une nouvelle décision remplace l'ancienne. Écriture tout ou rien, ligne de la séance verrouillée ;
+action sensible `reponses_libres_corrigees` (sans texte ni pseudonyme).
 
 ### 3.8 Administration (`administration`)
 

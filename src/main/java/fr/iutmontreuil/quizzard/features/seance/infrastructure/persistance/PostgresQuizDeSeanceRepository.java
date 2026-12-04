@@ -57,6 +57,14 @@ class PostgresQuizDeSeanceRepository implements QuizDeSeanceRepository {
     }
 
     @Override
+    public void verrouiller(Long idQuiz) {
+        jdbc.sql("SELECT id_quiz FROM quiz WHERE id_quiz = :idQuiz FOR UPDATE")
+                .param("idQuiz", idQuiz)
+                .query(Long.class)
+                .optional();
+    }
+
+    @Override
     public Optional<Quiz> trouverParId(Long idQuiz) {
         return entete(SELECT_QUIZ + " AND NOT q.archive", idQuiz).map(e -> completer(e, e.derniereVersion()));
     }
@@ -72,6 +80,26 @@ class PostgresQuizDeSeanceRepository implements QuizDeSeanceRepository {
             return;
         }
         jdbc.sql("UPDATE question SET verrouillee = TRUE WHERE id_question IN (:ids) AND NOT verrouillee")
+                .param("ids", idQuestions)
+                .update();
+    }
+
+    @Override
+    public void figerBaremes(Long idSession, Collection<Long> idQuestions) {
+        if (idQuestions.isEmpty()) {
+            return;
+        }
+        // Même durée effective que la lecture des questions de la séance : celle de la question, sinon celle du quiz.
+        jdbc.sql("""
+                        INSERT INTO seance_question (id_session, id_question, points_max, decroissance_temps,
+                                                     points_partiels, duree_sec)
+                        SELECT :idSession, q.id_question, q.points_max, q.decroissance_temps, q.points_partiels,
+                               COALESCE(q.duree_sec, z.duree_par_defaut_sec)
+                          FROM question q
+                          JOIN quiz z ON z.id_quiz = q.id_quiz
+                         WHERE q.id_question IN (:ids)
+                        """)
+                .param("idSession", idSession)
                 .param("ids", idQuestions)
                 .update();
     }

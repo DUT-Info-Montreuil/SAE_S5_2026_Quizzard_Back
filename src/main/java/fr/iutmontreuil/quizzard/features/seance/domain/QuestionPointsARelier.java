@@ -2,6 +2,8 @@ package fr.iutmontreuil.quizzard.features.seance.domain;
 
 import java.util.List;
 
+import fr.iutmontreuil.quizzard.features.quiz.domain.Bareme;
+
 /** Question « points à relier » : au moins 2 paires ; l'étudiant relie chaque élément de gauche à un de droite. */
 public final class QuestionPointsARelier extends Question {
 
