@@ -19,10 +19,14 @@ public final class ReponseLibre extends Reponse {
     /** Texte non vide une fois les espaces retirés, de 1000 caractères au plus. */
     @Override
     public void valider(Question question) {
-        if (!(question instanceof QuestionReponseLibre)
-                || texteLibre.isBlank()
-                || texteLibre.length() > TexteReponse.LONGUEUR_MAX) {
+        if (!(question instanceof QuestionReponseLibre)) {
             throw new ReponseInvalideException();
+        }
+        if (texteLibre.isBlank()) {
+            throw ReponseInvalideException.texteVide();
+        }
+        if (texteLibre.length() > TexteReponse.LONGUEUR_MAX) {
+            throw ReponseInvalideException.texteTropLong();
         }
     }
 }

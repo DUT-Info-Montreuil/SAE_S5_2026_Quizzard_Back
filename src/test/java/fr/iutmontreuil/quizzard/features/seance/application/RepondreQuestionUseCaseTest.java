@@ -108,6 +108,16 @@ class RepondreQuestionUseCaseTest {
     }
 
     @Test
+    void une_reponse_a_la_question_deja_close_par_la_minuterie_est_hors_delai_et_tracee() {
+        sessions.parCode.put(CODE, new SessionQuiz(ID_SESSION, CODE, EtatSession.EN_COURS, false, 1, ID_QUESTION,
+                null));
+        assertThatThrownBy(() -> useCase.executer(qcm(JETON, ID_QUESTION, 41L)))
+                .isInstanceOf(HorsDelaiException.class);
+        assertThat(journal.refus).containsExactly("reponse_hors_delai");
+        assertThat(reponses.enregistrees).isEmpty();
+    }
+
+    @Test
     void une_seconde_reponse_est_refusee_avec_deja_repondu() {
         useCase.executer(qcm(JETON, ID_QUESTION, 41L));
         assertThatThrownBy(() -> useCase.executer(qcm(JETON, ID_QUESTION, 42L)))

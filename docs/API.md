@@ -162,8 +162,9 @@ la ressource), « Étu. » = étudiant avec jeton de participant, « Admin » = 
 | Fichier qui n'est pas un PDF | `415` | `FICHIER_NON_PDF` | Le fichier n'est pas un PDF. |
 | Fichier de plus de 50 Mo | `413` | — | Le fichier envoyé est trop volumineux. |
 | Titre absent, vide ou trop long (`champs.titre`) | `422` | `TITRE_INVALIDE` | Le titre est obligatoire (200 caractères au plus). |
+| Fichier vide, 0 octet (`champs.fichier`) | `422` | `FICHIER_VIDE` | Le fichier est vide. |
 | PDF corrompu, chiffré ou sans page (`champs.fichier`) | `422` | `PDF_ILLISIBLE` | Le PDF est illisible ou protégé par un mot de passe. |
-| PDF déjà importé par cet enseignant dans un cours non archivé | `409` | `DOUBLON_COURS` | Vous avez déjà importé ce PDF dans le cours « … ». Importer quand même ? |
+| PDF déjà importé par cet enseignant dans un cours non archivé (le titre n'est pas écrit dans les logs) | `409` | `DOUBLON_COURS` | Vous avez déjà importé ce PDF dans le cours « … ». Importer quand même ? |
 | Disque ou base en panne (rien n'est créé) | `500` | — | Message générique ; le front affiche « L'import a échoué, réessayez. » |
 
 Le contrôle porte sur le contenu (signature `%PDF-` au début, lecture par PDFBox), pas sur le nom ni sur le type
@@ -494,10 +495,19 @@ Le temps de réponse est **mesuré par le serveur** ; aucun horodatage envoyé p
 | Cas (UC9) | Statut | `code` | `error` |
 |---|---|---|---|
 | Jeton absent, inconnu, remplacé ou d'une autre séance | `401` | `JETON_INVALIDE` | Ta session a expiré, rejoins le quiz à nouveau. |
-| Séance non en cours, ou question qui n'est pas la question ouverte | `409` | `QUESTION_CLOSE` | Cette session est terminée. |
-| Réponse après l'échéance (horloge du serveur) | `409` | `HORS_DELAI` | Temps écoulé : réponse non prise en compte. |
+| Séance pas encore démarrée (première question pas ouverte) | `409` | `SEANCE_NON_DEMARREE` | Le quiz n'a pas encore commencé : attends la première question. |
+| Séance terminée | `409` | `QUESTION_CLOSE` | Cette session est terminée. |
+| Séance en cours, question visée qui n'est pas celle de la position courante | `409` | `QUESTION_CLOSE` | Cette question n'attend plus de réponse. |
+| Réponse après l'échéance (horloge du serveur), que la question soit encore ouverte ou déjà close | `409` | `HORS_DELAI` | Temps écoulé : réponse non prise en compte. |
 | Réponse déjà enregistrée | `409` | `DEJA_REPONDU` | Tu as déjà répondu. |
-| Contenu incohérent avec la question | `422` | `REPONSE_INVALIDE` | Réponse incomplète, vérifie ta saisie. |
+| Aucune proposition cochée (`champs.idPropositions`) | `422` | `REPONSE_INVALIDE` | Choisis au moins une réponse. |
+| Proposition d'une autre question, ou cochée deux fois (`champs.idPropositions`) | `422` | `REPONSE_INVALIDE` | Une des réponses choisies n'existe pas pour cette question. |
+| Plusieurs propositions alors que `choixMultiple` est faux (`champs.idPropositions`) | `422` | `REPONSE_INVALIDE` | Une seule réponse est possible pour cette question. |
+| Aucun lien (`champs.liens`) | `422` | `REPONSE_INVALIDE` | Relie au moins un élément. |
+| Élément d'une autre question, ou relié deux fois (`champs.liens`) | `422` | `REPONSE_INVALIDE` | Chaque élément de cette question se relie une seule fois. |
+| Texte libre absent ou vide (`champs.texteLibre`) | `422` | `REPONSE_INVALIDE` | Ta réponse est vide. |
+| Texte libre de plus de 1 000 caractères (`champs.texteLibre`) | `422` | `REPONSE_INVALIDE` | Ta réponse dépasse 1000 caractères. |
+| Contenu qui ne correspond pas au type de la question (sans champ) | `422` | `REPONSE_INVALIDE` | Réponse incomplète, vérifie ta saisie. |
 | `idQuestion` absent | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. (`champs.idQuestion`) |
 | Corps illisible | `400` | — | La requête est mal formée. |
 | Erreur de base de données (rien n'est enregistré) | `500` | — | Message générique |
@@ -512,11 +522,17 @@ Le temps de réponse est **mesuré par le serveur** ; aucun horodatage envoyé p
     "propositions": [ { "idProposition": 41, "libelle": "LDAP" } ], "choixMultiple": false
   },
   "dejaRepondu": false,
-  "scoreTotal": 0
+  "scoreTotal": 1250,
+  "rang": 3,
+  "nombreParticipants": 28
 }
 ```
 
 - `question` vaut `null` s'il n'y a pas de question ouverte.
+- `scoreTotal` et `rang` sont ceux de la **dernière question close**, pour être affichés en permanence (QUIZZARD-84) :
+  les points d'une question encore ouverte n'y entrent pas, sinon le score qui monte juste après la réponse dirait si
+  elle est juste. Ils sont à jour dès la clôture, comme `/user/queue/resultat`. `rang` est absent avant la première
+  clôture ; même ordre que le résultat envoyé à la clôture (score, puis temps cumulé, puis arrivée).
 - `POINTS_A_RELIER` : `elementsGauche` et `elementsDroite` (`[{id, libelle}]`, `id` = identifiant de la paire),
   mélangés séparément, dans le même ordre pour tous et à chaque lecture. `REPONSE_LIBRE` : ni propositions ni
   éléments.

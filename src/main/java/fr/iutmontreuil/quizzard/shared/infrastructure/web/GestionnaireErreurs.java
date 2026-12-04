@@ -78,9 +78,9 @@ public class GestionnaireErreurs extends ResponseEntityExceptionHandler {
         HttpStatus statut = statutDe(e);
         ranger(requete, e, e.getMessage());
         Map<String, String> champs = e instanceof ExceptionDonneesInvalides invalide && invalide.champ() != null
-                ? Map.of(invalide.champ(), e.getMessage())
+                ? Map.of(invalide.champ(), e.messageClient())
                 : null;
-        return reponse(statut, ReponseErreur.de(e.getMessage(), champs, e.code()));
+        return reponse(statut, ReponseErreur.de(e.messageClient(), champs, e.code()));
     }
 
     /**

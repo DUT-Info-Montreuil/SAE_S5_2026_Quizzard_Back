@@ -33,7 +33,8 @@ class SeanceMapper {
     }
 
     EtatSeanceResponse versResponse(EtatSeanceEtudiant etat) {
-        return new EtatSeanceResponse(versResponse(etat.question()), etat.dejaRepondu(), etat.scoreTotal());
+        return new EtatSeanceResponse(versResponse(etat.question()), etat.dejaRepondu(), etat.scoreTotal(), etat.rang(),
+                etat.nombreParticipants());
     }
 
     QuestionResponse versResponse(QuestionPourEtudiant q) {

@@ -25,17 +25,40 @@ public record SessionQuiz(
     }
 
     /**
+     * Vérifie qu'une réponse à cette question peut encore être reçue, et dit pourquoi sinon (QUIZZARD-86, 87).
+     *
+     * @throws SeanceNonDemarreeException si la première question n'est pas encore ouverte
+     * @throws QuestionCloseException     si la séance est terminée, ou si la question visée n'est pas celle de la
+     *                                    position courante
+     * @throws HorsDelaiException         si la question visée est celle de la position courante, déjà close : le temps
+     *                                    est écoulé, que la minuterie soit déjà passée ou non
+     */
+    public void verifierQuestionOuverte(Long idQuestion) {
+        switch (etat) {
+            case PREPAREE -> throw new SeanceNonDemarreeException();
+            case CLOTUREE -> throw QuestionCloseException.seanceTerminee();
+            case EN_COURS -> {
+                if (idQuestionOuverte == null || !idQuestionOuverte.equals(idQuestion)) {
+                    throw QuestionCloseException.autreQuestion();
+                }
+                if (echeanceQuestion == null) {
+                    throw new HorsDelaiException();
+                }
+            }
+        }
+    }
+
+    /**
      * Vérifie que la séance est en cours, que la question visée est la question ouverte et que l'échéance n'est
      * pas dépassée, puis calcule le temps de réponse : durée de la question moins le temps restant.
      *
      * @return temps de réponse en millisecondes depuis l'ouverture de la question, borné entre 0 et la durée
-     * @throws QuestionCloseException si la séance n'est pas EN_COURS ou si idQuestion n'est pas la question ouverte
-     * @throws HorsDelaiException     si maintenant dépasse l'échéance
+     * @throws SeanceNonDemarreeException si la première question n'est pas encore ouverte
+     * @throws QuestionCloseException     si la séance est terminée ou si idQuestion n'est pas la question ouverte
+     * @throws HorsDelaiException         si la question est close ou si maintenant dépasse l'échéance
      */
     public long verifierReponseAcceptee(Long idQuestion, int dureeSec, LocalDateTime maintenant) {
-        if (!aUneQuestionOuverte() || !idQuestionOuverte.equals(idQuestion)) {
-            throw new QuestionCloseException();
-        }
+        verifierQuestionOuverte(idQuestion);
         if (maintenant.isAfter(echeanceQuestion)) {
             throw new HorsDelaiException();
         }

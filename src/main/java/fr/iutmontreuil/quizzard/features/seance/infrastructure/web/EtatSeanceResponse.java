@@ -10,9 +10,12 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  *
  * @param question    question ouverte sans réponses attendues, ou {@code null}
  * @param dejaRepondu vrai si l'étudiant a déjà répondu à la question ouverte
- * @param scoreTotal  score de l'étudiant dans la séance
+ * @param scoreTotal         score de l'étudiant à la dernière clôture : sans les points de la question ouverte
+ * @param rang               rang à la dernière clôture, absent avant la première clôture
+ * @param nombreParticipants participants de la séance
  */
-record EtatSeanceResponse(QuestionResponse question, boolean dejaRepondu, int scoreTotal) {
+record EtatSeanceResponse(QuestionResponse question, boolean dejaRepondu, int scoreTotal,
+                          @JsonInclude(JsonInclude.Include.NON_NULL) Integer rang, int nombreParticipants) {
 
     /**
      * Question pour l'étudiant. Champs propres au type : {@code propositions} et {@code choixMultiple} (QCM),

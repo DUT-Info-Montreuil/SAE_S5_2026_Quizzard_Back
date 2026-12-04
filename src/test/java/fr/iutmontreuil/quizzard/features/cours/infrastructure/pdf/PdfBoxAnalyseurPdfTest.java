@@ -32,11 +32,20 @@ class PdfBoxAnalyseurPdfTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "%PDF", "Bonjour", "<html>%PDF-1.7</html>", " %PDF-1.7"})
+    @ValueSource(strings = {"%PDF", "Bonjour", "<html>%PDF-1.7</html>", " %PDF-1.7"})
     void un_contenu_sans_la_signature_au_debut_n_est_pas_un_pdf(String contenu) throws IOException {
         Path fichier = fichier(contenu.getBytes(StandardCharsets.US_ASCII));
 
         assertThatThrownBy(() -> analyseur.analyser(fichier)).isInstanceOf(FichierNonPdfException.class);
+    }
+
+    @Test
+    void un_fichier_vide_est_refuse_comme_vide_et_non_comme_un_autre_type() throws IOException {
+        Path fichier = fichier(new byte[0]);
+
+        assertThatThrownBy(() -> analyseur.analyser(fichier))
+                .isInstanceOfSatisfying(fr.iutmontreuil.quizzard.features.cours.domain.FichierVideException.class,
+                        e -> assertThat(e.code()).isEqualTo("FICHIER_VIDE"));
     }
 
     @Test
