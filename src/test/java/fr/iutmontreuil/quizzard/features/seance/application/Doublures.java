@@ -90,7 +90,7 @@ final class Doublures {
         final Map<Long, Question> parId = new HashMap<>();
 
         @Override
-        public Optional<Question> trouverParId(Long idQuestion) {
+        public Optional<Question> trouverPourSeance(Long idSession, Long idQuestion) {
             return Optional.ofNullable(parId.get(idQuestion));
         }
     }

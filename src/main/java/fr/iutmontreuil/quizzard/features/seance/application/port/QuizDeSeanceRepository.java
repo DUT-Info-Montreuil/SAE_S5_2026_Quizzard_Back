@@ -26,4 +26,11 @@ public interface QuizDeSeanceRepository {
 
     /** Verrouille les questions jouées : les modifier n'altérera pas les séances passées (DESIGN.md §4). */
     void verrouillerQuestions(Collection<Long> idQuestions);
+
+    /**
+     * Copie le barème et la durée effective (celle de la question, sinon celle du quiz) de chaque question jouée dans
+     * {@code seance_question}. Le calcul des points (UC9) et la correction (UC16) lisent cette copie : modifier le
+     * barème ensuite (UC13) n'a aucun effet sur une séance lancée ou passée.
+     */
+    void figerBaremes(Long idSession, Collection<Long> idQuestions);
 }

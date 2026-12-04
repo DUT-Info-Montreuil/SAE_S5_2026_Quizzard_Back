@@ -38,6 +38,19 @@ class Re2jVerificateurMotif implements VerificateurMotif {
         }
     }
 
+    @Override
+    public boolean estValide(Motif motif) {
+        if (!VerificateurMotif.super.estValide(motif)) {
+            return false;
+        }
+        try {
+            compiler(motif);
+            return true;
+        } catch (PatternSyntaxException e) {
+            return false;
+        }
+    }
+
     private static Pattern compiler(Motif motif) {
         if (motif.mode() == ModeMotif.REGEX) {
             return Pattern.compile(motif.motif());

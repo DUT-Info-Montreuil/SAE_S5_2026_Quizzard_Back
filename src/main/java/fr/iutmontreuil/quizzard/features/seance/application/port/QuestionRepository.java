@@ -5,10 +5,12 @@ import java.util.Optional;
 import fr.iutmontreuil.quizzard.features.seance.domain.Question;
 
 /**
- * Lecture d'une question avec son contenu attendu (propositions, paires, motifs) et sa durée effective (celle de la
- * question, sinon la durée par défaut du quiz).
+ * Lecture d'une question jouée dans une séance, avec son contenu attendu (propositions, paires, motifs), et le
+ * barème et la durée effective figés au lancement de la séance (table {@code seance_question}, V4) : jamais le
+ * barème actuel de la question, que l'enseignant peut avoir modifié depuis (UC13).
  */
 public interface QuestionRepository {
 
-    Optional<Question> trouverParId(Long idQuestion);
+    /** Vide si la question n'a pas été figée pour cette séance (elle n'en fait pas partie). */
+    Optional<Question> trouverPourSeance(Long idSession, Long idQuestion);
 }

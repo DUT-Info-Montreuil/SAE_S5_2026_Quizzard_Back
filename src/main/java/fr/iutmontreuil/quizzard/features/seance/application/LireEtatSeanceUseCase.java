@@ -49,7 +49,7 @@ public class LireEtatSeanceUseCase {
         if (!session.aUneQuestionOuverte()) {
             return new EtatSeanceEtudiant(null, false, score);
         }
-        return questions.trouverParId(session.idQuestionOuverte())
+        return questions.trouverPourSeance(session.idSession(), session.idQuestionOuverte())
                 .map(q -> new EtatSeanceEtudiant(pourEtudiant(q, session),
                         reponses.existePour(idParticipant, q.idQuestion()), score))
                 .orElseGet(() -> new EtatSeanceEtudiant(null, false, score));

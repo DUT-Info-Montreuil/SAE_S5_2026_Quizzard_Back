@@ -541,11 +541,67 @@ Le temps de réponse est **mesuré par le serveur** ; aucun horodatage envoyé p
 |---|---|---|---|---|
 | `GET` | `/api/cours/{idCours}/sessions` | Ens. | S | Séances du cours : date, quiz, nombre de participants |
 | `GET` | `/api/sessions/{idSession}/resultats` | Ens. | S | Résultats par question et par participant (E10) |
-| `GET` | `/api/sessions/{idSession}/questions/{idQuestion}/reponses-libres` | Ens. | S | Groupes de réponses identiques avec leur statut (E11) |
-| `PUT` | `/api/sessions/{idSession}/questions/{idQuestion}/corrections` | Ens. | S | Décisions `[{texteNormalise, decision: "VALIDEE" | "REFUSEE"}]` |
-| `POST` | `/api/sessions/{idSession}/questions/{idQuestion}/motifs` | Ens. | S | Ajouter un motif et l'appliquer aux réponses de la séance |
-| `POST` | `/api/sessions/{idSession}/recalcul` | Ens. | S | Recalcule les scores et les classements → résumé des changements |
+| `GET` | `/api/sessions/{idSession}/questions/{idQuestion}/reponses-libres` | Ens. | S | **Fait (UC16).** Énoncé, motifs et groupes de réponses identiques avec leur statut (E11) |
+| `POST` | `/api/sessions/{idSession}/questions/{idQuestion}/motifs/test` | Ens. | S | **Fait (UC16).** Tester un motif sur les groupes à examiner, sans écriture |
+| `PUT` | `/api/sessions/{idSession}/questions/{idQuestion}/corrections` | Ens. | S | **Fait (UC16).** « Enregistrer et recalculer » : décisions, points finaux, scores |
 | `GET` | `/api/sessions/{idSession}/export.csv` | Ens. | S | Export CSV (`text/csv`), journalisé |
+
+La route « ajouter un motif et l'appliquer » et la route `POST /api/sessions/{idSession}/recalcul` prévues au départ
+sont remplacées par le test d'un motif et par le recalcul fait dans la même requête que les décisions (dossier de
+conception, UC16).
+
+**Fait (UC16) : corriger les réponses libres** (écran E11, ouvert depuis les résultats de la séance). Enseignant
+connecté, propriétaire de la séance ; jeton CSRF pour `POST` et `PUT`. Les trois routes renvoient
+`Cache-Control: no-store` (textes d'étudiants, pseudonymes) et font les mêmes contrôles, dans cet ordre :
+
+| Cas (UC16) | Statut | `code` | `error` |
+|---|---|---|---|
+| Pas connecté | `401` | — | Vous devez être connecté. |
+| Corps mal formé (`champs.<champ>`) : liste vide ou de plus de 300 décisions, texte vide ou de plus de 1 000 caractères, même texte deux fois (`champs.sansDoublon`) | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. |
+| JSON illisible, décision autre que `VALIDEE` ou `REFUSEE`, mode autre que `SIMPLE` ou `REGEX` | `400` | — | La requête est mal formée. |
+| Séance inexistante ou supprimée (purge) | `404` | `SEANCE_INTROUVABLE` | Cette séance n'existe pas ou a été supprimée. |
+| Séance d'un autre enseignant | `403` | — | Action non autorisée. |
+| Séance pas encore clôturée | `409` | `SEANCE_NON_TERMINEE` | La correction se fait après la séance : clôturez-la d'abord. |
+| Question pas jouée dans la séance (hors du quiz, ou ajoutée après le lancement) | `404` | `QUESTION_INTROUVABLE` | Question introuvable. |
+| Question qui n'est pas à réponse libre | `422` | `QUESTION_NON_LIBRE` | Seules les réponses libres se corrigent. |
+| Décision sur un groupe qui n'existe pas (aucune écriture) | `422` | `GROUPE_INCONNU` | Les réponses ont changé : rechargez la page. |
+| Motif testé de plus de 500 caractères ou qui ne compile pas (`champs.motif`) | `422` | `MOTIF_INVALIDE` | Motif invalide : 500 caractères au plus, syntaxe correcte. |
+| Base en panne (aucune décision ni aucun score modifié) | `500` | `ERREUR_SERVEUR` | Message générique ; le front affiche « La correction a échoué, réessayez. » |
+
+`GET …/reponses-libres` → `200` ; les groupes les plus nombreux d'abord, `exemple` est un texte tel que saisi,
+`decision` est absente tant que le groupe n'est pas tranché :
+
+```json
+{ "idSession": 4, "idQuestion": 12, "enonce": "Quel protocole sert à l'annuaire ?",
+  "motifs": [{ "motif": "ldap", "mode": "SIMPLE" }],
+  "groupes": [
+    { "texteNormalise": "annuaire ldap", "exemple": "Annuaire LDAP", "nbReponses": 2, "statut": "A_EXAMINER" },
+    { "texteNormalise": "ldap", "exemple": "LDAP", "nbReponses": 2, "statut": "VALIDEE", "decision": "VALIDEE" }
+  ],
+  "resteAExaminer": 2 }
+```
+
+`POST …/motifs/test`, corps `{ "motif": "*ldap", "mode": "SIMPLE" }` → `200 { "groupesAcceptes": ["annuaire ldap"] }`,
+parmi les seuls groupes `A_EXAMINER`, avec le même moteur (RE2/J) que les motifs de la question. Le motif n'est pas
+ajouté à la question.
+
+`PUT …/corrections`, corps : 1 à 300 décisions, une par groupe, le texte tel que renvoyé par la lecture :
+
+```json
+{ "decisions": [{ "texteNormalise": "annuaire ldap", "decision": "VALIDEE" },
+                { "texteNormalise": "smtp", "decision": "REFUSEE" }] }
+```
+
+`200`, l'effet sur les scores (élément « Effet sur les scores » de E11) :
+
+```json
+{ "idSession": 4, "idQuestion": 12, "nbGroupesCorriges": 2, "nbReponsesModifiees": 3, "resteAExaminer": 0,
+  "participantsModifies": [{ "idParticipant": 31, "pseudonyme": "Chloé", "ancienScore": 0, "nouveauScore": 800 }] }
+```
+
+Une réponse validée reçoit les points d'une réponse juste avec le barème **figé au lancement** et son temps de
+réponse ; refusée, 0. Une nouvelle décision remplace l'ancienne. Écriture tout ou rien, ligne de la séance verrouillée ;
+action sensible `reponses_libres_corrigees` (sans texte ni pseudonyme).
 
 ### 3.8 Administration (`administration`)
 

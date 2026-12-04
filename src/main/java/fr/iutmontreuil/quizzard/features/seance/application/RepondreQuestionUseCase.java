@@ -63,7 +63,7 @@ public class RepondreQuestionUseCase {
         if (!session.aUneQuestionOuverte()) {
             throw new QuestionCloseException();
         }
-        Question question = questions.trouverParId(session.idQuestionOuverte())
+        Question question = questions.trouverPourSeance(session.idSession(), session.idQuestionOuverte())
                 .orElseThrow(QuestionCloseException::new);
         long tempsMs;
         try {

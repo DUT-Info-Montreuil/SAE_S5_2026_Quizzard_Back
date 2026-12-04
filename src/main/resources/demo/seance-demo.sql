@@ -57,6 +57,12 @@ INSERT INTO session_quiz (id_session, code_acces, etat, est_notee, date_lancemen
                           id_version)
 VALUES (900000, 'DEMO', 'PREPAREE', FALSE, LOCALTIMESTAMP, 0, 900000, 900000);
 
+-- Barème et durée effective figés au lancement (V4), comme le fait l'UC7.
+INSERT INTO seance_question (id_session, id_question, points_max, decroissance_temps, points_partiels, duree_sec)
+VALUES (900000, 900000, 1000, TRUE, FALSE, 60),
+       (900000, 900001, 1000, TRUE, TRUE, 90),
+       (900000, 900002, 1000, TRUE, FALSE, 60);
+
 INSERT INTO participant (id_participant, pseudonyme, identite_verifiee, score_total, date_entree,
                          jeton_reconnexion, derniere_activite, id_session)
 VALUES (900000, 'Demo', TRUE, 0, LOCALTIMESTAMP, encode(sha256(convert_to('jeton-demo', 'UTF8')), 'hex'),
