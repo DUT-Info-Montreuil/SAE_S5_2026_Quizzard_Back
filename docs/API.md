@@ -45,7 +45,7 @@ Contrat entre le back-end Spring Boot et le front React : routes REST et canal t
 | `403 Forbidden` | Connecté sans le droit (ressource d'un autre enseignant), jeton CSRF absent |
 | `404 Not Found` | Ressource introuvable |
 | `409 Conflict` | Conflit avec l'état actuel : doublon, question verrouillée, réponse hors délai ou déjà donnée, séance close |
-| `413 Payload Too Large` | Fichier de plus de 50 Mo |
+| `413 Payload Too Large` | Fichier de plus de 50 Mo, ou image de plus de 2 Mo (`IMAGE_TROP_VOLUMINEUSE`) |
 | `415 Unsupported Media Type` | Fichier qui n'est pas un PDF ou une image acceptée |
 | `422 Unprocessable Entity` | Données bien formées refusées par une règle métier |
 | `500 Internal Server Error` | Erreur imprévue ou contrainte de base violée : message générique et code `ERREUR_SERVEUR`, détail seulement dans les logs ; rien n'est enregistré |
@@ -303,9 +303,11 @@ relève de l'UC4/UC5 (§3.3).
 | `GET` | `/api/questions/{idQuestion}/bareme` | Ens. | M | **Fait (UC13).** Barème et durée actuels, pour remplir le formulaire de E3 (détail ci-dessous) |
 | `PUT` | `/api/questions/{idQuestion}/bareme` | Ens. | M | **Fait (UC13).** Barème et durée de la question (détail ci-dessous) ; modifiable hors séance, même verrouillée |
 | `DELETE` | `/api/questions/{idQuestion}` | Ens. | M | Archiver une question → `204` |
-| `POST` | `/api/questions/{idQuestion}/motifs/test` | Ens. | S | Tester des motifs sur un exemple `{motifs, exemple}` → `{accepte, motifQuiAccepte}` |
-| `PUT` | `/api/questions/{idQuestion}/image` | Ens. | C | Ajouter ou remplacer l'image (PNG, JPEG, WebP) |
-| `DELETE` | `/api/questions/{idQuestion}/image` | Ens. | C | Retirer l'image → `204` |
+| `GET` | `/api/questions/{idQuestion}/contenu` | Ens. | M | **Fait (UC4).** Type, énoncé, réponses attendues et image actuels, pour remplir l'éditeur E3 (détail ci-dessous) |
+| `PUT` | `/api/questions/{idQuestion}/contenu` | Ens. | M | **Fait (UC4).** Choisir le type et saisir le contenu d'une question en une requête (détail ci-dessous) |
+| `POST` | `/api/images` | Ens. | S | **Fait (UC4).** Téléverser l'image d'une question (PNG, JPEG, WebP, 2 Mo) → `201`, image orpheline jusqu'à l'enregistrement du contenu |
+| `GET` | `/api/images/{idImage}` | Ens. | S | **Fait (UC4).** Fichier de l'image, pour l'aperçu de E3 (propriétaire seulement) |
+| `POST` | `/api/motifs/test` | Ens. | S | **Fait (UC4).** Tester un motif sur un exemple `{motif, modeMotif, exemple}` → `{correspond}` ; aucune écriture |
 
 Exemple de création d'une question QCM :
 
@@ -328,6 +330,109 @@ Exemple de création d'une question QCM :
 
 Pour `POINTS_A_RELIER`, `propositions` est remplacé par `paires: [{gauche, droite}]` ; pour `REPONSE_LIBRE`, par
 `motifs: [{motif, mode: "SIMPLE" | "REGEX"}]`.
+
+**Fait (UC4) : `PUT /api/questions/{idQuestion}/contenu`**, choisir le type d'une question et saisir son contenu
+(écran E3, éléments 5, 6, 7, 13 et 18, bouton « Enregistrer »). Enseignant connecté, propriétaire du cours de la
+question, jeton CSRF. Tout le contenu est envoyé en une requête et remplace le précédent (tout ou rien) :
+
+```json
+{ "type": "QCM", "enonce": "Quel protocole sert à l'annuaire de l'IUT ?",
+  "propositions": [ { "libelle": "LDAP", "estCorrecte": true }, { "libelle": "SMTP", "estCorrecte": false } ],
+  "idImage": 31 }
+```
+
+| Champ | Contenu *(bornes proposées par le dossier, à valider avec le client)* |
+|---|---|
+| `type` | `QCM`, `POINTS_A_RELIER` ou `REPONSE_LIBRE`, obligatoire |
+| `enonce` | Texte de 1 000 caractères au plus ; vide accepté pour un brouillon |
+| `propositions` | `QCM` : 0 à 10 `{libelle, estCorrecte}`, libellé de 1 à 500 caractères, sans doublon (casse ignorée) ; le rang est l'ordre de la liste |
+| `paires` | `POINTS_A_RELIER` : 0 à 10 `{elementGauche, elementDroit}`, éléments de 1 à 300 caractères, aucun élément gauche ni droit en double |
+| `motifs` | `REPONSE_LIBRE` : 0 à 20 `{motif, modeMotif}`, motif de 1 à 500 caractères, `modeMotif` `SIMPLE` ou `REGEX` ; une expression régulière doit compiler (moteur RE2/J à temps linéaire) |
+| `idImage` | Image téléversée par `POST /api/images`, ou `null`/absent pour retirer l'image |
+
+Seule la liste du type choisi est acceptée : une liste d'un autre type non vide est refusée (`422`). Les textes sont
+enregistrés sans les espaces autour. Changer de type supprime le contenu de l'ancien type (le front demande une
+confirmation) ; passer en `REPONSE_LIBRE` remet les points partiels du barème à faux (`pointsPartielsDesactives`).
+Une question incomplète est enregistrée comme brouillon : `complete` vaut `false`, `manques` dit ce qui manque, et le
+lancement du quiz est refusé (`422 QUIZ_INCOMPLET`, UC7). Complète si : énoncé non vide, et 2 propositions dont une
+bonne (`QCM`), 2 paires (`POINTS_A_RELIER`) ou 1 motif (`REPONSE_LIBRE`).
+
+`200`, avec `Cache-Control: no-store` (la réponse contient les bonnes réponses, réservées à l'enseignant) :
+
+```json
+{ "idQuestion": 40, "idQuestionRemplacee": null, "type": "QCM", "enonce": "Quel protocole sert à l'annuaire de l'IUT ?",
+  "verrouillee": false,
+  "propositions": [ { "idProposition": 91, "libelle": "LDAP", "estCorrecte": true, "rang": 1 },
+                    { "idProposition": 92, "libelle": "SMTP", "estCorrecte": false, "rang": 2 } ],
+  "paires": [], "motifs": [],
+  "image": { "idImage": 31, "url": "/api/images/31", "largeur": 1200, "hauteur": 800 },
+  "complete": true, "manques": [], "pointsPartielsDesactives": false }
+```
+
+Route idempotente : un contenu et une image identiques à ceux enregistrés n'écrivent rien (les identifiants des
+lignes ne changent pas) et ne dupliquent rien. **Question verrouillée** (déjà jouée) : le serveur crée une copie non
+verrouillée avec le nouveau contenu, le même barème, la même durée et les mêmes écrans intermédiaires ; la copie
+remplace l'ancienne dans la page de quiz de la dernière version du cours, l'ancienne est archivée avec ses réponses
+et son image. La réponse donne alors le nouvel `idQuestion` et l'ancien dans `idQuestionRemplacee` : E3 recharge la
+page. Si la copie garde la même image, elle en reçoit sa propre copie (nouveau fichier, nouvel `idImage`). Une image
+remplacée ou retirée redevient orpheline (supprimée plus tard par l'administration, UC19/UC20).
+
+**Fait (UC4) : `GET /api/questions/{idQuestion}/contenu`**, lire le contenu actuel pour remplir l'éditeur E3 quand
+l'enseignant sélectionne une page de quiz. `200`, même réponse que le `PUT` (`idQuestionRemplacee` nul,
+`pointsPartielsDesactives` faux) ; `verrouillee: true` permet au front d'avertir avant une modification (« Cette
+question a déjà été jouée : vos modifications créeront une nouvelle version… »). Lecture seule, `404` dans les mêmes
+cas que le `PUT`.
+
+| Cas (UC4, contenu) | Statut | `code` | `error` |
+|---|---|---|---|
+| Pas connecté | `401` | — | Vous devez être connecté. |
+| Type absent (`champs.type`), élément de liste nul, `estCorrecte` ou `modeMotif` absent | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. |
+| JSON illisible, type ou mode inconnu | `400` | — | La requête est mal formée. |
+| Question inexistante, archivée, d'un quiz ou d'un cours archivé, ou d'un autre enseignant | `404` | `QUESTION_INTROUVABLE` | Question introuvable : rechargez l'éditeur. |
+| Image inexistante, d'un autre enseignant ou dont le fichier a été supprimé | `404` | `IMAGE_INTROUVABLE` | Image introuvable : ajoutez-la à nouveau. |
+| Une séance du quiz est lancée et pas terminée | `409` | `QUIZ_EN_SEANCE` | Ce quiz est en cours de séance : réessayez après sa clôture. |
+| Image qui illustre déjà une autre question | `409` | `IMAGE_DEJA_RATTACHEE` | Cette image illustre déjà une autre question. |
+| Énoncé, libellé ou élément trop long ou vide, trop d'éléments, doublon, liste d'un autre type (`champs` désigne la valeur : `propositions[3].libelle`, `paires`…) | `422` | `CONTENU_INVALIDE` | Message propre à la règle, par exemple « 10 propositions au plus. » |
+| Expression régulière qui ne compile pas (`champs['motifs[0].motif']`) | `422` | `MOTIF_INVALIDE` | Ce motif n'est pas une expression régulière valide. |
+| Base ou disque en panne (contenu inchangé) | `500` | `ERREUR_SERVEUR` | Message générique ; le front affiche « L'enregistrement a échoué, réessayez. » |
+
+La ligne du quiz est verrouillée pendant l'enregistrement (`SELECT … FOR UPDATE`), comme pour le barème et le
+lancement d'une séance. L'enregistrement est tracé dans les logs (`contenu_question_defini` : identifiants, type,
+nombre d'éléments, complétude), sans ligne dans `journal_evenement` ni aucun texte saisi.
+
+**Fait (UC4) : `POST /api/images`** (`multipart/form-data`, champ `fichier`), au dépôt d'un fichier dans l'élément 18
+de E3. Le type réel est lu dans l'en-tête du fichier, jamais dans son extension ; l'image est décodée, réduite à
+1 920 px de large au plus en gardant ses proportions (réenregistrée en JPEG si elle l'était, sinon en PNG), rangée
+hors de l'espace public et enregistrée sans question. `201`, `Location: /api/images/{idImage}` :
+
+```json
+{ "idImage": 31, "typeMime": "image/png", "tailleOctets": 48213, "largeur": 1200, "hauteur": 800,
+  "url": "/api/images/31" }
+```
+
+Action sensible (import de fichier) : `image_televersee` est écrite dans `journal_evenement` (cible `idImage`,
+`typeMime`, `tailleOctets`) seulement si le téléversement réussit ; un refus est tracé dans les logs
+(`image_refusee`). Une image jamais rattachée reste orpheline.
+
+| Cas (UC4, image) | Statut | `code` | `error` |
+|---|---|---|---|
+| Fichier absent | `400` | — | La requête est mal formée. |
+| Fichier de plus de 2 Mo | `413` | `IMAGE_TROP_VOLUMINEUSE` | L'image dépasse 2 Mo. |
+| Type réel autre que PNG, JPEG ou WebP (SVG, GIF…) | `415` | `IMAGE_TYPE_INVALIDE` | Formats acceptés : PNG, JPEG ou WebP. |
+| Fichier vide, corrompu, sans dimensions ou de plus de 25 millions de pixels (`champs.fichier`) | `422` | `IMAGE_ILLISIBLE` | L'image est illisible. |
+| Disque ou base en panne (rien n'est créé) | `500` | `ERREUR_SERVEUR` | Message générique ; le front affiche « L'envoi de l'image a échoué, réessayez. » |
+
+**Fait (UC4) : `GET /api/images/{idImage}`**, le fichier avec son type réel, `Cache-Control: private` et
+`X-Content-Type-Options: nosniff`, pour l'aperçu de E3. Enseignant propriétaire seulement : `404`
+`IMAGE_INTROUVABLE` pour une image inexistante, d'un autre enseignant ou dont le fichier a été supprimé. Pendant la
+séance, l'image sera servie aux étudiants par le canal de la séance (hors UC4).
+
+**Fait (UC4) : `POST /api/motifs/test`**, « test d'un exemple » de l'élément 13 de E3, sans écriture :
+`{ "motif": "t[cr]p", "modeMotif": "REGEX", "exemple": "TCP" }` → `200` `{ "correspond": true }`. L'exemple est
+normalisé comme une réponse d'étudiant (espaces autour retirés, espaces multiples réduits, minuscules). `400`
+`REQUETE_INVALIDE` si `modeMotif` ou `exemple` manque ou si l'exemple dépasse 1 000 caractères ; `422`
+`CONTENU_INVALIDE` motif vide ou de plus de 500 caractères, `MOTIF_INVALIDE` expression qui ne compile pas
+(`champs.motif`).
 
 **Fait (UC13) : `PUT /api/questions/{idQuestion}/bareme`**, paramétrer le barème et la durée d'une question
 (écran E3, éléments 8 et 12, bouton « Enregistrer »). Enseignant connecté, propriétaire du cours de la question,

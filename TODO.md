@@ -17,6 +17,9 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
 - **UC16 « Corriger les réponses libres »** (feature `resultat`) : `GET .../questions/{idQuestion}/reponses-libres`,
   `POST .../motifs/test`, `PUT .../corrections` sous `/api/sessions/{idSession}`. Contrat dans
   [docs/API.md](docs/API.md) §3.7.
+- **UC4 « Choisir le type de question »** : `GET`/`PUT /api/questions/{idQuestion}/contenu`, `POST /api/images`,
+  `GET /api/images/{idImage}`, `POST /api/motifs/test` ; copie d'une question verrouillée modifiée ; sans migration.
+  Contrat dans [docs/API.md](docs/API.md) §3.3.
 - **Éditeur E3, pages insérées** : `GET /api/cours/{idCours}/versions/{idVersion}/pages`, `DELETE` et `PATCH`
   `/api/pages/{idPage}` (retirer, déplacer), `GET .../versions/{idVersion}/fichier` (PDF pour PDF.js).
 
@@ -33,6 +36,11 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
   (`QuizDeSeanceRepository.trouverPourSeance`), pas dans `seance_question`. Sans effet aujourd'hui (le barème ne se
   modifie pas pendant une séance), mais à aligner sur la copie figée.
 - Résultats (UC17) : signaler `resteAExaminer` d'un quiz noté (réponses libres pas encore corrigées).
+- UC4 : le dossier place `MotifReponse` dans `quiz/domain` ; le motif vit encore dans `seance/domain` (`Motif`,
+  `ModeMotif`, `VerificateurMotif`), importé par `quiz`. À déplacer avec l'UC9 et l'UC16. De même,
+  `Quiz.verifierPretALancer` (UC7) applique les mêmes règles de complétude que `ContenuQuestion.completude` mais sans
+  l'appeler.
+- UC4 : servir l'image d'une question aux étudiants pendant la séance (projeté et téléphones).
 
 ## Essayer l'UC9 sans l'UC7 ni l'UC8 (profil `demo`)
 
