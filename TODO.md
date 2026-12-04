@@ -10,6 +10,8 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
   répartition en direct vers l'enseignant. Contrat dans [docs/API.md](docs/API.md) §3.5 et §4.
 - **UC3 « Insérer une page de quiz dans le cours »** (QUIZZARD-39) : `POST /api/cours/{idCours}/pages-quiz`,
   migration V2 (position des pages différée). Contrat dans [docs/API.md](docs/API.md) §3.2.
+- **UC13 « Paramétrer le barème d'une question »** : `PUT /api/questions/{idQuestion}/bareme` ; `Bareme` déplacé
+  de `seance/domain` vers `quiz/domain`. Contrat dans [docs/API.md](docs/API.md) §3.3.
 - **Éditeur E3, pages insérées** : `GET /api/cours/{idCours}/versions/{idVersion}/pages`, `DELETE` et `PATCH`
   `/api/pages/{idPage}` (retirer, déplacer), `GET .../versions/{idVersion}/fichier` (PDF pour PDF.js).
 

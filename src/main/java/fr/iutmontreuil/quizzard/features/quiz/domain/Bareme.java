@@ -1,7 +1,11 @@
-package fr.iutmontreuil.quizzard.features.seance.domain;
+package fr.iutmontreuil.quizzard.features.quiz.domain;
 
 /**
- * Barème d'une question (DESIGN.md §3) : points maximum, décroissance avec le temps, points partiels.
+ * Barème d'une question (DESIGN.md §3) : points maximum, décroissance avec le temps, points partiels. Paramétré par
+ * l'enseignant (UC13, {@link #creer}) et appliqué aux réponses de la séance (UC9, {@link #calculerPoints}).
+ * <p>
+ * Le constructeur n'accepte que des valeurs déjà enregistrées ; une saisie de l'enseignant passe par
+ * {@link #creer}, qui contrôle les bornes.
  *
  * @param pointsMax         points d'une réponse juste et instantanée (1000 par défaut)
  * @param decroissanceTemps si vrai, une réponse à la dernière milliseconde ne vaut plus que la moitié des points
@@ -9,10 +13,27 @@ package fr.iutmontreuil.quizzard.features.seance.domain;
  */
 public record Bareme(int pointsMax, boolean decroissanceTemps, boolean pointsPartiels) {
 
+    /** Bornes des points maximum : proposées par le dossier de conception, à valider avec le client. */
+    public static final int POINTS_MAX_MINIMUM = 0;
+    public static final int POINTS_MAX_MAXIMUM = 2000;
+    public static final int POINTS_MAX_PAR_DEFAUT = 1000;
+
     public Bareme {
         if (pointsMax < 0) {
             throw new IllegalArgumentException("pointsMax doit être positif ou nul");
         }
+    }
+
+    /**
+     * Barème saisi par l'enseignant (UC13). 0 point sert à une question d'échauffement.
+     *
+     * @throws BaremeInvalideException si pointsMax n'est pas entre 0 et 2 000
+     */
+    public static Bareme creer(int pointsMax, boolean decroissanceTemps, boolean pointsPartiels) {
+        if (pointsMax < POINTS_MAX_MINIMUM || pointsMax > POINTS_MAX_MAXIMUM) {
+            throw BaremeInvalideException.pointsMaxHorsBornes();
+        }
+        return new Bareme(pointsMax, decroissanceTemps, pointsPartiels);
     }
 
     /**

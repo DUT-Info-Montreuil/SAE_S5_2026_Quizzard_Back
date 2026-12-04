@@ -1,11 +1,12 @@
-package fr.iutmontreuil.quizzard.features.seance.domain;
+package fr.iutmontreuil.quizzard.features.quiz.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 
-/** Formule des points (DESIGN.md §3.2) et exemples de §3.4 et de l'UC9. */
+/** Formule des points (DESIGN.md §3.2), exemples de §3.4 et de l'UC9, bornes des points maximum (UC13). */
 class BaremeTest {
 
     private static final long VINGT_SECONDES = 20_000;
@@ -45,5 +46,22 @@ class BaremeTest {
     @Test
     void une_fraction_hors_de_0_1_est_une_erreur_de_programmation() {
         assertThatIllegalArgumentException().isThrownBy(() -> avecDecroissance.calculerPoints(0, 1000, 1.5));
+    }
+
+    @Test
+    void creer_accepte_les_bornes_0_et_2000() {
+        assertThat(Bareme.creer(0, true, false).pointsMax()).isZero();
+        assertThat(Bareme.creer(2000, false, true)).isEqualTo(new Bareme(2000, false, true));
+    }
+
+    @Test
+    void creer_refuse_des_points_maximum_hors_bornes_sur_le_champ_pointsMax() {
+        assertThatThrownBy(() -> Bareme.creer(-1, true, false))
+                .isInstanceOfSatisfying(BaremeInvalideException.class, e -> {
+                    assertThat(e.champ()).isEqualTo("pointsMax");
+                    assertThat(e.code()).isEqualTo("BAREME_INVALIDE");
+                    assertThat(e.getMessage()).isEqualTo("Les points maximum vont de 0 à 2 000.");
+                });
+        assertThatThrownBy(() -> Bareme.creer(2001, true, false)).isInstanceOf(BaremeInvalideException.class);
     }
 }

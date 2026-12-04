@@ -75,6 +75,8 @@ public class LancerQuizUseCase {
      */
     @Transactional
     public SessionLancee executer(LancerQuizDto dto) {
+        // Même verrou que le paramétrage du barème (UC13) : le barème ne change pas pendant le lancement.
+        quizzes.verrouiller(dto.idQuiz());
         Quiz quiz = quizzes.trouverParId(dto.idQuiz()).orElseThrow(QuizIntrouvableException::new);
         quiz.verifierPropriete(dto.idEnseignant());
         verifierPret(quiz);

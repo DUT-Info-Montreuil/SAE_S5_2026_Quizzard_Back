@@ -8,6 +8,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
+import fr.iutmontreuil.quizzard.features.quiz.domain.Bareme;
+
 /** Part juste et points selon le type de question (DESIGN.md §3.3 et §3.4). */
 class QuestionTest {
 

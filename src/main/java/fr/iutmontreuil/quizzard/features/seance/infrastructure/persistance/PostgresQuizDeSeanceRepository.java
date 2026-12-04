@@ -57,6 +57,14 @@ class PostgresQuizDeSeanceRepository implements QuizDeSeanceRepository {
     }
 
     @Override
+    public void verrouiller(Long idQuiz) {
+        jdbc.sql("SELECT id_quiz FROM quiz WHERE id_quiz = :idQuiz FOR UPDATE")
+                .param("idQuiz", idQuiz)
+                .query(Long.class)
+                .optional();
+    }
+
+    @Override
     public Optional<Quiz> trouverParId(Long idQuiz) {
         return entete(SELECT_QUIZ + " AND NOT q.archive", idQuiz).map(e -> completer(e, e.derniereVersion()));
     }
