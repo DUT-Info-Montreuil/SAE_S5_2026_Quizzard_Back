@@ -722,8 +722,8 @@ de l'UC12 et du reste de l'API (`nombreParticipants`, `scoreTotal`). C'est aussi
 
 | Méthode | Route | Accès | Prio | Description |
 |---|---|---|---|---|
-| `GET` | `/api/cours/{idCours}/sessions` | Ens. | S | Séances du cours : date, quiz, nombre de participants |
-| `GET` | `/api/sessions/{idSession}/resultats` | Ens. | S | Résultats par question et par participant (E10) |
+| `GET` | `/api/cours/{idCours}/sessions` | Ens. | S | **Fait (UC17).** Séances terminées du cours : date, quiz, mode noté, nombre de participants |
+| `GET` | `/api/sessions/{idSession}/resultats` | Ens. | S | **Fait (UC17).** Résultats par question et par participant, synthèse (E10) |
 | `GET` | `/api/sessions/{idSession}/questions/{idQuestion}/reponses-libres` | Ens. | S | **Fait (UC16).** Énoncé, motifs et groupes de réponses identiques avec leur statut (E11) |
 | `POST` | `/api/sessions/{idSession}/questions/{idQuestion}/motifs/test` | Ens. | S | **Fait (UC16).** Tester un motif sur les groupes à examiner, sans écriture |
 | `PUT` | `/api/sessions/{idSession}/questions/{idQuestion}/corrections` | Ens. | S | **Fait (UC16).** « Enregistrer et recalculer » : décisions, points finaux, scores |
@@ -732,6 +732,63 @@ de l'UC12 et du reste de l'API (`nombreParticipants`, `scoreTotal`). C'est aussi
 La route « ajouter un motif et l'appliquer » et la route `POST /api/sessions/{idSession}/recalcul` prévues au départ
 sont remplacées par le test d'un motif et par le recalcul fait dans la même requête que les décisions (dossier de
 conception, UC16).
+
+**Fait (UC17) : consulter les résultats d'une séance** (écran E10, ouvert par le bouton « Résultats » d'un cours sur
+E2). Enseignant connecté, propriétaire du cours ; deux lectures seules (rien n'est écrit, rien n'est journalisé),
+`Cache-Control: no-store` (pseudonymes, identités). Pas de cache côté serveur : un score peut changer après une
+correction (UC16). Les dates portent le décalage horaire du serveur.
+
+| Cas (UC17) | Statut | `code` | `error` |
+|---|---|---|---|
+| Pas connecté | `401` | — | Vous devez être connecté. |
+| Identifiant de cours ou de séance mal formé | `400` | — | La requête est mal formée. |
+| Cours inexistant ou d'un autre enseignant (liste des séances) | `404` | `COURS_INTROUVABLE` | Cours introuvable. |
+| Séance inexistante ou supprimée (purge) | `404` | `SEANCE_INTROUVABLE` | Cette séance n'existe pas ou a été supprimée. |
+| Séance d'un autre enseignant | `403` | — | Action non autorisée. |
+| Séance pas encore clôturée | `409` | `SEANCE_NON_TERMINEE` | Cette séance n'est pas encore terminée. |
+| Base en panne | `500` | `ERREUR_SERVEUR` | Message générique ; le front affiche « Les résultats n'ont pas pu être chargés, réessayez. » |
+
+`GET /api/cours/{idCours}/sessions` → `200`, les séances **terminées** (`CLOTUREE`) des quiz du cours, de la plus
+récente à la plus ancienne, même si le cours ou le quiz est archivé ; tableau vide s'il n'y en a aucune. `estNote` est
+le mode de la séance, figé au lancement. Les filtres (date, noté, étudiant) sont appliqués par le front.
+
+```json
+[{ "idSession": 31, "dateCloture": "2026-10-06T10:15:00+02:00", "idQuiz": 7, "titreQuiz": "Quiz 1",
+   "estNote": true, "nbParticipants": 32 }]
+```
+
+`GET /api/sessions/{idSession}/resultats` → `200` :
+
+```json
+{ "idSession": 31, "titreQuiz": "Quiz 1", "dateCloture": "2026-10-06T10:15:00+02:00", "estNote": true,
+  "nbQuestions": 3, "nbParticipants": 32, "nbReponsesAExaminer": 12,
+  "synthese": { "reussiteMoyenne": 0.53, "scoreMoyen": 3214, "tempsMoyenMs": 31000 },
+  "questions": [
+    { "idQuestion": 12, "position": 1, "enonce": "Quel port pour HTTP ?", "type": "QCM", "tauxReussite": 0.66,
+      "tempsMoyenMs": 14000, "repartition": [{ "cle": "A", "libelle": "80", "nombre": 21 }] }
+  ],
+  "participants": [
+    { "rang": 1, "idParticipant": 304, "pseudonyme": "Capybara", "identite": "Camille Roux (croux)",
+      "identiteVerifiee": true, "points": [{ "idQuestion": 12, "points": 1000 }], "total": 4820 }
+  ] }
+```
+
+- `questions` : celles jouées dans la séance (copie figée `seance_question`), dans l'ordre des pages de la version
+  présentée. `tauxReussite` (0 à 1) est la part des participants de la séance qui ont obtenu des points à la question
+  (ceux qui n'ont pas répondu comptent pour 0) ; distinct du taux par réponse de DESIGN.md §3.3. `tempsMoyenMs` est la
+  moyenne des temps mesurés par le serveur, `null` sans réponse.
+- `repartition` selon le type : une entrée par proposition d'un QCM (`cle` = `A`, `B`… dans l'ordre d'affichage,
+  sans la justesse) ; `ACCEPTEES` (par motif ou validées), `A_EXAMINER`, `REFUSEES` pour une réponse libre ;
+  `TOUTES`, `PARTIEL`, `AUCUNE` (liens justes) pour des points à relier.
+- `participants`, du premier au dernier : score total décroissant, puis somme des temps de réponse la plus faible,
+  puis ordre d'arrivée (règle du classement de séance). `points` donne chaque question dans l'ordre de `questions` ;
+  `points` vaut 0 quand le participant n'a pas répondu, comme pour une réponse fausse. `identite` (« Prénom Nom
+  (identifiant) ») n'est présente que pour un quiz noté et une identité connue ; `identiteVerifiee` vaut `false` pour
+  une entrée « identité non vérifiée ».
+- `synthese` : moyennes simples (taux de réussite des questions, scores totaux, temps de toutes les réponses) ;
+  `null` quand il n'y a rien à moyenner, le front masque alors la carte.
+- `nbReponsesAExaminer` : réponses libres pas encore corrigées ; un quiz noté ne doit pas servir à l'évaluation tant
+  qu'il en reste.
 
 **Fait (UC16) : corriger les réponses libres** (écran E11, ouvert depuis les résultats de la séance). Enseignant
 connecté, propriétaire de la séance ; jeton CSRF pour `POST` et `PUT`. Les trois routes renvoient

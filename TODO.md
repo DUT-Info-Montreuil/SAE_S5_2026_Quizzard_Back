@@ -22,6 +22,9 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
   Contrat dans [docs/API.md](docs/API.md) §3.3.
 - **Éditeur E3, pages insérées** : `GET /api/cours/{idCours}/versions/{idVersion}/pages`, `DELETE` et `PATCH`
   `/api/pages/{idPage}` (retirer, déplacer), `GET .../versions/{idVersion}/fichier` (PDF pour PDF.js).
+- **UC17 « Consulter les résultats d'une séance »** (feature `resultat`) : `GET /api/cours/{idCours}/sessions`
+  (historique des séances terminées) et `GET /api/sessions/{idSession}/resultats` (par question, par participant,
+  synthèse, `nbReponsesAExaminer`) ; lecture seule, sans migration. Contrat dans [docs/API.md](docs/API.md) §3.7.
 - **UC11 « Intégrer le classement au cours »** : `POST /api/cours/{idCours}/versions/{idVersion}/pages` (page de
   classement), `idClassement` et `nomClassement` dans la lecture et le déplacement des pages ; classement projeté
   `GET /api/sessions/{idSession}/classement` (feature `classement`, contrat commun UC11/UC12). Sans migration.
@@ -39,7 +42,8 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
 - Déroulement (UC7) : l'échéance d'une question ouverte se calcule encore avec la durée lue dans `question`
   (`QuizDeSeanceRepository.trouverPourSeance`), pas dans `seance_question`. Sans effet aujourd'hui (le barème ne se
   modifie pas pendant une séance), mais à aligner sur la copie figée.
-- Résultats (UC17) : signaler `resteAExaminer` d'un quiz noté (réponses libres pas encore corrigées).
+- Purge des séances après leur durée de conservation (24 mois pour un quiz noté, 3 mois sinon, cahier §4.4) : la
+  consultation (UC17) traite déjà une séance purgée comme inconnue, mais aucune tâche ne supprime encore les séances.
 - UC4 : le dossier place `MotifReponse` dans `quiz/domain` ; le motif vit encore dans `seance/domain` (`Motif`,
   `ModeMotif`, `VerificateurMotif`), importé par `quiz`. À déplacer avec l'UC9 et l'UC16. De même,
   `Quiz.verifierPretALancer` (UC7) applique les mêmes règles de complétude que `ContenuQuestion.completude` mais sans
