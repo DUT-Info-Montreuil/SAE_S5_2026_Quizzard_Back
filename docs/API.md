@@ -211,7 +211,7 @@ du cours : un quiz appartient au cours, pas à une version. `dateModification` e
 | `GET` | `/api/cours/{idCours}/versions/{idVersion}/fichier` | Ens. (Étu. de la séance plus tard) | M | **Fait (éditeur E3, enseignant seulement).** Le PDF (`application/pdf`), jamais servi en accès direct (voir ci-dessous) |
 | `GET` | `/api/cours/{idCours}/versions/{idVersion}/pages` | Ens. | M | **Fait (UC3, éditeur E3).** Pages insérées de la version, dans l'ordre (voir ci-dessous) |
 | `POST` | `/api/cours/{idCours}/pages-quiz` | Ens. | M | **Fait (UC3).** Insérer une page de quiz (voir ci-dessous) → `201` |
-| `POST` | `/api/cours/{idCours}/versions/{idVersion}/pages` | Ens. | M | Insérer une page de classement `{numeroPage, ordre, idClassement}` (UC11) → `201` |
+| `POST` | `/api/cours/{idCours}/versions/{idVersion}/pages` | Ens. | M | **Fait (UC11).** Insérer une page de classement (voir ci-dessous) → `201` |
 | `PATCH` | `/api/pages/{idPage}` | Ens. | M | **Fait (éditeur E3).** Déplacer une page `{numeroPage, ordre}` → `200` pages de la version à jour |
 | `DELETE` | `/api/pages/{idPage}` | Ens. | M | **Fait (règle de l'UC3 : confirmation côté front).** Retirer une page (la question n'est pas supprimée) → `204` |
 | `POST` | `/api/cours/{idCours}/versions/{idVersion}/pages/validation` | Ens. | M | Valider les positions proposées après réapplication (UC6) |
@@ -237,8 +237,10 @@ Réponse `201`, en-tête `Location: /api/cours/{idCours}/pages/{idPage}` :
 {
   "idPage": 12, "idQuiz": 3, "titreQuiz": "Quiz 1", "quizCree": false, "idQuestion": 40,
   "numeroPage": 4, "ordre": 0,
-  "pages": [ { "idPage": 9, "numeroPage": 2, "ordre": 0, "type": "QUIZ", "idQuestion": 31, "idQuiz": 3, "titreQuiz": "Quiz 1" },
-             { "idPage": 12, "numeroPage": 4, "ordre": 0, "type": "QUIZ", "idQuestion": 40, "idQuiz": 3, "titreQuiz": "Quiz 1" } ]
+  "pages": [ { "idPage": 9, "numeroPage": 2, "ordre": 0, "type": "QUIZ", "idQuestion": 31, "idQuiz": 3, "titreQuiz": "Quiz 1",
+               "idClassement": null, "nomClassement": null },
+             { "idPage": 12, "numeroPage": 4, "ordre": 0, "type": "QUIZ", "idQuestion": 40, "idQuiz": 3, "titreQuiz": "Quiz 1",
+               "idClassement": null, "nomClassement": null } ]
 }
 ```
 
@@ -254,6 +256,42 @@ Réponse `201`, en-tête `Location: /api/cours/{idCours}/pages/{idPage}` :
 | Quiz en cours de séance | `409` | `QUIZ_EN_SEANCE` | Ce quiz est en cours de séance : réessayez après sa clôture. |
 | Erreur de base de données (rien n'est créé) | `500` | `ERREUR_SERVEUR` | Message générique |
 
+**Insérer une page de classement (UC11).** `POST /api/cours/{idCours}/versions/{idVersion}/pages`, route du
+dossier de conception (5.1.14). Même emplacement, même verrou du cours et même transaction que l'UC3 ; la page
+affiche pendant la séance le classement projeté (§3.6). Enseignant connecté, propriétaire du cours et du classement,
+lu dans la session ; un cours ou un classement d'un autre enseignant répond comme s'il n'existait pas.
+
+```json
+{ "numeroPage": 6, "ordre": 0, "idClassement": 2, "repereTexte": "…fin du texte de la page 6" }
+```
+
+- `numeroPage`, `ordre`, `repereTexte` : mêmes règles que l'UC3. Le même classement peut être inséré à plusieurs
+  endroits (après chaque quiz, par exemple). Seul l'événement `page_classement_inseree` est journalisé (pas une
+  action sensible).
+
+Réponse `201`, en-tête `Location: /api/cours/{idCours}/pages/{idPage}` :
+
+```json
+{
+  "idPage": 13, "idClassement": 2, "nomClassement": "Classement du semestre", "numeroPage": 6, "ordre": 0,
+  "pages": [ { "idPage": 12, "numeroPage": 4, "ordre": 0, "type": "QUIZ", "idQuestion": 40, "idQuiz": 3, "titreQuiz": "Quiz 1",
+               "idClassement": null, "nomClassement": null },
+             { "idPage": 13, "numeroPage": 6, "ordre": 0, "type": "CLASSEMENT", "idQuestion": null, "idQuiz": null,
+               "titreQuiz": null, "idClassement": 2, "nomClassement": "Classement du semestre" } ]
+}
+```
+
+| Cas (UC11) | Statut | `code` | `error` |
+|---|---|---|---|
+| Pas connecté | `401` | — | Vous devez être connecté. |
+| Corps incomplet, valeur négative, repère trop long | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. (`champs`) |
+| Cours inexistant ou d'un autre enseignant | `404` | `COURS_INTROUVABLE` | Cours introuvable. |
+| Cours archivé | `409` | `COURS_ARCHIVE` | Ce cours est archivé : il n'est plus modifiable. |
+| Version qui n'est plus la dernière | `409` | `VERSION_PERIMEE` | Une nouvelle version du cours a été importée : rechargez l'éditeur. |
+| Emplacement hors du cours | `422` | `EMPLACEMENT_INVALIDE` | Emplacement invalide : rechargez l'éditeur. |
+| Classement inexistant ou d'un autre enseignant | `404` | `CLASSEMENT_INTROUVABLE` | Classement introuvable. |
+| Erreur de base de données (rien n'est créé) | `500` | `ERREUR_SERVEUR` | Message générique |
+
 **PDF d'une version (éditeur E3).** `GET /api/cours/{idCours}/versions/{idVersion}/fichier`, lu par PDF.js pour
 l'aperçu, les miniatures et le repère de texte de l'UC3. Enseignant propriétaire seulement ; l'accès des étudiants
 viendra avec l'affichage du cours en séance.
@@ -267,9 +305,10 @@ viendra avec l'affichage du cours en séance.
   `../` n'est jamais lu.
 
 **Pages d'une version (éditeur E3).** Une page se décrit partout de la même façon (réponse du `POST`, du `GET` et du
-`PATCH`) : `{idPage, numeroPage, ordre, type, idQuestion, idQuiz, titreQuiz}`, `type` = `QUIZ` ou `CLASSEMENT`
-(`idQuestion`, `idQuiz` et `titreQuiz` nuls pour une page de classement). Lire ou paramétrer la question elle-même
-relève de l'UC4/UC5 (§3.3).
+`PATCH`) : `{idPage, numeroPage, ordre, type, idQuestion, idQuiz, titreQuiz, idClassement, nomClassement}`,
+`type` = `QUIZ` ou `CLASSEMENT` (`idQuestion`, `idQuiz` et `titreQuiz` nuls pour une page de classement ;
+`idClassement` et `nomClassement` nuls pour une page de quiz). Lire ou paramétrer la question elle-même relève de
+l'UC4/UC5 (§3.3). Retirer ou déplacer une page de classement suit les mêmes règles qu'une page de quiz.
 
 - `GET /api/cours/{idCours}/versions/{idVersion}/pages` → `200` tableau dans l'ordre (page du PDF, puis rang). Toute
   version du cours se lit. `404` `COURS_INTROUVABLE` (cours inexistant ou d'un autre enseignant),
@@ -654,7 +693,30 @@ Le temps de réponse est **mesuré par le serveur** ; aucun horodatage envoyé p
 | `GET` | `/api/classements/{idClassement}` | Ens. | M | Détail et lignes du classement (pseudonymes et scores) |
 | `PUT` | `/api/classements/{idClassement}` | Ens. | S | Renommer, relier ou délier des quiz (recalcul) |
 | `DELETE` | `/api/classements/{idClassement}` | Ens. | S | Supprimer → `204` |
-| `GET` | `/api/sessions/{idSession}/classement` | Ens. | M | Classement de la séance (E6), avec l'évolution des rangs |
+| `GET` | `/api/sessions/{idSession}/classement` | Ens. | M | **Fait (UC11, UC12).** Classement projeté de la séance (E6), avec l'évolution des rangs (voir ci-dessous) |
+
+**Classement projeté d'une séance (E6).** `GET /api/sessions/{idSession}/classement`, lu à l'ouverture de E6 et
+pour relire le classement si la connexion temps réel est perdue. Enseignant propriétaire de la séance. Les dossiers
+de l'UC11 (5.1.14) et de l'UC12 (5.1.9) nommaient les champs différemment : la réponse réunit les deux, avec les noms
+de l'UC12 et du reste de l'API (`nombreParticipants`, `scoreTotal`). C'est aussi le corps prévu pour
+`/topic/sessions/{codeAcces}/classement` (§4, pas encore diffusé).
+
+```json
+{ "titre": "Quiz réseaux", "position": 2, "cumule": false, "nombreParticipants": 32,
+  "lignes": [ { "rang": 1, "pseudonyme": "Alice", "scoreTotal": 3820, "evolution": 0 },
+              { "rang": 2, "pseudonyme": "Bob", "scoreTotal": 3610, "evolution": 3 } ] }
+```
+
+- Calculé à la lecture, jamais stocké, à la **dernière question close** (`position`, 0 avant la première clôture) :
+  pendant une question ouverte, ses points ne comptent pas encore (même règle que `GET .../etat` de l'étudiant).
+- Ordre : score décroissant, puis temps de réponse cumulé le plus faible **(à valider)**, puis ordre d'arrivée
+  (DESIGN.md §7). `evolution` : places gagnées (positif) ou perdues (négatif) depuis la question close précédente,
+  0 à la première.
+- `titre` : titre du quiz de la séance. `cumule` vaut toujours `false` : le classement cumulé de plusieurs quiz
+  viendra avec l'UC10 (la route ne dit pas quel classement cumuler).
+- `lignes` vide tant qu'aucune question n'est close (pas une erreur). Pseudonymes et scores seulement, jamais une
+  identité. `Cache-Control: no-store`.
+- `401` pas connecté ; `403` « Action non autorisée. » (séance d'un autre enseignant) ; `404` `SEANCE_INTROUVABLE`.
 
 ### 3.7 Résultats et correction (`resultat`) : UC16, UC17, UC18
 

@@ -7,14 +7,14 @@ import fr.iutmontreuil.quizzard.features.cours.domain.PageInseree;
 /**
  * Page insérée telle que l'éditeur E3 l'affiche dans la liste des pages : même forme dans les réponses de
  * l'insertion, de la lecture et du déplacement. {@code idQuestion}, {@code idQuiz} et {@code titreQuiz} sont nuls
- * pour une page de classement.
+ * pour une page de classement ; {@code idClassement} et {@code nomClassement} sont nuls pour une page de quiz.
  */
 record PageResponse(Long idPage, int numeroPage, int ordre, String type, Long idQuestion, Long idQuiz,
-                    String titreQuiz) {
+                    String titreQuiz, Long idClassement, String nomClassement) {
 
     static PageResponse de(PageInseree p) {
         return new PageResponse(p.idPage(), p.numeroPage(), p.ordre(), p.type().name(), p.idQuestion(), p.idQuiz(),
-                p.titreQuiz());
+                p.titreQuiz(), p.idClassement(), p.nomClassement());
     }
 
     static List<PageResponse> de(List<PageInseree> pages) {

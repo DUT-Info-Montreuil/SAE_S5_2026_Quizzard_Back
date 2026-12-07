@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import fr.iutmontreuil.quizzard.features.cours.application.port.PageInsereeRepository;
+import fr.iutmontreuil.quizzard.features.cours.domain.PageClassement;
 import fr.iutmontreuil.quizzard.features.cours.domain.PageInseree;
 import fr.iutmontreuil.quizzard.features.cours.domain.PageInseree.TypePage;
 import fr.iutmontreuil.quizzard.features.cours.domain.PagePlacee;
@@ -60,12 +61,31 @@ class PostgresPageInsereeRepository implements PageInsereeRepository {
     }
 
     @Override
+    public PageClassement enregistrer(PageClassement page) {
+        page.identifier(jdbc.sql("""
+                        INSERT INTO page_inseree (numero_page, repere_texte, ordre, valide, id_version, id_classement)
+                        VALUES (:page, :repere, :ordre, :valide, :idVersion, :idClassement)
+                        RETURNING id_page
+                        """)
+                .param("page", page.numeroPage())
+                .param("repere", page.repereTexte())
+                .param("ordre", page.ordre())
+                .param("valide", page.valide())
+                .param("idVersion", page.idVersion())
+                .param("idClassement", page.idClassement())
+                .query(Long.class).single());
+        return page;
+    }
+
+    @Override
     public List<PageInseree> listerParVersion(Long idVersion) {
         return jdbc.sql("""
-                        SELECT p.id_page, p.numero_page, p.ordre, p.id_question, z.id_quiz, z.titre
+                        SELECT p.id_page, p.numero_page, p.ordre, p.id_question, z.id_quiz, z.titre,
+                               p.id_classement, c.nom AS nom_classement
                           FROM page_inseree p
                           LEFT JOIN question q ON q.id_question = p.id_question
                           LEFT JOIN quiz z ON z.id_quiz = q.id_quiz
+                          LEFT JOIN classement c ON c.id_classement = p.id_classement
                          WHERE p.id_version = :idVersion
                          ORDER BY p.numero_page, p.ordre
                         """)
@@ -74,7 +94,8 @@ class PostgresPageInsereeRepository implements PageInsereeRepository {
                     Long idQuestion = l.getObject("id_question", Long.class);
                     return new PageInseree(l.getLong("id_page"), l.getInt("numero_page"), l.getInt("ordre"),
                             idQuestion != null ? TypePage.QUIZ : TypePage.CLASSEMENT, idQuestion,
-                            l.getObject("id_quiz", Long.class), l.getString("titre"));
+                            l.getObject("id_quiz", Long.class), l.getString("titre"),
+                            l.getObject("id_classement", Long.class), l.getString("nom_classement"));
                 })
                 .list();
     }

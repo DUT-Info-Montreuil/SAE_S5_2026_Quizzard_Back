@@ -25,6 +25,10 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
 - **UC17 « Consulter les résultats d'une séance »** (feature `resultat`) : `GET /api/cours/{idCours}/sessions`
   (historique des séances terminées) et `GET /api/sessions/{idSession}/resultats` (par question, par participant,
   synthèse, `nbReponsesAExaminer`) ; lecture seule, sans migration. Contrat dans [docs/API.md](docs/API.md) §3.7.
+- **UC11 « Intégrer le classement au cours »** : `POST /api/cours/{idCours}/versions/{idVersion}/pages` (page de
+  classement), `idClassement` et `nomClassement` dans la lecture et le déplacement des pages ; classement projeté
+  `GET /api/sessions/{idSession}/classement` (feature `classement`, contrat commun UC11/UC12). Sans migration.
+  Contrat dans [docs/API.md](docs/API.md) §3.2 et §3.6.
 
 ## MUST
 
@@ -45,6 +49,13 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
   `Quiz.verifierPretALancer` (UC7) applique les mêmes règles de complétude que `ContenuQuestion.completude` mais sans
   l'appeler.
 - UC4 : servir l'image d'une question aux étudiants pendant la séance (projeté et téléphones).
+- Classement projeté (UC11, UC12) : diffuser `/topic/sessions/{codeAcces}/classement` après chaque clôture (même
+  corps que `GET /api/sessions/{idSession}/classement`, moins de 2 s) et refuser cet abonnement aux jetons de
+  participant.
+- UC10 « Créer un classement » : routes `/api/classements` (le dialogue d'insertion de l'UC11 lit
+  `GET /api/classements`). Le classement cumulé (`cumule = true`, somme des quiz reliés) viendra avec elle ; à
+  confirmer avec l'équipe front : comment E6 désigne le classement à cumuler (la page porte `idClassement`).
+- UC12 : `GET /api/public/sessions/{codeAcces}/classement/moi` (rang de l'étudiant).
 
 ## Essayer l'UC9 sans l'UC7 ni l'UC8 (profil `demo`)
 
