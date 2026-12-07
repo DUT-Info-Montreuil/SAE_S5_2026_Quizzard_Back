@@ -3,6 +3,7 @@ package fr.iutmontreuil.quizzard.features.cours.application.port;
 import java.util.List;
 import java.util.Optional;
 
+import fr.iutmontreuil.quizzard.features.cours.domain.PageClassement;
 import fr.iutmontreuil.quizzard.features.cours.domain.PageInseree;
 import fr.iutmontreuil.quizzard.features.cours.domain.PagePlacee;
 import fr.iutmontreuil.quizzard.features.cours.domain.PageQuiz;
@@ -18,6 +19,9 @@ public interface PageInsereeRepository {
 
     /** Enregistre la page (écriture forcée) et renseigne son identifiant. */
     PageQuiz enregistrer(PageQuiz page);
+
+    /** Enregistre la page de classement (écriture forcée) et renseigne son identifiant (UC11). */
+    PageClassement enregistrer(PageClassement page);
 
     /** Page insérée avec sa version et son cours, pour une modification ; vide si elle n'existe pas. */
     Optional<PagePlacee> trouverParId(Long idPage);
