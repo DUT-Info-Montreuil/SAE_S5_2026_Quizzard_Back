@@ -47,8 +47,8 @@ public record ResultatSession(List<ResultatQuestion> questions, List<ResultatPar
     /**
      * Calcule les résultats à partir des lignes lues en base. Fonction pure : aucun accès à la base.
      *
-     * <p>Rang : score total décroissant, puis somme des temps de réponse la plus faible, puis ordre d'arrivée (règle
-     * du classement de séance, {@link ClassementDeSeance}). L'identité n'est gardée que pour un quiz noté.
+     * <p>Rang : score total décroissant, rang partagé entre ex aequo (1, 2, 2, 3), affichés dans l'ordre alphabétique
+     * des pseudonymes (règle du classement de séance, {@link ClassementDeSeance}). L'identité n'est gardée que pour un quiz noté.
      *
      * @param questions dans l'ordre de leur position
      * @throws IllegalArgumentException si une réponse porte sur une question ou un participant inconnus (erreur de
@@ -128,7 +128,7 @@ public record ResultatSession(List<ResultatQuestion> questions, List<ResultatPar
                                                                    List<ParticipantSeance> participants,
                                                                    Map<Long, Map<Long, ReponseSeance>> reponses) {
         List<ScoreParticipant> scores = participants.stream()
-                .map(p -> new ScoreParticipant(p.idParticipant(), p.scoreTotal(),
+                .map(p -> new ScoreParticipant(p.idParticipant(), p.pseudonyme(), p.scoreTotal(),
                         reponses.get(p.idParticipant()).values().stream()
                                 .mapToLong(ReponseSeance::tempsReponseMs).sum(),
                         p.dateEntree(), false, 0, 0))
@@ -146,7 +146,8 @@ public record ResultatSession(List<ResultatQuestion> questions, List<ResultatPar
                     return new ResultatParticipant(rangs.get(p.idParticipant()), p.idParticipant(), p.pseudonyme(),
                             seance.estNote() ? p.identite() : null, p.identiteVerifiee(), points, p.scoreTotal());
                 })
-                .sorted(Comparator.comparingInt(ResultatParticipant::rang))
+                .sorted(Comparator.comparingInt(ResultatParticipant::rang)
+                        .thenComparing(ResultatParticipant::pseudonyme, ClassementDeSeance.ORDRE_DES_PSEUDONYMES))
                 .toList();
     }
 

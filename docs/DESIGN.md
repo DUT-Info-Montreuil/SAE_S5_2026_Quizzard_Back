@@ -182,8 +182,8 @@ Règles :
   redémarrage du serveur. Les écrans et le passage automatique en attente sont perdus à un redémarrage.
 - Quiz noté sans annuaire : l'autorisation de l'enseignant est gardée dans
   `session_quiz.identite_non_verifiee_autorisee`.
-- Résultat envoyé à chaque étudiant à la clôture : points, score, rang (score, puis temps cumulé, puis arrivée) et
-  évolution. Le classement projeté relève de la feature `classement`.
+- Résultat envoyé à chaque étudiant à la clôture : points, score, rang (score ; rang partagé entre ex aequo,
+  §7) et évolution. Le classement projeté relève de la feature `classement`.
 - Choix **à valider** : délai du passage automatique non réglé = 5 s ; terminer la séance pendant une question la
   clôt et publie sa correction.
 
@@ -292,14 +292,22 @@ La règle exacte de repérage (taille du repère, tolérance) est à confirmer p
 
 ## 7. Classements (UC10 à UC12)
 
-- **Classement de séance** : participants triés par `score_total` décroissant ; à égalité, la somme des temps de
-  réponse la plus faible passe devant **(à valider)**, puis l'ordre d'arrivée.
+- **Classement de séance** : participants triés par `score_total` décroissant ; les ex aequo partagent le même rang et
+  le suivant prend le rang d'après, sans trou (1, 2, 2, 3). À l'affichage, les ex aequo se suivent dans l'ordre
+  alphabétique de leur pseudonyme (accents rangés à leur lettre, majuscules et minuscules confondues). Règle du
+  client : ni le temps de réponse ni l'ordre d'arrivée ne comptent.
 - **Classement cumulé** : somme des scores des quiz reliés. Identification d'un même étudiant : `identifiant_ldap`
   en quiz noté ; pseudonyme identique (au mieux) en quiz non noté.
 - **Évolution** : chaque ligne indique les places gagnées ou perdues depuis la question précédente, avec un symbole
   pour ne pas dépendre de la couleur.
 - **Confidentialité** : l'écran projeté et la page de classement n'affichent que pseudonymes et scores ; l'étudiant
   ne reçoit que son propre rang.
+- **Un seul calcul** (UC7, UC11, UC12) : le rang envoyé à l'étudiant à la clôture, le classement projeté (route et
+  message `…/classement`) et la reprise du rang par l'étudiant passent tous par `ClassementDeSeance`, à la dernière
+  question close. Les résultats de séance (UC17) suivent la même règle.
+- **Publication** : à chaque clôture, l'UC7 publie l'événement `QuestionCloturee` (`shared`) ; la feature
+  `classement` le reçoit après la validation de la transaction et diffuse le classement projeté, sauf si la séance
+  est close ou sans participant (donc pas quand l'enseignant termine la séance pendant une question).
 
 ## 8. Résultats et export (UC17, UC18)
 

@@ -51,6 +51,8 @@ class DoublesLancement {
     final Diffuseur diffuseur = new Diffuseur();
     final Minuterie minuterie = new Minuterie();
     final Journal journal = new Journal();
+    /** Événements publiés pour les autres features (UC12 : QuestionCloturee). */
+    final List<Object> evenements = new ArrayList<>();
     int jetons;
     RuntimeException panneQrCode;
 
@@ -76,7 +78,7 @@ class DoublesLancement {
     }
 
     private FinDeQuestion finDeQuestion() {
-        return new FinDeQuestion(seances, suivi, diffuseur, minuterie, journal, horloge);
+        return new FinDeQuestion(seances, suivi, diffuseur, minuterie, journal, horloge, evenements::add);
     }
 
     private FinDeSeance finDeSeance() {

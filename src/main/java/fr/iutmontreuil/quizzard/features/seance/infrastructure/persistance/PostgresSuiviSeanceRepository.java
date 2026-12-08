@@ -61,7 +61,7 @@ class PostgresSuiviSeanceRepository implements SuiviSeanceRepository {
     public List<ScoreParticipant> scores(Long idSession, Long idQuestion) {
         // Une réponse au plus par participant et par question : les agrégats filtrés lisent cette seule ligne.
         return jdbc.sql("""
-                        SELECT p.id_participant, p.score_total, p.date_entree,
+                        SELECT p.id_participant, p.pseudonyme, p.score_total, p.date_entree,
                                COALESCE(SUM(r.temps_reponse_ms), 0) AS temps_total,
                                COUNT(r.id_reponse) FILTER (WHERE r.id_question = :idQuestion) AS a_repondu,
                                COALESCE(SUM(r.points_finaux) FILTER (WHERE r.id_question = :idQuestion), 0) AS points,
@@ -74,7 +74,8 @@ class PostgresSuiviSeanceRepository implements SuiviSeanceRepository {
                         """)
                 .param("idSession", idSession)
                 .param("idQuestion", idQuestion)
-                .query((l, i) -> new ScoreParticipant(l.getLong("id_participant"), l.getInt("score_total"),
+                .query((l, i) -> new ScoreParticipant(l.getLong("id_participant"), l.getString("pseudonyme"),
+                        l.getInt("score_total"),
                         l.getLong("temps_total"), l.getTimestamp("date_entree").toLocalDateTime(),
                         l.getInt("a_repondu") > 0, l.getInt("points"), l.getLong("temps")))
                 .list();

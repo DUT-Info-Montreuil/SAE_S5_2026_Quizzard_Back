@@ -39,7 +39,8 @@ class LireEtatSeanceUseCaseTest {
 
     /** Score d'un participant ; {@code pointsQuestion} : ce que la question courante lui a rapporté. */
     private static ScoreParticipant score(Long idParticipant, int scoreTotal, int pointsQuestion) {
-        return new ScoreParticipant(idParticipant, scoreTotal, 10_000, MAINTENANT.minusMinutes(idParticipant),
+        return new ScoreParticipant(idParticipant, "P" + idParticipant, scoreTotal, 10_000,
+                MAINTENANT.minusMinutes(idParticipant),
                 pointsQuestion > 0, pointsQuestion, pointsQuestion > 0 ? 2_000 : 0);
     }
 

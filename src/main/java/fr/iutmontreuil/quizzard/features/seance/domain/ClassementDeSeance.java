@@ -1,16 +1,19 @@
 package fr.iutmontreuil.quizzard.features.seance.domain;
 
-import java.time.LocalDateTime;
+import java.text.Collator;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 
 /**
- * Rangs des participants après la clôture d'une question (DESIGN.md §7) : score décroissant ; à égalité, la somme des
- * temps de réponse la plus faible passe devant (à valider), puis l'ordre d'arrivée. Seul le rang de chaque étudiant
- * lui est envoyé ; le classement projeté relève de la feature {@code classement}.
+ * Rangs des participants après la clôture d'une question (DESIGN.md §7, règle du client) : score décroissant ; les ex
+ * aequo partagent le même rang et le suivant prend le rang d'après, sans trou (1, 2, 2, 3). À l'affichage, les ex
+ * aequo se suivent dans l'ordre alphabétique de leur pseudonyme ({@link #ORDRE_DES_PSEUDONYMES}). Ni le temps de
+ * réponse ni l'ordre d'arrivée ne comptent. Seule règle du projet : message de l'étudiant (UC7), classement projeté
+ * et rang de l'étudiant (UC11, UC12), résultats (UC17).
  */
 public final class ClassementDeSeance {
 
@@ -25,13 +28,25 @@ public final class ClassementDeSeance {
     }
 
     /** Position d'un participant dans un classement, avant ou après la question. */
-    private record Ligne(Long idParticipant, int score, long tempsMs, LocalDateTime dateEntree) {
+    private record Ligne(Long idParticipant, int score, String pseudonyme) {
     }
 
+    /**
+     * Ordre d'affichage des ex aequo : alphabétique français, accents rangés à leur lettre ({@code Élodie} après
+     * {@code Eddy}), majuscules et minuscules confondues. {@code compare} du {@link Collator} est synchronisé : le
+     * comparateur peut être partagé.
+     */
+    public static final Comparator<String> ORDRE_DES_PSEUDONYMES = Comparator.nullsLast(alphabetique()::compare);
+
     private static final Comparator<Ligne> ORDRE = Comparator.comparingInt(Ligne::score).reversed()
-            .thenComparingLong(Ligne::tempsMs)
-            .thenComparing(Ligne::dateEntree)
+            .thenComparing(Ligne::pseudonyme, ORDRE_DES_PSEUDONYMES)
             .thenComparing(Ligne::idParticipant);
+
+    private static Collator alphabetique() {
+        Collator collator = Collator.getInstance(Locale.FRENCH);
+        collator.setStrength(Collator.SECONDARY);
+        return collator;
+    }
 
     /**
      * Rang de chaque participant, par identifiant.
@@ -39,11 +54,9 @@ public final class ClassementDeSeance {
      * @param premiereQuestion vrai pour la première question : il n'y a pas de classement précédent, l'évolution vaut 0
      */
     public static Map<Long, Rang> apresQuestion(List<ScoreParticipant> scores, boolean premiereQuestion) {
-        Map<Long, Integer> apres = rangs(scores,
-                s -> new Ligne(s.idParticipant(), s.scoreTotal(), s.tempsTotalMs(), s.dateEntree()));
+        Map<Long, Integer> apres = rangs(scores, s -> new Ligne(s.idParticipant(), s.scoreTotal(), s.pseudonyme()));
         Map<Long, Integer> avant = premiereQuestion ? apres : rangs(scores,
-                s -> new Ligne(s.idParticipant(), s.scoreTotal() - s.pointsQuestion(),
-                        s.tempsTotalMs() - s.tempsQuestionMs(), s.dateEntree()));
+                s -> new Ligne(s.idParticipant(), s.scoreTotal() - s.pointsQuestion(), s.pseudonyme()));
         Map<Long, Rang> resultat = new HashMap<>();
         apres.forEach((id, rang) -> resultat.put(id, new Rang(rang, avant.get(id) - rang)));
         return resultat;
@@ -51,7 +64,7 @@ public final class ClassementDeSeance {
 
     /**
      * Rang de chaque participant à la dernière clôture, pour l'afficher en permanence à l'étudiant (QUIZZARD-84).
-     * Pendant une question ouverte, ses points et son temps de réponse n'y entrent pas : ils diraient si la réponse
+     * Pendant une question ouverte, ses points n'y entrent pas : ils diraient si la réponse
      * est juste avant la clôture (même ordre que {@link #apresQuestion}).
      *
      * @param scores          scores avec ce que la question courante a rapporté
@@ -59,7 +72,7 @@ public final class ClassementDeSeance {
      */
     public static Map<Long, Integer> rangsALaDerniereCloture(List<ScoreParticipant> scores, boolean questionOuverte) {
         return rangs(scores, s -> new Ligne(s.idParticipant(), scoreALaDerniereCloture(s, questionOuverte),
-                questionOuverte ? s.tempsTotalMs() - s.tempsQuestionMs() : s.tempsTotalMs(), s.dateEntree()));
+                s.pseudonyme()));
     }
 
     /** Score à la dernière clôture : sans les points de la question encore ouverte. */
@@ -70,8 +83,15 @@ public final class ClassementDeSeance {
     private static Map<Long, Integer> rangs(List<ScoreParticipant> scores, Function<ScoreParticipant, Ligne> ligne) {
         List<Ligne> tri = scores.stream().map(ligne).sorted(ORDRE).toList();
         Map<Long, Integer> rangs = new HashMap<>();
-        for (int i = 0; i < tri.size(); i++) {
-            rangs.put(tri.get(i).idParticipant(), i + 1);
+        int rang = 0;
+        Integer scorePrecedent = null;
+        for (Ligne l : tri) {
+            // Classement dense : un nouveau score prend le rang suivant, les ex aequo gardent le même.
+            if (scorePrecedent == null || l.score() != scorePrecedent) {
+                rang++;
+                scorePrecedent = l.score();
+            }
+            rangs.put(l.idParticipant(), rang);
         }
         return rangs;
     }
