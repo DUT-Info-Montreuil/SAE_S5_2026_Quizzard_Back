@@ -27,7 +27,7 @@ attendre_sante() {
   # La requête part du conteneur front (son nginx relaie vers le back) : toute la chaîne front -> back -> base
   # est vérifiée, sans passer par le mot de passe de Caddy.
   for _ in $(seq 1 60); do
-    if "${COMPOSE[@]}" exec -T front wget -qO- http://localhost/actuator/health 2> /dev/null | grep -q '"UP"'; then
+    if "${COMPOSE[@]}" exec -T front wget -qO- http://127.0.0.1/actuator/health 2> /dev/null | grep -q '"UP"'; then
       return 0
     fi
     sleep 3
@@ -58,10 +58,10 @@ ANCIENNE=$(grep -E "^${VARIABLE}=" .env | cut -d= -f2-)
 echo ">> ${COMPOSANT} : ${ANCIENNE} -> ${VERSION}"
 
 sed -i "s/^${VARIABLE}=.*/${VARIABLE}=${VERSION}/" .env
-"${COMPOSE[@]}" pull "$COMPOSANT"
-"${COMPOSE[@]}" up -d
 
-if attendre_sante; then
+# pull / up / santé dans un seul test : un échec à n'importe laquelle des trois étapes déclenche le retour arrière
+# (sans ça, « set -e » arrêterait le script sur un up -d en erreur, avant le retour arrière)
+if "${COMPOSE[@]}" pull "$COMPOSANT" && "${COMPOSE[@]}" up -d && attendre_sante; then
   journaliser "${COMPOSANT} ${VERSION} OK"
   docker image prune -f > /dev/null
   echo ">> OK : ${COMPOSANT} ${VERSION} en ligne"
@@ -70,7 +70,7 @@ else
   echo "!! ${COMPOSANT} ${VERSION} ne répond pas : retour à ${ANCIENNE}"
   "${COMPOSE[@]}" logs --tail 80 "$COMPOSANT" || true
   sed -i "s/^${VARIABLE}=.*/${VARIABLE}=${ANCIENNE}/" .env
-  "${COMPOSE[@]}" up -d
+  "${COMPOSE[@]}" up -d || echo "!! Le retour à ${ANCIENNE} a aussi échoué : intervention manuelle nécessaire"
   journaliser "${COMPOSANT} ${VERSION} ECHEC -> retour ${ANCIENNE}"
   exit 1
 fi
