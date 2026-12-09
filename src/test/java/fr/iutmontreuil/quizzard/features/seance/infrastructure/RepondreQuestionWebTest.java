@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import fr.iutmontreuil.quizzard.TestcontainersConfiguration;
+import fr.iutmontreuil.quizzard.features.seance.domain.ElementsARelier;
 
 /**
  * UC9 de bout en bout : routes REST, cas d'usage, adaptateurs PostgreSQL (Testcontainers) et format des erreurs.
@@ -215,14 +217,32 @@ class RepondreQuestionWebTest {
     @Test
     void relier_enregistre_les_liens_et_accorde_les_points_partiels() throws Exception {
         ouvrir(2, LocalDateTime.now(horloge).plusSeconds(30));
-        repondre("""
-                {"idQuestion": 1001, "liens": [{"gauche": 1000, "droite": 1000}, {"gauche": 1001, "droite": 1002},
-                                               {"gauche": 1002, "droite": 1001}]}
-                """)
+        // Les éléments sont désignés par leur place dans chaque colonne, mélangée avec la graine secrète de la séance.
+        jdbc.sql("UPDATE seance_question SET graine_melange = 7 WHERE id_session = 1000 AND id_question = 1001")
+                .update();
+        ElementsARelier elements = ElementsARelier.melanger(List.of(1000L, 1001L, 1002L), 7);
+        repondre("{\"idQuestion\": 1001, \"liens\": [%s, %s, %s]}".formatted(
+                lien(elements, 1000, 1000), lien(elements, 1001, 1002), lien(elements, 1002, 1001)))
                 .andExpect(status().isCreated());
         // 1 paire juste sur 3, réponse quasi instantanée : environ 333 points.
         assertThat(score()).isBetween(320, 334);
         assertThat(jdbc.sql("SELECT count(*) FROM reponse_lien").query(Long.class).single()).isEqualTo(3);
+        assertThat(jdbc.sql("SELECT count(*) FROM reponse_lien WHERE id_paire_gauche = id_paire_droite")
+                .query(Long.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void relier_avec_les_identifiants_des_paires_est_refuse_car_ils_ne_designent_plus_les_elements()
+            throws Exception {
+        ouvrir(2, LocalDateTime.now(horloge).plusSeconds(30));
+        repondre("{\"idQuestion\": 1001, \"liens\": [{\"gauche\": 1000, \"droite\": 1000}]}")
+                .andExpect(status().isUnprocessableContent());
+        assertThat(score()).isZero();
+    }
+
+    /** Lien entre l'élément de gauche de la paire {@code gauche} et l'élément de droite de la paire {@code droite}. */
+    private static String lien(ElementsARelier elements, long gauche, long droite) {
+        return "{\"gauche\": %d, \"droite\": %d}".formatted(elements.idGauche(gauche), elements.idDroite(droite));
     }
 
     @Test

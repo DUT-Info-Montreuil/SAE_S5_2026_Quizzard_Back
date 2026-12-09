@@ -54,7 +54,6 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
   `ModeMotif`, `VerificateurMotif`), importé par `quiz`. À déplacer avec l'UC9 et l'UC16. De même,
   `Quiz.verifierPretALancer` (UC7) applique les mêmes règles de complétude que `ContenuQuestion.completude` mais sans
   l'appeler.
-- UC4 : servir l'image d'une question aux étudiants pendant la séance (projeté et téléphones).
 - Classement projeté (UC11, UC12) : diffuser `/topic/sessions/{codeAcces}/classement` après chaque clôture (même
   corps que `GET /api/sessions/{idSession}/classement`, moins de 2 s) et refuser cet abonnement aux jetons de
   participant.

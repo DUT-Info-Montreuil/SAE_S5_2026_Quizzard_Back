@@ -9,8 +9,12 @@ des données). Migrations : [`V1__schema_initial.sql`](../src/main/resources/db/
 [`V2__page_inseree_position_differee.sql`](../src/main/resources/db/migration/V2__page_inseree_position_differee.sql)
 (UC3 : contrainte de position des pages vérifiée en fin de transaction),
 [`V3__session_identite_non_verifiee.sql`](../src/main/resources/db/migration/V3__session_identite_non_verifiee.sql)
-(UC7) et [`V4__seance_question.sql`](../src/main/resources/db/migration/V4__seance_question.sql) (UC7, UC9, UC16 :
-copie figée du barème de chaque question au lancement).
+(UC7), [`V4__seance_question.sql`](../src/main/resources/db/migration/V4__seance_question.sql) (UC7, UC9, UC16 :
+copie figée du barème de chaque question au lancement),
+[`V5__image_proposition.sql`](../src/main/resources/db/migration/V5__image_proposition.sql) et
+[`V6__image_paire.sql`](../src/main/resources/db/migration/V6__image_paire.sql) (ticket 145 : images des réponses),
+[`V7__graine_melange.sql`](../src/main/resources/db/migration/V7__graine_melange.sql) (graine secrète du mélange des
+points à relier).
 
 ---
 
@@ -116,7 +120,7 @@ erDiagram
 | Table | Rôle | Points clés |
 |---|---|---|
 | `session_quiz` | Une séance (un quiz joué en direct) | `code_acces` unique (lien et QR code) ; `etat` `PREPAREE` → `EN_COURS` → `CLOTUREE` ; `est_notee` figé au lancement ; `position_courante` (rang de la page de quiz dans la version) et `echeance_question` (horloge serveur, nulle quand aucune question n'est ouverte) ; liée à la version du cours projetée ; `identite_non_verifiee_autorisee` (migration `V3__session_identite_non_verifiee.sql`, UC7) : l'enseignant accepte les entrées non vérifiées d'un quiz noté quand l'annuaire ne répond pas. |
-| `seance_question` | Copie figée, au lancement d'une séance, du barème et de la durée de chaque question jouée (V4) | Clé primaire `(id_session, id_question)` ; `points_max`, `decroissance_temps`, `points_partiels`, `duree_sec` = durée **effective** (celle de la question, sinon celle du quiz), > 0 ; remplie par l'UC7 dans la transaction du lancement ; lue par le calcul des points (UC9) et la correction (UC16), jamais `question` : un barème modifié ensuite (UC13) ne touche pas une séance lancée ou passée ; cascade depuis la séance. Les séances antérieures à la V4 ont reçu le barème de leurs questions au moment de la migration. |
+| `seance_question` | Copie figée, au lancement d'une séance, du barème et de la durée de chaque question jouée (V4) | Clé primaire `(id_session, id_question)` ; `points_max`, `decroissance_temps`, `points_partiels`, `duree_sec` = durée **effective** (celle de la question, sinon celle du quiz), > 0 ; remplie par l'UC7 dans la transaction du lancement ; lue par le calcul des points (UC9) et la correction (UC16), jamais `question` : un barème modifié ensuite (UC13) ne touche pas une séance lancée ou passée ; cascade depuis la séance. Les séances antérieures à la V4 ont reçu le barème de leurs questions au moment de la migration. `graine_melange` (V7) : graine secrète, tirée au hasard par la base à l'insertion, qui mélange les colonnes d'une question « points à relier » ; elle ne sort jamais du serveur et fait que l'identifiant d'un élément ne révèle pas sa paire. |
 | `participant` | Étudiant dans une séance | `pseudonyme` 2 à 20 caractères, unique dans la séance ; identité (`identifiant_ldap`, `nom`, `prenom`) **seulement en quiz noté** ; `identite_verifiee` faux pour une entrée « identité non vérifiée » ; `score_total` ; `jeton_reconnexion` unique sur 64 caractères (recommandation : y ranger l'empreinte SHA-256 du jeton plutôt que le jeton en clair) ; `derniere_activite`. Cascade depuis la séance. |
 | `reponse` | Réponse d'un participant à une question | **Une seule** par participant et par question (`uq_reponse_participant_question`) ; `horodatage_serveur`, `temps_reponse_ms` ; `points_calcules` (au moment de la réponse) et `points_finaux` (après correction) ; `statut_correction` `SANS_OBJET`, `ACCEPTEE_PAR_MOTIF`, `A_EXAMINER`, `VALIDEE`, `REFUSEE`. |
 | `reponse_choix` | Propositions cochées (QCM) | Clé primaire `(id_reponse, id_proposition)`. |

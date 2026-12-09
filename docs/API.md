@@ -466,7 +466,7 @@ Action sensible (import de fichier) : `image_televersee` est écrite dans `journ
 **Fait (UC4) : `GET /api/images/{idImage}`**, le fichier avec son type réel, `Cache-Control: private` et
 `X-Content-Type-Options: nosniff`, pour l'aperçu de E3. Enseignant propriétaire seulement : `404`
 `IMAGE_INTROUVABLE` pour une image inexistante, d'un autre enseignant ou dont le fichier a été supprimé. Pendant la
-séance, l'image sera servie aux étudiants par le canal de la séance (hors UC4).
+séance, les étudiants et l'écran projeté lisent l'image par la route publique ci-dessous (ticket 146).
 
 **Fait (UC4) : `POST /api/motifs/test`**, « test d'un exemple » de l'élément 13 de E3, sans écriture :
 `{ "motif": "t[cr]p", "modeMotif": "REGEX", "exemple": "TCP" }` → `200` `{ "correspond": true }`. L'exemple est
@@ -627,7 +627,8 @@ l'enseignant propriétaire. Les `POST` du déroulement n'ont pas de corps et ren
 | `ecran_intermediaire` | `…/ecran` | `{idQuestion, position, type, rang, delaiApresClotureSec}`, envoyé à l'heure de l'écran |
 
 `…` désigne `/topic/sessions/{codeAcces}`. Correction : `paires` = `[{gauche, droite, libelleGauche,
-libelleDroite}]` (identifiants de paires) ; `reponsesAcceptees` = motifs simples seulement ; `repartition` =
+libelleDroite}]`, où `gauche` et `droite` sont les `id` des éléments envoyés avec la question (une association par
+paire, dans l'ordre de la colonne de gauche) ; `reponsesAcceptees` = motifs simples seulement ; `repartition` =
 `[{idProposition, nombre}]`. Une question se ferme **seule** à son échéance (horloge du serveur, 250 ms de marge) ;
 avec le passage automatique, la suivante s'ouvre après le dernier écran puis le délai réglé (5 s sans réglage).
 
@@ -640,22 +641,45 @@ avec le passage automatique, la suivante s'ouvre après le dernier écran puis l
 | `POST` | `/api/public/sessions/{codeAcces}/participants/ldap` | Public | S | Rejoindre un quiz noté `{identifiant, motDePasse, pseudonyme?}` → `201` ; `401` message générique |
 | `POST` | `/api/public/sessions/{codeAcces}/reconnexion` | Étu. | M | Reprendre après une coupure → état courant + score |
 | `GET` | `/api/public/sessions/{codeAcces}/etat` | Étu. | M | **Fait (UC9).** Question ouverte **sans réponses attendues**, déjà répondu, score (voir ci-dessous) ; `401` `JETON_INVALIDE` |
+| `GET` | `/api/public/sessions/{codeAcces}/questions/{idQuestion}/image` | Public | M | **Fait (ticket 146).** Image de la question ouverte, pour les téléphones et l'écran projeté (voir ci-dessous) ; `404` `IMAGE_INTROUVABLE` |
+| `GET` | `…/questions/{idQuestion}/propositions/{idProposition}/image`, `…/elements-gauche/{id}/image`, `…/elements-droite/{id}/image` | Public | M | **Fait (tickets 145 et 146).** Images des réponses de la question ouverte, mêmes règles (voir ci-dessous) |
 | `POST` | `/api/public/sessions/{codeAcces}/reponses` | Étu. | M | **Fait (UC9).** Répondre (voir ci-dessous) → `201` `{idQuestion, horodatageServeur}`, sans points ni justesse ; erreurs ci-dessous |
 
 Les deux routes de l'UC9 lisent le participant dans l'en-tête `X-Jeton-Participant` et répondent avec
 `Cache-Control: no-store`.
 
+**Image de la question (ticket 146).** Quand la question a une image, `question` (dans `GET …/etat`, dans le message
+`…/question` et dans la réponse de l'enseignant) contient `"image": { "largeur": 1200, "hauteur": 800 }` (champ absent
+sans image). Le front réserve la place avec ces dimensions et charge le fichier sur
+`GET /api/public/sessions/{codeAcces}/questions/{idQuestion}/image` : fichier avec son type réel (PNG, JPEG ou WebP),
+`X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=600`. La route n'a **pas** besoin du jeton de
+participant, car une balise `<img>` ne peut pas envoyer d'en-tête et l'écran projeté n'a pas de jeton : le code
+d'accès, qui donne déjà accès à la séance, suffit. L'image n'est servie que pour la question de la position courante
+d'une séance en cours ; celle d'une question à venir, d'une séance préparée ou close donne `404` `IMAGE_INTROUVABLE`
+(même réponse si la question n'a pas d'image), et `404` si le code d'accès est inconnu.
+
+Les propositions d'un QCM peuvent aussi avoir une image (ticket 145) : `propositions[i].image` (`{largeur, hauteur}`,
+absent sans image) et `libelle` vide pour une image seule. Le fichier se lit sur
+`GET /api/public/sessions/{codeAcces}/questions/{idQuestion}/propositions/{idProposition}/image`, avec les mêmes
+règles, les mêmes en-têtes et les mêmes `404` (proposition d'une autre question ou sans image comprises).
+
+De même pour les éléments à relier : `elementsGauche[i].image` et `elementsDroite[i].image` (`{largeur, hauteur}`,
+absent sans image, `libelle` vide pour une image seule). Les fichiers se lisent sur
+`GET /api/public/sessions/{codeAcces}/questions/{idQuestion}/elements-gauche/{id}/image` et
+`…/elements-droite/{id}/image`, avec l'`id` de l'élément dans la question, et les mêmes règles et les mêmes `404`.
+
 **Répondre.** Corps selon le type de la question (un seul des trois contenus est lu) :
 
 ```json
 { "idQuestion": 12, "idPropositions": [41, 43] }
-{ "idQuestion": 13, "liens": [ { "gauche": 7, "droite": 9 } ] }
+{ "idQuestion": 13, "liens": [ { "gauche": 2, "droite": 3 } ] }
 { "idQuestion": 14, "texteLibre": "protocole LDAP" }
 ```
 
-- `liens` : `gauche` et `droite` sont des identifiants de **paires** (celle dont l'étudiant a choisi l'élément de
-  gauche, celle dont il a choisi l'élément de droite). Un lien est juste quand les deux sont égaux. Chaque élément
-  est relié au plus une fois ; une réponse partielle est acceptée (points partiels si le barème le permet).
+- `liens` : `gauche` et `droite` sont les `id` des éléments tels que la question les a envoyés (`elementsGauche`,
+  `elementsDroite`), c'est-à-dire leur place dans chaque colonne. Le serveur retrouve les paires ; un `id` inconnu
+  donne `422`. Chaque élément est relié au plus une fois ; une réponse partielle est acceptée (points partiels si le
+  barème le permet).
 - QCM : plusieurs propositions seulement si `choixMultiple` est vrai.
 - Texte libre : non vide, 1000 caractères au plus.
 
@@ -702,8 +726,10 @@ Le temps de réponse est **mesuré par le serveur** ; aucun horodatage envoyé p
   les points d'une question encore ouverte n'y entrent pas, sinon le score qui monte juste après la réponse dirait si
   elle est juste. Ils sont à jour dès la clôture, comme `/user/queue/resultat`. `rang` est absent avant la première
   clôture ; même ordre que le résultat envoyé à la clôture (score, puis temps cumulé, puis arrivée).
-- `POINTS_A_RELIER` : `elementsGauche` et `elementsDroite` (`[{id, libelle}]`, `id` = identifiant de la paire),
-  mélangés séparément, dans le même ordre pour tous et à chaque lecture. `REPONSE_LIBRE` : ni propositions ni
+- `POINTS_A_RELIER` : `elementsGauche` et `elementsDroite` (`[{id, libelle}]`), mélangés séparément avec une graine
+  secrète propre à la question dans la séance (`seance_question.graine_melange`), dans le même ordre pour tous, sur
+  l'écran projeté et à chaque lecture. `id` est la place de l'élément dans sa colonne (1, 2…) : il ne dit rien de la
+  paire, qui ne sort du serveur qu'avec la correction. `REPONSE_LIBRE` : ni propositions ni
   éléments.
 - **Question ouverte** (hypothèse à confirmer avec l'UC7) : la page de quiz de rang `position_courante` (1 pour la
   première) de la version projetée, pages triées par page du PDF puis par ordre ; ouverte si la séance est

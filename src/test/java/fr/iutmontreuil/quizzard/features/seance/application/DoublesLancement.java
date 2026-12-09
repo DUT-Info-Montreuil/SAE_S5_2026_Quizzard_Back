@@ -15,6 +15,8 @@ import java.util.Optional;
 
 import fr.iutmontreuil.quizzard.features.seance.application.dto.CorrectionQuestion;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.EcranAAfficher;
+import fr.iutmontreuil.quizzard.features.seance.application.dto.ImageDeQuestion;
+import fr.iutmontreuil.quizzard.features.seance.application.dto.ImagesQuestion;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.QrCode;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.QuestionProjetee;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.RepartitionReponses;
@@ -23,6 +25,8 @@ import fr.iutmontreuil.quizzard.features.seance.application.dto.SeanceOuverte;
 import fr.iutmontreuil.quizzard.features.seance.application.port.AnnuaireLdap;
 import fr.iutmontreuil.quizzard.features.seance.application.port.DiffuseurSeance;
 import fr.iutmontreuil.quizzard.features.seance.application.port.GenerateurQrCode;
+import fr.iutmontreuil.quizzard.features.seance.application.port.GrainesDeMelange;
+import fr.iutmontreuil.quizzard.features.seance.application.port.ImagesDeQuestion;
 import fr.iutmontreuil.quizzard.features.seance.application.port.MinuterieSeance;
 import fr.iutmontreuil.quizzard.features.seance.application.port.QuizDeSeanceRepository;
 import fr.iutmontreuil.quizzard.features.seance.application.port.SeanceAnimeeRepository;
@@ -51,7 +55,12 @@ class DoublesLancement {
     final Diffuseur diffuseur = new Diffuseur();
     final Minuterie minuterie = new Minuterie();
     final Journal journal = new Journal();
+    final Images images = new Images();
     int jetons;
+
+    /** Graine du mélange des colonnes à relier, la même pour toutes les questions des tests. */
+    static final long GRAINE = 20_261_209L;
+    static final GrainesDeMelange GRAINES = (idSession, idQuestion) -> GRAINE;
     RuntimeException panneQrCode;
 
     private final GenerateurQrCode qrCodes = lien -> {
@@ -72,11 +81,12 @@ class DoublesLancement {
     }
 
     private VueEnseignant vue() {
-        return new VueEnseignant(suivi, jeton -> URL_FRONT + "/rejoindre/" + jeton.valeur(), qrCodes, horloge);
+        return new VueEnseignant(suivi, jeton -> URL_FRONT + "/rejoindre/" + jeton.valeur(), qrCodes, images,
+                GRAINES, horloge);
     }
 
     private FinDeQuestion finDeQuestion() {
-        return new FinDeQuestion(seances, suivi, diffuseur, minuterie, journal, horloge);
+        return new FinDeQuestion(seances, suivi, diffuseur, minuterie, vue(), journal, horloge);
     }
 
     private FinDeSeance finDeSeance() {
@@ -310,6 +320,32 @@ class DoublesLancement {
         @Override
         public void programmerQuestionSuivante(Long idSession, int position, LocalDateTime moment) {
             taches.add(new Tache("passage", idSession, position, moment));
+        }
+    }
+
+    /** Dimensions d'images données par le test ; aucune image par défaut. Ne sert pas de fichier. */
+    static final class Images implements ImagesDeQuestion {
+
+        final Map<Long, ImagesQuestion> parQuestion = new LinkedHashMap<>();
+
+        @Override
+        public Optional<ImageDeQuestion> trouver(Long idQuestion) {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<ImageDeQuestion> trouverPourProposition(Long idQuestion, Long idProposition) {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<ImageDeQuestion> trouverPourElement(Long idQuestion, Long idPaire, Cote cote) {
+            return Optional.empty();
+        }
+
+        @Override
+        public ImagesQuestion dimensions(Long idQuestion) {
+            return parQuestion.getOrDefault(idQuestion, ImagesQuestion.AUCUNE);
         }
     }
 
