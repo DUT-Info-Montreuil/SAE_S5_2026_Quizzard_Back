@@ -53,7 +53,7 @@ class QuestionContenuController {
         ContenuDefini resultat = definirContenu.executer(new DefinirContenuDto(idQuestion,
                 enseignantConnecte.idEnseignant(), requete.type(), requete.enonce(),
                 liste(requete.propositions()).stream()
-                        .map(p -> new PropositionSaisie(p.libelle(), p.estCorrecte())).toList(),
+                        .map(p -> new PropositionSaisie(p.libelle(), p.estCorrecte(), p.idImage())).toList(),
                 liste(requete.paires()).stream()
                         .map(p -> new PaireSaisie(p.elementGauche(), p.elementDroit())).toList(),
                 liste(requete.motifs()).stream()

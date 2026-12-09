@@ -28,7 +28,8 @@ record DefinirContenuRequete(
 
     record PropositionRequete(
             String libelle,
-            @NotNull(message = "Indiquez si la proposition est une bonne réponse.") Boolean estCorrecte) {
+            @NotNull(message = "Indiquez si la proposition est une bonne réponse.") Boolean estCorrecte,
+            Long idImage) {
     }
 
     record PaireRequete(String elementGauche, String elementDroit) {

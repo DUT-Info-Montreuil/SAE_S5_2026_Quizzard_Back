@@ -48,7 +48,7 @@ public record QuestionDeSeance(
     private boolean aSesReponsesAttendues() {
         return switch (type) {
             case QCM -> propositions.size() >= 2
-                    && propositions.stream().allMatch(p -> renseigne(p.libelle()))
+                    && propositions.stream().allMatch(p -> renseigne(p.libelle()) || p.aImage())
                     && propositions.stream().anyMatch(PropositionDeSeance::estCorrecte);
             case POINTS_A_RELIER -> paires.size() >= 2
                     && paires.stream().allMatch(p -> renseigne(p.elementGauche()) && renseigne(p.elementDroit()));

@@ -114,6 +114,30 @@ class DefinirContenuQuestionWebTest {
     }
 
     @Test
+    void une_proposition_peut_avoir_une_image_qui_n_illustre_pas_une_autre_question() throws Exception {
+        definir(4000, "{\"type\": \"QCM\", \"enonce\": \"Q\", \"propositions\": ["
+                + "{\"libelle\": \"\", \"estCorrecte\": true, \"idImage\": 4000}, "
+                + "{\"libelle\": \"Lyon\", \"estCorrecte\": false}]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.propositions[0].libelle").value(""))
+                .andExpect(jsonPath("$.propositions[0].image.idImage").value(4000))
+                .andExpect(jsonPath("$.propositions[1].libelle").value("Lyon"))
+                .andExpect(jsonPath("$.propositions[1].image").doesNotExist())
+                .andExpect(jsonPath("$.propositions[0].image.url").value("/api/images/4000"))
+                .andExpect(jsonPath("$.image").doesNotExist());
+        assertThat(compter("SELECT count(*) FROM proposition WHERE id_image = :id", 4000)).isEqualTo(1);
+
+        // La même image ne peut pas illustrer la question elle-même, ni une autre question.
+        definir(4000, "{\"type\": \"QCM\", \"enonce\": \"Q\", \"idImage\": 4000, \"propositions\": ["
+                + "{\"libelle\": \"Paris\", \"estCorrecte\": true, \"idImage\": 4000}]}")
+                .andExpect(status().isUnprocessableContent());
+        definir(4006, "{\"type\": \"QCM\", \"enonce\": \"Q\", \"propositions\": ["
+                + "{\"libelle\": \"Paris\", \"estCorrecte\": true, \"idImage\": 4000}]}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("IMAGE_DEJA_RATTACHEE"));
+    }
+
+    @Test
     void un_brouillon_est_enregistre_et_la_reponse_dit_ce_qui_manque() throws Exception {
         definir(4000, "{\"type\": \"POINTS_A_RELIER\", \"enonce\": \"\", "
                 + "\"paires\": [{\"elementGauche\": \"TCP\", \"elementDroit\": \"Transport\"}]}")

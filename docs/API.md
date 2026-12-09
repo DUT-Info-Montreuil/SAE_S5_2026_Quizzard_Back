@@ -384,7 +384,7 @@ question, jeton CSRF. Tout le contenu est envoyé en une requête et remplace le
 |---|---|
 | `type` | `QCM`, `POINTS_A_RELIER` ou `REPONSE_LIBRE`, obligatoire |
 | `enonce` | Texte de 1 000 caractères au plus ; vide accepté pour un brouillon |
-| `propositions` | `QCM` : 0 à 10 `{libelle, estCorrecte}`, libellé de 1 à 500 caractères, sans doublon (casse ignorée) ; le rang est l'ordre de la liste |
+| `propositions` | `QCM` : 0 à 10 `{libelle, estCorrecte, idImage}`, libellé de 1 à 500 caractères, sans doublon (casse ignorée) ; `idImage` facultatif : image téléversée par `POST /api/images` qui illustre la proposition (ticket 145), une seule proposition par image, distincte de celle de la question (`422` sinon). Une proposition a du texte, une image, ou les deux : le libellé peut être vide ou absent **seulement** avec une `idImage` (la réponse renvoie alors `"libelle": ""`), et le doublon de texte ne se contrôle que sans image ; le rang est l'ordre de la liste |
 | `paires` | `POINTS_A_RELIER` : 0 à 10 `{elementGauche, elementDroit}`, éléments de 1 à 300 caractères, aucun élément gauche ni droit en double |
 | `motifs` | `REPONSE_LIBRE` : 0 à 20 `{motif, modeMotif}`, motif de 1 à 500 caractères, `modeMotif` `SIMPLE` ou `REGEX` ; une expression régulière doit compiler (moteur RE2/J à temps linéaire) |
 | `idImage` | Image téléversée par `POST /api/images`, ou `null`/absent pour retirer l'image |
@@ -401,8 +401,9 @@ bonne (`QCM`), 2 paires (`POINTS_A_RELIER`) ou 1 motif (`REPONSE_LIBRE`).
 ```json
 { "idQuestion": 40, "idQuestionRemplacee": null, "type": "QCM", "enonce": "Quel protocole sert à l'annuaire de l'IUT ?",
   "verrouillee": false,
-  "propositions": [ { "idProposition": 91, "libelle": "LDAP", "estCorrecte": true, "rang": 1 },
-                    { "idProposition": 92, "libelle": "SMTP", "estCorrecte": false, "rang": 2 } ],
+  "propositions": [ { "idProposition": 91, "libelle": "LDAP", "estCorrecte": true, "rang": 1,
+                      "image": { "idImage": 32, "url": "/api/images/32", "largeur": 600, "hauteur": 400 } },
+                    { "idProposition": 92, "libelle": "SMTP", "estCorrecte": false, "rang": 2, "image": null } ],
   "paires": [], "motifs": [],
   "image": { "idImage": 31, "url": "/api/images/31", "largeur": 1200, "hauteur": 800 },
   "complete": true, "manques": [], "pointsPartielsDesactives": false }
@@ -413,7 +414,8 @@ lignes ne changent pas) et ne dupliquent rien. **Question verrouillée** (déjà
 verrouillée avec le nouveau contenu, le même barème, la même durée et les mêmes écrans intermédiaires ; la copie
 remplace l'ancienne dans la page de quiz de la dernière version du cours, l'ancienne est archivée avec ses réponses
 et son image. La réponse donne alors le nouvel `idQuestion` et l'ancien dans `idQuestionRemplacee` : E3 recharge la
-page. Si la copie garde la même image, elle en reçoit sa propre copie (nouveau fichier, nouvel `idImage`). Une image
+page. Si la copie garde la même image (de la question ou d'une proposition), elle en reçoit sa propre copie (nouveau
+fichier, nouvel `idImage`). Une image
 remplacée ou retirée redevient orpheline (supprimée plus tard par l'administration, UC19/UC20).
 
 **Fait (UC4) : `GET /api/questions/{idQuestion}/contenu`**, lire le contenu actuel pour remplir l'éditeur E3 quand
@@ -430,7 +432,7 @@ cas que le `PUT`.
 | Question inexistante, archivée, d'un quiz ou d'un cours archivé, ou d'un autre enseignant | `404` | `QUESTION_INTROUVABLE` | Question introuvable : rechargez l'éditeur. |
 | Image inexistante, d'un autre enseignant ou dont le fichier a été supprimé | `404` | `IMAGE_INTROUVABLE` | Image introuvable : ajoutez-la à nouveau. |
 | Une séance du quiz est lancée et pas terminée | `409` | `QUIZ_EN_SEANCE` | Ce quiz est en cours de séance : réessayez après sa clôture. |
-| Image qui illustre déjà une autre question | `409` | `IMAGE_DEJA_RATTACHEE` | Cette image illustre déjà une autre question. |
+| Image (de la question ou d'une proposition) qui illustre déjà une autre question ou une proposition d'une autre question | `409` | `IMAGE_DEJA_RATTACHEE` | Cette image illustre déjà une autre question. |
 | Énoncé, libellé ou élément trop long ou vide, trop d'éléments, doublon, liste d'un autre type (`champs` désigne la valeur : `propositions[3].libelle`, `paires`…) | `422` | `CONTENU_INVALIDE` | Message propre à la règle, par exemple « 10 propositions au plus. » |
 | Expression régulière qui ne compile pas (`champs['motifs[0].motif']`) | `422` | `MOTIF_INVALIDE` | Ce motif n'est pas une expression régulière valide. |
 | Base ou disque en panne (contenu inchangé) | `500` | `ERREUR_SERVEUR` | Message générique ; le front affiche « L'enregistrement a échoué, réessayez. » |

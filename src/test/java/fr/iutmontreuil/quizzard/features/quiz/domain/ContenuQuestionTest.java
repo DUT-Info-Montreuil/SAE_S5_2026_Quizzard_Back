@@ -91,6 +91,32 @@ class ContenuQuestionTest {
     }
 
     @Test
+    void une_image_ne_peut_illustrer_qu_une_proposition() {
+        List<PropositionSaisie> avecImage = List.of(new PropositionSaisie("A", true, 7L),
+                new PropositionSaisie("B", false, 8L));
+        assertThat(qcm("Q", avecImage)).isEqualTo(new ContenuQcm("Q", avecImage));
+        assertThat(qcm("Q", avecImage)).isNotEqualTo(qcm("Q", List.of(new PropositionSaisie("A", true),
+                new PropositionSaisie("B", false))));
+        refuse(() -> qcm("Q", List.of(new PropositionSaisie("A", true, 7L), new PropositionSaisie("B", false, 7L))),
+                "propositions[1].idImage");
+    }
+
+    @Test
+    void une_proposition_a_du_texte_une_image_ou_les_deux() {
+        ContenuQuestion contenu = qcm("Q", List.of(new PropositionSaisie("  ", true, 7L),
+                new PropositionSaisie(null, false, 8L), new PropositionSaisie(" Texte et image ", false, 9L),
+                new PropositionSaisie("Texte seul", false)));
+
+        assertThat(contenu).isEqualTo(new ContenuQcm("Q", List.of(new PropositionSaisie("", true, 7L),
+                new PropositionSaisie("", false, 8L), new PropositionSaisie("Texte et image", false, 9L),
+                new PropositionSaisie("Texte seul", false))));
+        assertThat(contenu.completude().complete()).isTrue();
+        refuse(() -> qcm("Q", List.of(new PropositionSaisie(" ", true))), "propositions[0].libelle");
+        refuse(() -> qcm("Q", List.of(new PropositionSaisie(null, true, null))), "propositions[0].libelle");
+        refuse(() -> qcm("Q", List.of(new PropositionSaisie("x".repeat(501), true, 7L))), "propositions[0].libelle");
+    }
+
+    @Test
     void les_propositions_sont_bornees_et_sans_doublon() {
         List<PropositionSaisie> onze = IntStream.range(0, 11)
                 .mapToObj(i -> new PropositionSaisie("P" + i, i == 0)).toList();

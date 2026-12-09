@@ -58,6 +58,8 @@ class QuizTest {
                 .isFalse();
         assertThat(question(TypeQuestion.QCM, List.of(juste, new PropositionDeSeance(3L, "", false, 1)), List.of(),
                 List.of()).estComplete()).isFalse();
+        assertThat(question(TypeQuestion.QCM, List.of(juste, new PropositionDeSeance(3L, "", false, 1, true)),
+                List.of(), List.of()).estComplete()).isTrue();
         assertThat(question(TypeQuestion.POINTS_A_RELIER, List.of(),
                 List.of(new PaireDeSeance(1L, "80", "HTTP")), List.of()).estComplete()).isFalse();
         assertThat(question(TypeQuestion.POINTS_A_RELIER, List.of(),
