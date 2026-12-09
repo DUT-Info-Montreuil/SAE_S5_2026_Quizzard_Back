@@ -99,10 +99,10 @@ erDiagram
 | Table | Rôle | Points clés |
 |---|---|---|
 | `question` | Une question (une page de quiz) | `type` `QCM`, `POINTS_A_RELIER`, `REPONSE_LIBRE` (les types COULD élargiront la contrainte par migration) ; `duree_sec` NULL = durée par défaut du quiz ; barème : `points_max` (1000 par défaut), `decroissance_temps`, `points_partiels` ; `verrouillee` dès qu'une séance a utilisé la question ; `archivee`. |
-| `proposition` | Proposition d'un QCM | `est_correcte`, `rang` d'affichage. |
-| `paire` | Paire attendue d'une question « points à relier » | `element_gauche`, `element_droit`. |
+| `proposition` | Proposition d'un QCM | `est_correcte`, `rang` d'affichage ; `id_image` (V5, ticket 145) : image facultative de la proposition, unique (une image n'illustre qu'une proposition). Les propositions sont réécrites à chaque enregistrement du contenu : le lien est donc porté par la proposition. |
+| `paire` | Paire attendue d'une question « points à relier » | `element_gauche`, `element_droit` ; `id_image_gauche`, `id_image_droite` (V6, ticket 145) : image facultative de chaque élément, unique, comme `proposition.id_image`. |
 | `motif` | Motif accepté pour une réponse libre | `mode_motif` `SIMPLE` ou `REGEX`. |
-| `image` | Image d'une question | PNG, JPEG ou WebP ; au plus une image par question (`id_question` unique) ; `id_question` NULL = image orpheline (nettoyée par l'administration) ; même règle fichier/date de suppression que `version_cours`. |
+| `image` | Image d'une question | PNG, JPEG ou WebP ; au plus une image par question (`id_question` unique) ; `id_question` NULL = image orpheline **si aucune réponse ne la référence** (`proposition.id_image`, V5 ; `paire.id_image_gauche` et `paire.id_image_droite`, V6) ; nettoyée par l'administration ; même règle fichier/date de suppression que `version_cours`. |
 | `ecran_intermediaire` | Écran affiché après la clôture d'une question | `type_ecran` `BONNE_REPONSE`, `REPARTITION`, `CLASSEMENT` ; `rang` ; `delai_apres_cloture_sec` ; `parametres` en `JSONB`. |
 
 ### 4.3 Pages insérées

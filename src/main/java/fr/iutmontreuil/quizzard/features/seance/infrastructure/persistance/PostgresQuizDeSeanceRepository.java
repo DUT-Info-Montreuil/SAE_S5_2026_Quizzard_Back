@@ -146,15 +146,18 @@ class PostgresQuizDeSeanceRepository implements QuizDeSeanceRepository {
         List<Long> ids = pages.stream().map(Page::idQuestion).toList();
 
         Map<Long, List<PropositionDeSeance>> propositions = parQuestion("""
-                SELECT id_question, id_proposition, libelle, est_correcte, rang FROM proposition
+                SELECT id_question, id_proposition, libelle, est_correcte, rang, id_image IS NOT NULL AS a_image
+                  FROM proposition
                  WHERE id_question IN (:ids) ORDER BY rang, id_proposition
                 """, ids, l -> new PropositionDeSeance(l.getLong("id_proposition"), l.getString("libelle"),
-                l.getBoolean("est_correcte"), l.getInt("rang")));
+                l.getBoolean("est_correcte"), l.getInt("rang"), l.getBoolean("a_image")));
         Map<Long, List<PaireDeSeance>> paires = parQuestion("""
-                SELECT id_question, id_paire, element_gauche, element_droit FROM paire
+                SELECT id_question, id_paire, element_gauche, element_droit,
+                       id_image_gauche IS NOT NULL AS a_image_gauche, id_image_droite IS NOT NULL AS a_image_droite
+                  FROM paire
                  WHERE id_question IN (:ids) ORDER BY id_paire
                 """, ids, l -> new PaireDeSeance(l.getLong("id_paire"), l.getString("element_gauche"),
-                l.getString("element_droit")));
+                l.getString("element_droit"), l.getBoolean("a_image_gauche"), l.getBoolean("a_image_droite")));
         Map<Long, List<MotifDeSeance>> motifs = parQuestion("""
                 SELECT id_question, motif, mode_motif FROM motif
                  WHERE id_question IN (:ids) ORDER BY id_motif

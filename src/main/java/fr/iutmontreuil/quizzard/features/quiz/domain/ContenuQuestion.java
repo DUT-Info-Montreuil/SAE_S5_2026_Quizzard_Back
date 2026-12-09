@@ -2,8 +2,10 @@ package fr.iutmontreuil.quizzard.features.quiz.domain;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -37,6 +39,15 @@ public sealed interface ContenuQuestion permits ContenuQuestion.ContenuQcm, Cont
     /** Ce qui manque pour que la question puisse être jouée ; mêmes règles que le lancement du quiz (UC7). */
     Completude completude();
 
+    /**
+     * Images des réponses (ticket 145) : propositions d'un QCM, éléments de gauche et de droite des paires. Clé : le
+     * champ de la saisie ({@code propositions[0].idImage}, {@code paires[1].idImageDroite}), dans l'ordre de la liste.
+     */
+    Map<String, Long> imagesDesReponses();
+
+    /** Même contenu, où chaque image des réponses présente dans {@code remplacements} est remplacée. */
+    ContenuQuestion remplacerImages(Map<Long, Long> remplacements);
+
     /** Contenu d'une question QCM. Les propositions sont dans leur ordre d'affichage : le rang est l'indice + 1. */
     record ContenuQcm(String enonce, List<PropositionSaisie> propositions) implements ContenuQuestion {
 
@@ -66,6 +77,23 @@ public sealed interface ContenuQuestion permits ContenuQuestion.ContenuQcm, Cont
             }
             return Completude.de(manques);
         }
+
+        @Override
+        public Map<String, Long> imagesDesReponses() {
+            Map<String, Long> images = new LinkedHashMap<>();
+            for (int i = 0; i < propositions.size(); i++) {
+                ajouterImage(images, "propositions[" + i + "].idImage", propositions.get(i).idImage());
+            }
+            return images;
+        }
+
+        @Override
+        public ContenuQcm remplacerImages(Map<Long, Long> remplacements) {
+            return new ContenuQcm(enonce, propositions.stream()
+                    .map(p -> new PropositionSaisie(p.libelle(), p.estCorrecte(),
+                            remplacer(remplacements, p.idImage())))
+                    .toList());
+        }
     }
 
     /** Contenu d'une question « points à relier ». */
@@ -94,6 +122,24 @@ public sealed interface ContenuQuestion permits ContenuQuestion.ContenuQcm, Cont
             }
             return Completude.de(manques);
         }
+
+        @Override
+        public Map<String, Long> imagesDesReponses() {
+            Map<String, Long> images = new LinkedHashMap<>();
+            for (int i = 0; i < paires.size(); i++) {
+                ajouterImage(images, "paires[" + i + "].idImageGauche", paires.get(i).idImageGauche());
+                ajouterImage(images, "paires[" + i + "].idImageDroite", paires.get(i).idImageDroite());
+            }
+            return images;
+        }
+
+        @Override
+        public ContenuRelier remplacerImages(Map<Long, Long> remplacements) {
+            return new ContenuRelier(enonce, paires.stream()
+                    .map(p -> new PaireSaisie(p.elementGauche(), p.elementDroit(),
+                            remplacer(remplacements, p.idImageGauche()), remplacer(remplacements, p.idImageDroite())))
+                    .toList());
+        }
     }
 
     /** Contenu d'une question à réponse libre. */
@@ -121,6 +167,17 @@ public sealed interface ContenuQuestion permits ContenuQuestion.ContenuQcm, Cont
                 manques.add("Ajoutez au moins un motif de réponse.");
             }
             return Completude.de(manques);
+        }
+
+        /** L'étudiant tape sa réponse : rien à illustrer en dehors de l'énoncé. */
+        @Override
+        public Map<String, Long> imagesDesReponses() {
+            return Map.of();
+        }
+
+        @Override
+        public ContenuLibre remplacerImages(Map<Long, Long> remplacements) {
+            return this;
         }
     }
 
@@ -198,18 +255,30 @@ public sealed interface ContenuQuestion permits ContenuQuestion.ContenuQcm, Cont
         }
         List<PropositionSaisie> resultat = new ArrayList<>();
         Set<String> vus = new HashSet<>();
+        Set<Long> images = new HashSet<>();
         for (int i = 0; i < saisies.size(); i++) {
             String champ = "propositions[" + i + "].libelle";
-            String libelle = texte(saisies.get(i).libelle(), champ, LIBELLE_MAX, "Le libellé",
-                    "500 caractères au plus.");
-            if (!vus.add(cle(libelle))) {
+            Long idImage = saisies.get(i).idImage();
+            // Une proposition a du texte, une image, ou les deux (ticket 145) ; sans image, le texte est obligatoire.
+            String libelle = idImage != null && estVide(saisies.get(i).libelle()) ? ""
+                    : texte(saisies.get(i).libelle(), champ, LIBELLE_MAX, "Le libellé", "500 caractères au plus.");
+            // Deux propositions à image se distinguent par leur image : seul le texte seul est comparé.
+            if (idImage == null && !vus.add(cle(libelle))) {
                 throw new ContenuInvalideException(champ, "Cette proposition est déjà dans la liste.");
             }
-            resultat.add(new PropositionSaisie(libelle, saisies.get(i).estCorrecte()));
+            if (idImage != null && !images.add(idImage)) {
+                throw new ContenuInvalideException("propositions[" + i + "].idImage",
+                        "Cette image illustre déjà une autre proposition.");
+            }
+            resultat.add(new PropositionSaisie(libelle, saisies.get(i).estCorrecte(), idImage));
         }
         return resultat;
     }
 
+    /**
+     * Chaque élément a du texte, une image, ou les deux (ticket 145), comme une proposition de QCM. Le doublon de
+     * texte ne se contrôle qu'entre éléments sans image ; une image n'illustre qu'un seul élément de la question.
+     */
     private static List<PaireSaisie> paires(List<PaireSaisie> saisies) {
         if (saisies.size() > PAIRES_MAX) {
             throw new ContenuInvalideException("paires", "10 paires au plus.");
@@ -217,22 +286,46 @@ public sealed interface ContenuQuestion permits ContenuQuestion.ContenuQcm, Cont
         List<PaireSaisie> resultat = new ArrayList<>();
         Set<String> gauches = new HashSet<>();
         Set<String> droits = new HashSet<>();
+        Set<Long> images = new HashSet<>();
         for (int i = 0; i < saisies.size(); i++) {
+            PaireSaisie saisie = saisies.get(i);
             String champGauche = "paires[" + i + "].elementGauche";
             String champDroit = "paires[" + i + "].elementDroit";
-            String gauche = texte(saisies.get(i).elementGauche(), champGauche, ELEMENT_MAX, "L'élément",
-                    "300 caractères au plus.");
-            String droit = texte(saisies.get(i).elementDroit(), champDroit, ELEMENT_MAX, "L'élément",
-                    "300 caractères au plus.");
-            if (!gauches.add(cle(gauche))) {
+            String gauche = element(saisie.elementGauche(), saisie.idImageGauche(), champGauche);
+            String droit = element(saisie.elementDroit(), saisie.idImageDroite(), champDroit);
+            if (saisie.idImageGauche() == null && !gauches.add(cle(gauche))) {
                 throw new ContenuInvalideException(champGauche, "Cet élément de gauche est déjà dans la liste.");
             }
-            if (!droits.add(cle(droit))) {
+            if (saisie.idImageDroite() == null && !droits.add(cle(droit))) {
                 throw new ContenuInvalideException(champDroit, "Cet élément de droite est déjà dans la liste.");
             }
-            resultat.add(new PaireSaisie(gauche, droit));
+            imageUnique(images, saisie.idImageGauche(), "paires[" + i + "].idImageGauche");
+            imageUnique(images, saisie.idImageDroite(), "paires[" + i + "].idImageDroite");
+            resultat.add(new PaireSaisie(gauche, droit, saisie.idImageGauche(), saisie.idImageDroite()));
         }
         return resultat;
+    }
+
+    /** Texte d'un élément à relier : facultatif seulement avec une image. */
+    private static String element(String saisi, Long idImage, String champ) {
+        return idImage != null && estVide(saisi) ? ""
+                : texte(saisi, champ, ELEMENT_MAX, "L'élément", "300 caractères au plus.");
+    }
+
+    private static void imageUnique(Set<Long> images, Long idImage, String champ) {
+        if (idImage != null && !images.add(idImage)) {
+            throw new ContenuInvalideException(champ, "Cette image illustre déjà un autre élément.");
+        }
+    }
+
+    private static void ajouterImage(Map<String, Long> images, String champ, Long idImage) {
+        if (idImage != null) {
+            images.put(champ, idImage);
+        }
+    }
+
+    private static Long remplacer(Map<Long, Long> remplacements, Long idImage) {
+        return idImage == null ? null : remplacements.getOrDefault(idImage, idImage);
     }
 
     private static List<MotifSaisi> motifs(List<MotifSaisi> saisis, VerificateurMotif verificateur) {
@@ -250,6 +343,10 @@ public sealed interface ContenuQuestion permits ContenuQuestion.ContenuQcm, Cont
             resultat.add(motif);
         }
         return resultat;
+    }
+
+    private static boolean estVide(String texte) {
+        return texte == null || texte.isBlank();
     }
 
     /** Texte obligatoire, sans espaces autour, de {@code max} caractères au plus. */
