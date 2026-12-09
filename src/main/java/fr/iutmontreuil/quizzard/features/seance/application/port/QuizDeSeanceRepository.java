@@ -21,8 +21,12 @@ public interface QuizDeSeanceRepository {
     /** Quiz à lancer, avec les questions de la dernière version du cours. Un quiz archivé est introuvable. */
     Optional<Quiz> trouverParId(Long idQuiz);
 
-    /** Quiz d'une séance déjà lancée, avec les questions de la version présentée, même archivé depuis. */
-    Optional<Quiz> trouverPourSeance(Long idQuiz, Long idVersion);
+    /**
+     * Quiz d'une séance déjà lancée, avec les questions de la version présentée, même archivé depuis. La durée de
+     * chaque question est celle figée au lancement dans {@code seance_question} (UC5 : le décompte fait foi côté
+     * serveur), comme pour le calcul des points (UC9) ; une question absente de la copie prend sa durée actuelle.
+     */
+    Optional<Quiz> trouverPourSeance(Long idSession, Long idQuiz, Long idVersion);
 
     /** Verrouille les questions jouées : les modifier n'altérera pas les séances passées (DESIGN.md §4). */
     void verrouillerQuestions(Collection<Long> idQuestions);
