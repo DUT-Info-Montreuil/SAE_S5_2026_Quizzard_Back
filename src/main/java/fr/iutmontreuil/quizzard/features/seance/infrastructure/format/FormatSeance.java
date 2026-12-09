@@ -9,6 +9,7 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 
 import fr.iutmontreuil.quizzard.features.seance.application.dto.CorrectionQuestion;
+import fr.iutmontreuil.quizzard.features.seance.application.port.ImagesDeQuestion;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.QuestionProjetee;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.RepartitionReponses;
 import fr.iutmontreuil.quizzard.features.seance.domain.TypeQuestion;
@@ -21,9 +22,11 @@ import fr.iutmontreuil.quizzard.features.seance.domain.TypeQuestion;
 public class FormatSeance {
 
     private final Clock horloge;
+    private final ImagesDeQuestion images;
 
-    public FormatSeance(Clock horloge) {
+    public FormatSeance(Clock horloge, ImagesDeQuestion images) {
         this.horloge = horloge;
+        this.images = images;
     }
 
     public OffsetDateTime date(LocalDateTime date) {
@@ -42,7 +45,9 @@ public class FormatSeance {
                         .map(e -> new QuestionJson.Proposition(e.id(), e.libelle())).toList() : null,
                 qcm ? q.choixMultiple() : null,
                 relier ? elements(q.elementsGauche()) : null,
-                relier ? elements(q.elementsDroite()) : null);
+                relier ? elements(q.elementsDroite()) : null,
+                images.trouver(q.idQuestion()).map(i -> new QuestionJson.Image(i.largeur(), i.hauteur()))
+                        .orElse(null));
     }
 
     public CorrectionJson correction(CorrectionQuestion c) {

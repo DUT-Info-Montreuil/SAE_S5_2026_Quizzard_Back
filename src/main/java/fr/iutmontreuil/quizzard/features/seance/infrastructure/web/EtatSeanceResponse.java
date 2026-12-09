@@ -32,7 +32,12 @@ record EtatSeanceResponse(QuestionResponse question, boolean dejaRepondu, int sc
             List<PropositionResponse> propositions,
             Boolean choixMultiple,
             List<ElementResponse> elementsGauche,
-            List<ElementResponse> elementsDroite) {
+            List<ElementResponse> elementsDroite,
+            ImageResponse image) {
+    }
+
+    /** Image de la question : le front la lit sur {@code /api/public/sessions/{codeAcces}/questions/{idQuestion}/image}. */
+    record ImageResponse(int largeur, int hauteur) {
     }
 
     record PropositionResponse(Long idProposition, String libelle) {

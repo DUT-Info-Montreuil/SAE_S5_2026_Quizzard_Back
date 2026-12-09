@@ -464,7 +464,7 @@ Action sensible (import de fichier) : `image_televersee` est écrite dans `journ
 **Fait (UC4) : `GET /api/images/{idImage}`**, le fichier avec son type réel, `Cache-Control: private` et
 `X-Content-Type-Options: nosniff`, pour l'aperçu de E3. Enseignant propriétaire seulement : `404`
 `IMAGE_INTROUVABLE` pour une image inexistante, d'un autre enseignant ou dont le fichier a été supprimé. Pendant la
-séance, l'image sera servie aux étudiants par le canal de la séance (hors UC4).
+séance, les étudiants et l'écran projeté lisent l'image par la route publique ci-dessous (ticket 146).
 
 **Fait (UC4) : `POST /api/motifs/test`**, « test d'un exemple » de l'élément 13 de E3, sans écriture :
 `{ "motif": "t[cr]p", "modeMotif": "REGEX", "exemple": "TCP" }` → `200` `{ "correspond": true }`. L'exemple est
@@ -615,10 +615,22 @@ avec le passage automatique, la suivante s'ouvre après le dernier écran puis l
 | `POST` | `/api/public/sessions/{codeAcces}/participants/ldap` | Public | S | Rejoindre un quiz noté `{identifiant, motDePasse, pseudonyme?}` → `201` ; `401` message générique |
 | `POST` | `/api/public/sessions/{codeAcces}/reconnexion` | Étu. | M | Reprendre après une coupure → état courant + score |
 | `GET` | `/api/public/sessions/{codeAcces}/etat` | Étu. | M | **Fait (UC9).** Question ouverte **sans réponses attendues**, déjà répondu, score (voir ci-dessous) ; `401` `JETON_INVALIDE` |
+| `GET` | `/api/public/sessions/{codeAcces}/questions/{idQuestion}/image` | Public | M | **Fait (ticket 146).** Image de la question ouverte, pour les téléphones et l'écran projeté (voir ci-dessous) ; `404` `IMAGE_INTROUVABLE` |
 | `POST` | `/api/public/sessions/{codeAcces}/reponses` | Étu. | M | **Fait (UC9).** Répondre (voir ci-dessous) → `201` `{idQuestion, horodatageServeur}`, sans points ni justesse ; erreurs ci-dessous |
 
 Les deux routes de l'UC9 lisent le participant dans l'en-tête `X-Jeton-Participant` et répondent avec
 `Cache-Control: no-store`.
+
+**Image de la question (ticket 146).** Quand la question a une image, `question` (dans `GET …/etat`, dans le message
+`…/question` et dans la réponse de l'enseignant) contient `"image": { "largeur": 1200, "hauteur": 800 }` (champ absent
+sans image). Le front réserve la place avec ces dimensions et charge le fichier sur
+`GET /api/public/sessions/{codeAcces}/questions/{idQuestion}/image` : fichier avec son type réel (PNG, JPEG ou WebP),
+`X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=600`. La route n'a **pas** besoin du jeton de
+participant, car une balise `<img>` ne peut pas envoyer d'en-tête et l'écran projeté n'a pas de jeton : le code
+d'accès, qui donne déjà accès à la séance, suffit. L'image n'est servie que pour la question de la position courante
+d'une séance en cours ; celle d'une question à venir, d'une séance préparée ou close donne `404` `IMAGE_INTROUVABLE`
+(même réponse si la question n'a pas d'image), et `404` si le code d'accès est inconnu. Les images des propositions
+d'un QCM (ticket 145) ne sont pas encore servies.
 
 **Répondre.** Corps selon le type de la question (un seul des trois contenus est lu) :
 

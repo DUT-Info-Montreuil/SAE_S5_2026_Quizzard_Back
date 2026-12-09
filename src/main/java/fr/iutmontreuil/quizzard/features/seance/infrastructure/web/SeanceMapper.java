@@ -10,8 +10,10 @@ import org.springframework.stereotype.Component;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.EtatSeanceEtudiant;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.QuestionPourEtudiant;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.ReponseEnregistree;
+import fr.iutmontreuil.quizzard.features.seance.application.port.ImagesDeQuestion;
 import fr.iutmontreuil.quizzard.features.seance.domain.TypeQuestion;
 import fr.iutmontreuil.quizzard.features.seance.infrastructure.web.EtatSeanceResponse.ElementResponse;
+import fr.iutmontreuil.quizzard.features.seance.infrastructure.web.EtatSeanceResponse.ImageResponse;
 import fr.iutmontreuil.quizzard.features.seance.infrastructure.web.EtatSeanceResponse.PropositionResponse;
 import fr.iutmontreuil.quizzard.features.seance.infrastructure.web.EtatSeanceResponse.QuestionResponse;
 
@@ -23,9 +25,11 @@ import fr.iutmontreuil.quizzard.features.seance.infrastructure.web.EtatSeanceRes
 class SeanceMapper {
 
     private final Clock horloge;
+    private final ImagesDeQuestion images;
 
-    SeanceMapper(Clock horloge) {
+    SeanceMapper(Clock horloge, ImagesDeQuestion images) {
         this.horloge = horloge;
+        this.images = images;
     }
 
     ReponseEnregistreeResponse versResponse(ReponseEnregistree r) {
@@ -48,7 +52,8 @@ class SeanceMapper {
                 qcm ? q.propositions().stream().map(c -> new PropositionResponse(c.id(), c.libelle())).toList() : null,
                 qcm ? q.choixMultiple() : null,
                 relier ? elements(q.elementsGauche()) : null,
-                relier ? elements(q.elementsDroite()) : null);
+                relier ? elements(q.elementsDroite()) : null,
+                images.trouver(q.idQuestion()).map(i -> new ImageResponse(i.largeur(), i.hauteur())).orElse(null));
     }
 
     private static List<ElementResponse> elements(List<QuestionPourEtudiant.Choix> choix) {

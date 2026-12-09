@@ -22,7 +22,12 @@ public record QuestionJson(
         List<Proposition> propositions,
         Boolean choixMultiple,
         List<Element> elementsGauche,
-        List<Element> elementsDroite) {
+        List<Element> elementsDroite,
+        Image image) {
+
+    /** Image de la question : le front la lit sur {@code /api/public/sessions/{codeAcces}/questions/{idQuestion}/image}. */
+    public record Image(int largeur, int hauteur) {
+    }
 
     public record Proposition(Long idProposition, String libelle) {
     }
