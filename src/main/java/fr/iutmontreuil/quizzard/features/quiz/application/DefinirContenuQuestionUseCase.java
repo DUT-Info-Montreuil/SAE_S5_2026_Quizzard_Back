@@ -3,8 +3,11 @@ package fr.iutmontreuil.quizzard.features.quiz.application;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -21,6 +24,7 @@ import fr.iutmontreuil.quizzard.features.quiz.domain.Image;
 import fr.iutmontreuil.quizzard.features.quiz.domain.ImageDejaRattacheeException;
 import fr.iutmontreuil.quizzard.features.quiz.domain.ImageIntrouvableException;
 import fr.iutmontreuil.quizzard.features.quiz.domain.MotifInvalideException;
+import fr.iutmontreuil.quizzard.features.quiz.domain.PropositionSaisie;
 import fr.iutmontreuil.quizzard.features.quiz.domain.QuestionAEditer;
 import fr.iutmontreuil.quizzard.features.quiz.domain.QuestionIntrouvableException;
 import fr.iutmontreuil.quizzard.features.quiz.domain.QuizEnSeanceException;
@@ -78,6 +82,7 @@ public class DefinirContenuQuestionUseCase {
                 : images.trouverPourRattachement(dto.idImage(), dto.idEnseignant())
                         .orElseThrow(ImageIntrouvableException::new);
         question.verifierImageRattachable(image);
+        verifierImagesDesPropositions(question, contenu, dto);
 
         if (question.aDeja(contenu, dto.idImage())) {
             tracer(question.idQuestion(), null, contenu, question);
@@ -103,12 +108,66 @@ public class DefinirContenuQuestionUseCase {
         if (image != null && image.idImage().equals(ancienne.idImage())) {
             imageDeLaCopie = copierImage(image, idEnseignant);
         }
+        ContenuQuestion contenuDeLaCopie = copierImagesDesPropositions(ancienne, contenu, idEnseignant);
         QuestionAEditer copie = ancienne.dupliquer();
-        boolean pointsPartielsDesactives = copie.definirContenu(contenu, imageDeLaCopie);
+        boolean pointsPartielsDesactives = copie.definirContenu(contenuDeLaCopie, imageDeLaCopie);
         Long idCopie = questions.enregistrerCopie(ancienne, copie);
-        tracer(idCopie, ancienne.idQuestion(), contenu, copie);
+        tracer(idCopie, ancienne.idQuestion(), contenuDeLaCopie, copie);
         return new ContenuDefini(questions.lire(idCopie), ancienne.idQuestion(), copie.completude(),
                 pointsPartielsDesactives);
+    }
+
+    /**
+     * Images des propositions d'un QCM : chacune doit être à l'enseignant et libre, ou déjà celle de cette question
+     * (ticket 145). Une image ne peut pas illustrer à la fois la question et une proposition.
+     *
+     * @throws ImageIntrouvableException   image inexistante, d'un autre enseignant ou sans fichier (404)
+     * @throws ImageDejaRattacheeException image qui illustre une autre question (409)
+     * @throws ContenuInvalideException    image déjà utilisée pour la question elle-même (422)
+     */
+    private void verifierImagesDesPropositions(QuestionAEditer question, ContenuQuestion contenu,
+                                               DefinirContenuDto dto) {
+        List<PropositionSaisie> propositions = propositionsDe(contenu);
+        for (int i = 0; i < propositions.size(); i++) {
+            Long idImage = propositions.get(i).idImage();
+            if (idImage == null) {
+                continue;
+            }
+            if (idImage.equals(dto.idImage())) {
+                throw new ContenuInvalideException("propositions[" + i + "].idImage",
+                        "Cette image illustre déjà la question.");
+            }
+            Image image = images.trouverPourRattachement(idImage, dto.idEnseignant())
+                    .orElseThrow(ImageIntrouvableException::new);
+            question.verifierImageRattachable(image);
+        }
+    }
+
+    /**
+     * La copie ne partage jamais un fichier avec l'ancienne question : chaque image de proposition qui était déjà
+     * celle de l'ancienne reçoit sa propre copie.
+     */
+    private ContenuQuestion copierImagesDesPropositions(QuestionAEditer ancienne, ContenuQuestion contenu,
+                                                        Long idEnseignant) {
+        if (!(contenu instanceof ContenuQuestion.ContenuQcm qcm)) {
+            return contenu;
+        }
+        Set<Long> figees = new HashSet<>();
+        propositionsDe(ancienne.contenu()).forEach(p -> figees.add(p.idImage()));
+        figees.add(ancienne.idImage());
+        List<PropositionSaisie> propositions = qcm.propositions().stream().map(p -> {
+            if (p.idImage() == null || !figees.contains(p.idImage())) {
+                return p;
+            }
+            Image copie = copierImage(images.trouverPourRattachement(p.idImage(), idEnseignant)
+                    .orElseThrow(ImageIntrouvableException::new), idEnseignant);
+            return new PropositionSaisie(p.libelle(), p.estCorrecte(), copie.idImage());
+        }).toList();
+        return new ContenuQuestion.ContenuQcm(qcm.enonce(), propositions);
+    }
+
+    private static List<PropositionSaisie> propositionsDe(ContenuQuestion contenu) {
+        return contenu instanceof ContenuQuestion.ContenuQcm qcm ? qcm.propositions() : List.of();
     }
 
     private Image copierImage(Image image, Long idEnseignant) {

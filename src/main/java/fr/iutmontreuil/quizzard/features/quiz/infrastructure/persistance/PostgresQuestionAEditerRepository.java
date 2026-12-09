@@ -84,7 +84,8 @@ class PostgresQuestionAEditerRepository implements QuestionAEditerRepository {
         ContenuLu lu = lireLignes(idQuestion, type, enonce, false, null);
         return switch (type) {
             case QCM -> new ContenuQcm(enonce, lu.propositions().stream()
-                    .map(p -> new PropositionSaisie(p.libelle(), p.estCorrecte())).toList());
+                    .map(p -> new PropositionSaisie(p.libelle(), p.estCorrecte(),
+                            p.image() == null ? null : p.image().idImage())).toList());
             case POINTS_A_RELIER -> new ContenuRelier(enonce, lu.paires().stream()
                     .map(p -> new PaireSaisie(p.elementGauche(), p.elementDroit())).toList());
             case REPONSE_LIBRE -> new ContenuLibre(enonce, lu.motifs().stream()
@@ -116,12 +117,17 @@ class PostgresQuestionAEditerRepository implements QuestionAEditerRepository {
     private ContenuLu lireLignes(Long idQuestion, TypeQuestion type, String enonce, boolean verrouillee,
                                  ContenuLu.ImageLue image) {
         List<ContenuLu.Proposition> propositions = type != TypeQuestion.QCM ? List.of() : jdbc.sql("""
-                        SELECT id_proposition, libelle, est_correcte, rang FROM proposition
-                         WHERE id_question = :idQuestion ORDER BY rang, id_proposition
+                        SELECT p.id_proposition, p.libelle, p.est_correcte, p.rang, i.id_image, i.largeur, i.hauteur
+                          FROM proposition p
+                          LEFT JOIN image i ON i.id_image = p.id_image AND i.chemin_stockage IS NOT NULL
+                         WHERE p.id_question = :idQuestion ORDER BY p.rang, p.id_proposition
                         """)
                 .param("idQuestion", idQuestion)
                 .query((l, i) -> new ContenuLu.Proposition(l.getLong("id_proposition"), l.getString("libelle"),
-                        l.getBoolean("est_correcte"), l.getInt("rang")))
+                        l.getBoolean("est_correcte"), l.getInt("rang"),
+                        l.getObject("id_image", Long.class) == null ? null
+                                : new ContenuLu.ImageLue(l.getLong("id_image"), l.getInt("largeur"),
+                                        l.getInt("hauteur"))))
                 .list();
         List<ContenuLu.Paire> paires = type != TypeQuestion.POINTS_A_RELIER ? List.of() : jdbc.sql("""
                         SELECT id_paire, element_gauche, element_droit FROM paire
@@ -237,10 +243,11 @@ class PostgresQuestionAEditerRepository implements QuestionAEditerRepository {
                 for (int i = 0; i < qcm.propositions().size(); i++) {
                     PropositionSaisie p = qcm.propositions().get(i);
                     jdbc.sql("""
-                                    INSERT INTO proposition (libelle, est_correcte, rang, id_question)
-                                    VALUES (:libelle, :estCorrecte, :rang, :idQuestion)
+                                    INSERT INTO proposition (libelle, est_correcte, rang, id_question, id_image)
+                                    VALUES (:libelle, :estCorrecte, :rang, :idQuestion, :idImage)
                                     """)
                             .param("libelle", p.libelle())
+                            .param("idImage", p.idImage())
                             .param("estCorrecte", p.estCorrecte())
                             .param("rang", i + 1)
                             .param("idQuestion", idQuestion)

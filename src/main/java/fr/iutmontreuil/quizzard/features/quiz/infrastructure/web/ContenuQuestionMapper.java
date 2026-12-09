@@ -12,18 +12,22 @@ final class ContenuQuestionMapper {
 
     static ContenuQuestionResponse versReponse(ContenuDefini c) {
         ContenuLu lu = c.contenu();
-        ContenuQuestionResponse.ImageApercu image = lu.image() == null ? null
-                : new ContenuQuestionResponse.ImageApercu(lu.image().idImage(), url(lu.image().idImage()),
-                        lu.image().largeur(), lu.image().hauteur());
+        ContenuQuestionResponse.ImageApercu image = apercu(lu.image());
         return new ContenuQuestionResponse(lu.idQuestion(), c.idQuestionRemplacee(), lu.type(), lu.enonce(),
                 lu.verrouillee(),
                 lu.propositions().stream().map(p -> new ContenuQuestionResponse.Proposition(p.idProposition(),
-                        p.libelle(), p.estCorrecte(), p.rang())).toList(),
+                        p.libelle(), p.estCorrecte(), p.rang(), apercu(p.image()))).toList(),
                 lu.paires().stream().map(p -> new ContenuQuestionResponse.Paire(p.idPaire(), p.elementGauche(),
                         p.elementDroit())).toList(),
                 lu.motifs().stream().map(m -> new ContenuQuestionResponse.Motif(m.idMotif(), m.motif(),
                         m.modeMotif())).toList(),
                 image, c.completude().complete(), c.completude().manques(), c.pointsPartielsDesactives());
+    }
+
+    private static ContenuQuestionResponse.ImageApercu apercu(ContenuLu.ImageLue image) {
+        return image == null ? null
+                : new ContenuQuestionResponse.ImageApercu(image.idImage(), url(image.idImage()), image.largeur(),
+                        image.hauteur());
     }
 
     static ImageResponse versReponse(Image image) {

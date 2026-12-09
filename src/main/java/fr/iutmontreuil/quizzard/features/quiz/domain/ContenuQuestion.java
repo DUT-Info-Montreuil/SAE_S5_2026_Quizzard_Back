@@ -198,14 +198,22 @@ public sealed interface ContenuQuestion permits ContenuQuestion.ContenuQcm, Cont
         }
         List<PropositionSaisie> resultat = new ArrayList<>();
         Set<String> vus = new HashSet<>();
+        Set<Long> images = new HashSet<>();
         for (int i = 0; i < saisies.size(); i++) {
             String champ = "propositions[" + i + "].libelle";
-            String libelle = texte(saisies.get(i).libelle(), champ, LIBELLE_MAX, "Le libellé",
-                    "500 caractères au plus.");
-            if (!vus.add(cle(libelle))) {
+            Long idImage = saisies.get(i).idImage();
+            // Une proposition a du texte, une image, ou les deux (ticket 145) ; sans image, le texte est obligatoire.
+            String libelle = idImage != null && estVide(saisies.get(i).libelle()) ? ""
+                    : texte(saisies.get(i).libelle(), champ, LIBELLE_MAX, "Le libellé", "500 caractères au plus.");
+            // Deux propositions à image se distinguent par leur image : seul le texte seul est comparé.
+            if (idImage == null && !vus.add(cle(libelle))) {
                 throw new ContenuInvalideException(champ, "Cette proposition est déjà dans la liste.");
             }
-            resultat.add(new PropositionSaisie(libelle, saisies.get(i).estCorrecte()));
+            if (idImage != null && !images.add(idImage)) {
+                throw new ContenuInvalideException("propositions[" + i + "].idImage",
+                        "Cette image illustre déjà une autre proposition.");
+            }
+            resultat.add(new PropositionSaisie(libelle, saisies.get(i).estCorrecte(), idImage));
         }
         return resultat;
     }
@@ -250,6 +258,10 @@ public sealed interface ContenuQuestion permits ContenuQuestion.ContenuQcm, Cont
             resultat.add(motif);
         }
         return resultat;
+    }
+
+    private static boolean estVide(String texte) {
+        return texte == null || texte.isBlank();
     }
 
     /** Texte obligatoire, sans espaces autour, de {@code max} caractères au plus. */

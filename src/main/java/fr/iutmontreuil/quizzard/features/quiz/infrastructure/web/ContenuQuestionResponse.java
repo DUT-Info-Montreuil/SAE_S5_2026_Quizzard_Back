@@ -22,7 +22,7 @@ record ContenuQuestionResponse(Long idQuestion, Long idQuestionRemplacee, TypeQu
                                List<Motif> motifs, ImageApercu image, boolean complete, List<String> manques,
                                boolean pointsPartielsDesactives) {
 
-    record Proposition(Long idProposition, String libelle, boolean estCorrecte, int rang) {
+    record Proposition(Long idProposition, String libelle, boolean estCorrecte, int rang, ImageApercu image) {
     }
 
     record Paire(Long idPaire, String elementGauche, String elementDroit) {

@@ -21,7 +21,8 @@ public record ContenuLu(Long idQuestion, TypeQuestion type, String enonce, boole
         motifs = List.copyOf(motifs);
     }
 
-    public record Proposition(Long idProposition, String libelle, boolean estCorrecte, int rang) {
+    /** @param image image de la proposition, ou {@code null} */
+    public record Proposition(Long idProposition, String libelle, boolean estCorrecte, int rang, ImageLue image) {
     }
 
     public record Paire(Long idPaire, String elementGauche, String elementDroit) {
