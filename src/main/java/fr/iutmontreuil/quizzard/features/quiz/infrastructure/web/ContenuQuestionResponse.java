@@ -25,7 +25,8 @@ record ContenuQuestionResponse(Long idQuestion, Long idQuestionRemplacee, TypeQu
     record Proposition(Long idProposition, String libelle, boolean estCorrecte, int rang, ImageApercu image) {
     }
 
-    record Paire(Long idPaire, String elementGauche, String elementDroit) {
+    record Paire(Long idPaire, String elementGauche, String elementDroit, ImageApercu imageGauche,
+                 ImageApercu imageDroite) {
     }
 
     record Motif(Long idMotif, String motif, ModeMotif modeMotif) {

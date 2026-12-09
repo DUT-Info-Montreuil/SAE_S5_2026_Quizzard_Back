@@ -18,7 +18,7 @@ final class ContenuQuestionMapper {
                 lu.propositions().stream().map(p -> new ContenuQuestionResponse.Proposition(p.idProposition(),
                         p.libelle(), p.estCorrecte(), p.rang(), apercu(p.image()))).toList(),
                 lu.paires().stream().map(p -> new ContenuQuestionResponse.Paire(p.idPaire(), p.elementGauche(),
-                        p.elementDroit())).toList(),
+                        p.elementDroit(), apercu(p.imageGauche()), apercu(p.imageDroite()))).toList(),
                 lu.motifs().stream().map(m -> new ContenuQuestionResponse.Motif(m.idMotif(), m.motif(),
                         m.modeMotif())).toList(),
                 image, c.completude().complete(), c.completude().manques(), c.pointsPartielsDesactives());

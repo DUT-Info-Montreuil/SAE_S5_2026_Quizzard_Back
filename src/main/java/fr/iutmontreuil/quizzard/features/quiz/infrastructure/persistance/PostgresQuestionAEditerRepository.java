@@ -87,7 +87,8 @@ class PostgresQuestionAEditerRepository implements QuestionAEditerRepository {
                     .map(p -> new PropositionSaisie(p.libelle(), p.estCorrecte(),
                             p.image() == null ? null : p.image().idImage())).toList());
             case POINTS_A_RELIER -> new ContenuRelier(enonce, lu.paires().stream()
-                    .map(p -> new PaireSaisie(p.elementGauche(), p.elementDroit())).toList());
+                    .map(p -> new PaireSaisie(p.elementGauche(), p.elementDroit(), idImage(p.imageGauche()),
+                            idImage(p.imageDroite()))).toList());
             case REPONSE_LIBRE -> new ContenuLibre(enonce, lu.motifs().stream()
                     .map(m -> new MotifSaisi(m.motif(), m.modeMotif())).toList());
         };
@@ -114,6 +115,17 @@ class PostgresQuestionAEditerRepository implements QuestionAEditerRepository {
         return lireLignes(idQuestion, entete.type(), entete.enonce(), entete.verrouillee(), image);
     }
 
+    private static Long idImage(ContenuLu.ImageLue image) {
+        return image == null ? null : image.idImage();
+    }
+
+    /** Image d'un élément à relier, lue dans les colonnes {@code id_<cote>}, {@code largeur_<cote>}… */
+    private static ContenuLu.ImageLue imageLue(java.sql.ResultSet ligne, String cote) throws java.sql.SQLException {
+        Long id = ligne.getObject("id_" + cote, Long.class);
+        return id == null ? null
+                : new ContenuLu.ImageLue(id, ligne.getInt("largeur_" + cote), ligne.getInt("hauteur_" + cote));
+    }
+
     private ContenuLu lireLignes(Long idQuestion, TypeQuestion type, String enonce, boolean verrouillee,
                                  ContenuLu.ImageLue image) {
         List<ContenuLu.Proposition> propositions = type != TypeQuestion.QCM ? List.of() : jdbc.sql("""
@@ -130,12 +142,17 @@ class PostgresQuestionAEditerRepository implements QuestionAEditerRepository {
                                         l.getInt("hauteur"))))
                 .list();
         List<ContenuLu.Paire> paires = type != TypeQuestion.POINTS_A_RELIER ? List.of() : jdbc.sql("""
-                        SELECT id_paire, element_gauche, element_droit FROM paire
-                         WHERE id_question = :idQuestion ORDER BY id_paire
+                        SELECT p.id_paire, p.element_gauche, p.element_droit,
+                               g.id_image AS id_gauche, g.largeur AS largeur_gauche, g.hauteur AS hauteur_gauche,
+                               d.id_image AS id_droite, d.largeur AS largeur_droite, d.hauteur AS hauteur_droite
+                          FROM paire p
+                          LEFT JOIN image g ON g.id_image = p.id_image_gauche AND g.chemin_stockage IS NOT NULL
+                          LEFT JOIN image d ON d.id_image = p.id_image_droite AND d.chemin_stockage IS NOT NULL
+                         WHERE p.id_question = :idQuestion ORDER BY p.id_paire
                         """)
                 .param("idQuestion", idQuestion)
                 .query((l, i) -> new ContenuLu.Paire(l.getLong("id_paire"), l.getString("element_gauche"),
-                        l.getString("element_droit")))
+                        l.getString("element_droit"), imageLue(l, "gauche"), imageLue(l, "droite")))
                 .list();
         List<ContenuLu.Motif> motifs = type != TypeQuestion.REPONSE_LIBRE ? List.of() : jdbc.sql("""
                         SELECT id_motif, motif, mode_motif FROM motif
@@ -257,11 +274,14 @@ class PostgresQuestionAEditerRepository implements QuestionAEditerRepository {
             case ContenuRelier relier -> {
                 for (PaireSaisie p : relier.paires()) {
                     jdbc.sql("""
-                                    INSERT INTO paire (element_gauche, element_droit, id_question)
-                                    VALUES (:gauche, :droit, :idQuestion)
+                                    INSERT INTO paire (element_gauche, element_droit, id_question, id_image_gauche,
+                                                       id_image_droite)
+                                    VALUES (:gauche, :droit, :idQuestion, :imageGauche, :imageDroite)
                                     """)
                             .param("gauche", p.elementGauche())
                             .param("droit", p.elementDroit())
+                            .param("imageGauche", p.idImageGauche())
+                            .param("imageDroite", p.idImageDroite())
                             .param("idQuestion", idQuestion)
                             .update();
                 }

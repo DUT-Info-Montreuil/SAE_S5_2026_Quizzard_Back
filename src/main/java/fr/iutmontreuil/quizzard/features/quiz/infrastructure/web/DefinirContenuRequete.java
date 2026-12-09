@@ -32,7 +32,7 @@ record DefinirContenuRequete(
             Long idImage) {
     }
 
-    record PaireRequete(String elementGauche, String elementDroit) {
+    record PaireRequete(String elementGauche, String elementDroit, Long idImageGauche, Long idImageDroite) {
     }
 
     record MotifRequete(

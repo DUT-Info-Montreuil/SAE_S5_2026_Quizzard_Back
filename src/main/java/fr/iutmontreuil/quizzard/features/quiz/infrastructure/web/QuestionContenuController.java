@@ -55,7 +55,8 @@ class QuestionContenuController {
                 liste(requete.propositions()).stream()
                         .map(p -> new PropositionSaisie(p.libelle(), p.estCorrecte(), p.idImage())).toList(),
                 liste(requete.paires()).stream()
-                        .map(p -> new PaireSaisie(p.elementGauche(), p.elementDroit())).toList(),
+                        .map(p -> new PaireSaisie(p.elementGauche(), p.elementDroit(), p.idImageGauche(),
+                                p.idImageDroite())).toList(),
                 liste(requete.motifs()).stream()
                         .map(m -> new MotifSaisi(m.motif(), m.modeMotif())).toList(),
                 requete.idImage()));

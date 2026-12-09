@@ -25,7 +25,9 @@ public record ContenuLu(Long idQuestion, TypeQuestion type, String enonce, boole
     public record Proposition(Long idProposition, String libelle, boolean estCorrecte, int rang, ImageLue image) {
     }
 
-    public record Paire(Long idPaire, String elementGauche, String elementDroit) {
+    /** @param imageGauche image de l'élément de gauche, ou {@code null} ; de même pour {@code imageDroite} */
+    public record Paire(Long idPaire, String elementGauche, String elementDroit, ImageLue imageGauche,
+                        ImageLue imageDroite) {
     }
 
     public record Motif(Long idMotif, String motif, ModeMotif modeMotif) {
