@@ -23,7 +23,12 @@ public record ResultatQuestion(Long idQuestion, int position, String enonce, Typ
     /**
      * @param cle     lettre de la proposition (A, B…) ou code de la catégorie
      * @param nombre  réponses de la catégorie
+     * @param image   image de la proposition (QCM, ticket 145), ou {@code null}
      */
-    public record Repartition(String cle, String libelle, int nombre) {
+    public record Repartition(String cle, String libelle, int nombre, ImageReponse image) {
+
+        public Repartition(String cle, String libelle, int nombre) {
+            this(cle, libelle, nombre, null);
+        }
     }
 }

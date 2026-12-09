@@ -20,8 +20,9 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
 - **UC4 « Choisir le type de question »** : `GET`/`PUT /api/questions/{idQuestion}/contenu`, `POST /api/images`,
   `GET /api/images/{idImage}`, `POST /api/motifs/test` ; copie d'une question verrouillée modifiée ; sans migration.
   Contrat dans [docs/API.md](docs/API.md) §3.3.
-- **Image sur une proposition de QCM** (ticket 145, migration V5) : `idImage` par proposition dans le `PUT`, `image`
-  dans les propositions du `GET`/`PUT` ; pas encore d'image pour les paires « points à relier ».
+- **Image sur les réponses** (ticket 145, migrations V5 et V6) : `idImage` par proposition de QCM, `idImageGauche` et
+  `idImageDroite` par paire « points à relier » dans le `PUT`, avec leurs images dans le `GET`/`PUT` ; image de chaque
+  proposition dans la répartition des résultats (UC17).
 - **Éditeur E3, pages insérées** : `GET /api/cours/{idCours}/versions/{idVersion}/pages`, `DELETE` et `PATCH`
   `/api/pages/{idPage}` (retirer, déplacer), `GET .../versions/{idVersion}/fichier` (PDF pour PDF.js).
 - **UC17 « Consulter les résultats d'une séance »** (feature `resultat`) : `GET /api/cours/{idCours}/sessions`

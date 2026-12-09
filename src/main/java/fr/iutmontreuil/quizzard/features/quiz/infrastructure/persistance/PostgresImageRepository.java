@@ -24,7 +24,10 @@ class PostgresImageRepository implements ImageRepository {
                         SELECT i.id_image, i.id_enseignant, i.nom_fichier, i.chemin_stockage, i.type_mime,
                                i.taille_octets, i.largeur, i.hauteur, i.empreinte, i.date_ajout,
                                COALESCE(i.id_question,
-                                        (SELECT p.id_question FROM proposition p WHERE p.id_image = i.id_image))
+                                        (SELECT p.id_question FROM proposition p WHERE p.id_image = i.id_image),
+                                        (SELECT pa.id_question FROM paire pa
+                                          WHERE pa.id_image_gauche = i.id_image OR pa.id_image_droite = i.id_image
+                                          LIMIT 1))
                                    AS id_question
                           FROM image i
                          WHERE i.id_image = :idImage AND i.id_enseignant = :idEnseignant

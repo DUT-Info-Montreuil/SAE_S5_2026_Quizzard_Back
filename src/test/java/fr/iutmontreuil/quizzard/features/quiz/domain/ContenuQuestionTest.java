@@ -4,12 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
 import fr.iutmontreuil.quizzard.features.quiz.domain.ContenuQuestion.ContenuLibre;
 import fr.iutmontreuil.quizzard.features.quiz.domain.ContenuQuestion.ContenuQcm;
+import fr.iutmontreuil.quizzard.features.quiz.domain.ContenuQuestion.ContenuRelier;
 import fr.iutmontreuil.quizzard.features.seance.domain.ModeMotif;
 import fr.iutmontreuil.quizzard.features.seance.domain.VerificateurMotif;
 
@@ -114,6 +116,36 @@ class ContenuQuestionTest {
         refuse(() -> qcm("Q", List.of(new PropositionSaisie(" ", true))), "propositions[0].libelle");
         refuse(() -> qcm("Q", List.of(new PropositionSaisie(null, true, null))), "propositions[0].libelle");
         refuse(() -> qcm("Q", List.of(new PropositionSaisie("x".repeat(501), true, 7L))), "propositions[0].libelle");
+    }
+
+    @Test
+    void un_element_a_relier_a_du_texte_une_image_ou_les_deux() {
+        ContenuQuestion contenu = relier(List.of(new PaireSaisie(" ", "France", 7L, null),
+                new PaireSaisie(null, "Italie", 8L, null), new PaireSaisie("Espagne", null, null, 9L)));
+
+        assertThat(contenu).isEqualTo(new ContenuRelier("Reliez", List.of(
+                new PaireSaisie("", "France", 7L, null), new PaireSaisie("", "Italie", 8L, null),
+                new PaireSaisie("Espagne", "", null, 9L))));
+        assertThat(contenu.imagesDesReponses()).containsExactly(Map.entry("paires[0].idImageGauche", 7L),
+                Map.entry("paires[1].idImageGauche", 8L), Map.entry("paires[2].idImageDroite", 9L));
+        refuse(() -> relier(List.of(new PaireSaisie(" ", "France"))), "paires[0].elementGauche");
+        refuse(() -> relier(List.of(new PaireSaisie("A", "B", 7L, 7L))), "paires[0].idImageDroite");
+        refuse(() -> relier(List.of(new PaireSaisie("A", "B", 7L, null), new PaireSaisie("C", "D", null, 7L))),
+                "paires[1].idImageDroite");
+        // Deux éléments à image se distinguent par leur image : même texte accepté.
+        assertThat(relier(List.of(new PaireSaisie("", "France", 7L, null), new PaireSaisie("", "Italie", 8L, null)))
+                .nbElements()).isEqualTo(2);
+    }
+
+    @Test
+    void les_images_des_reponses_se_remplacent_sans_toucher_au_reste() {
+        ContenuQuestion qcm = qcm("Q", List.of(new PropositionSaisie("A", true, 7L), new PropositionSaisie("B", false)));
+        assertThat(qcm.remplacerImages(Map.of(7L, 70L))).isEqualTo(new ContenuQcm("Q", List.of(
+                new PropositionSaisie("A", true, 70L), new PropositionSaisie("B", false))));
+
+        ContenuQuestion paires = relier(List.of(new PaireSaisie("A", "B", 7L, 8L)));
+        assertThat(paires.remplacerImages(Map.of(8L, 80L)).imagesDesReponses().values())
+                .containsExactly(7L, 80L);
     }
 
     @Test
