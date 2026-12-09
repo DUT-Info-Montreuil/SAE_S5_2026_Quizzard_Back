@@ -97,6 +97,19 @@ class RepondreQuestionWebTest {
     }
 
     @Test
+    void les_points_sont_calcules_avec_le_bareme_fige_au_lancement_pas_celui_de_la_question() throws Exception {
+        // Barème modifié après le lancement (UC13 entre deux séances) : sans effet sur cette séance.
+        jdbc.sql("UPDATE question SET points_max = 2000, decroissance_temps = FALSE WHERE id_question = 1000")
+                .update();
+
+        repondre("{\"idQuestion\": 1000, \"idPropositions\": [1000]}").andExpect(status().isCreated());
+
+        int points = jdbc.sql("SELECT points_calcules FROM reponse WHERE id_participant = 1000")
+                .query(Integer.class).single();
+        assertThat(points).isBetween(800, 900);
+    }
+
+    @Test
     void une_seconde_reponse_est_refusee_avec_deja_repondu() throws Exception {
         repondre("{\"idQuestion\": 1000, \"idPropositions\": [1000]}").andExpect(status().isCreated());
         repondre("{\"idQuestion\": 1000, \"idPropositions\": [1001]}")
@@ -121,7 +134,7 @@ class RepondreQuestionWebTest {
         repondre("{\"idQuestion\": 1001, \"liens\": [{\"gauche\": 1000, \"droite\": 1000}]}")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("QUESTION_CLOSE"))
-                .andExpect(jsonPath("$.error").value("Cette session est terminée."));
+                .andExpect(jsonPath("$.error").value("Cette question n'attend plus de réponse."));
     }
 
     @Test
@@ -129,7 +142,30 @@ class RepondreQuestionWebTest {
         jdbc.sql("UPDATE session_quiz SET etat = 'CLOTUREE' WHERE id_session = 1000").update();
         repondre("{\"idQuestion\": 1000, \"idPropositions\": [1000]}")
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("QUESTION_CLOSE"));
+                .andExpect(jsonPath("$.code").value("QUESTION_CLOSE"))
+                .andExpect(jsonPath("$.error").value("Cette session est terminée."));
+    }
+
+    @Test
+    void une_reponse_a_la_question_deja_close_par_la_minuterie_est_refusee_avec_hors_delai() throws Exception {
+        // QUIZZARD-86 : la minuterie a clos la question (échéance effacée) avant que la réponse arrive.
+        jdbc.sql("UPDATE session_quiz SET echeance_question = NULL WHERE id_session = 1000").update();
+        repondre("{\"idQuestion\": 1000, \"idPropositions\": [1000]}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("HORS_DELAI"))
+                .andExpect(jsonPath("$.error").value("Temps écoulé : réponse non prise en compte."));
+        assertThat(score()).isZero();
+    }
+
+    @Test
+    void une_reponse_avant_la_premiere_question_est_refusee_avec_seance_non_demarree() throws Exception {
+        // QUIZZARD-87 : distinct d'une séance terminée.
+        jdbc.sql("UPDATE session_quiz SET etat = 'PREPAREE', position_courante = 0, echeance_question = NULL "
+                + "WHERE id_session = 1000").update();
+        repondre("{\"idQuestion\": 1000, \"idPropositions\": [1000]}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SEANCE_NON_DEMARREE"))
+                .andExpect(jsonPath("$.error").value("Le quiz n'a pas encore commencé : attends la première question."));
     }
 
     @Test
@@ -145,13 +181,21 @@ class RepondreQuestionWebTest {
 
     @Test
     void un_contenu_incoherent_est_refuse_avec_reponse_invalide() throws Exception {
+        // QUIZZARD-85 : le champ fautif et la raison.
         repondre("{\"idQuestion\": 1000, \"idPropositions\": [1000, 1001]}")
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("REPONSE_INVALIDE"))
-                .andExpect(jsonPath("$.error").value("Réponse incomplète, vérifie ta saisie."));
+                .andExpect(jsonPath("$.error").value("Une seule réponse est possible pour cette question."))
+                .andExpect(jsonPath("$.champs.idPropositions")
+                        .value("Une seule réponse est possible pour cette question."));
         repondre("{\"idQuestion\": 1000, \"texteLibre\": \"LDAP\"}")
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.code").value("REPONSE_INVALIDE"));
+                .andExpect(jsonPath("$.code").value("REPONSE_INVALIDE"))
+                .andExpect(jsonPath("$.champs.idPropositions").value("Choisis au moins une réponse."));
+        repondre("{\"idQuestion\": 1000, \"idPropositions\": [999999]}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.champs.idPropositions")
+                        .value("Une des réponses choisies n'existe pas pour cette question."));
         assertThat(score()).isZero();
     }
 
@@ -233,11 +277,24 @@ class RepondreQuestionWebTest {
     }
 
     @Test
-    void apres_une_reponse_l_etat_indique_deja_repondu_et_le_score() throws Exception {
+    void apres_une_reponse_le_score_ne_bouge_qu_a_la_cloture_de_la_question() throws Exception {
         repondre("{\"idQuestion\": 1000, \"idPropositions\": [1000]}").andExpect(status().isCreated());
+        assertThat(score()).isPositive();
+
+        // QUIZZARD-84 : question encore ouverte, le score montré ne dit pas si la réponse est juste.
         mvc.perform(get(ETAT).header("X-Jeton-Participant", JETON))
                 .andExpect(jsonPath("$.dejaRepondu").value(true))
-                .andExpect(jsonPath("$.scoreTotal").value(score()));
+                .andExpect(jsonPath("$.scoreTotal").value(0))
+                .andExpect(jsonPath("$.rang").doesNotExist())
+                .andExpect(jsonPath("$.nombreParticipants").value(1));
+
+        // Question close : score et rang à jour, affichables en permanence.
+        jdbc.sql("UPDATE session_quiz SET echeance_question = NULL WHERE id_session = 1000").update();
+        mvc.perform(get(ETAT).header("X-Jeton-Participant", JETON))
+                .andExpect(jsonPath("$.question").doesNotExist())
+                .andExpect(jsonPath("$.scoreTotal").value(score()))
+                .andExpect(jsonPath("$.rang").value(1))
+                .andExpect(jsonPath("$.nombreParticipants").value(1));
     }
 
     @Test

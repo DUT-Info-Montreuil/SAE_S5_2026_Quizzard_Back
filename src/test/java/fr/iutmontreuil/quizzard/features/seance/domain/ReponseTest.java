@@ -11,6 +11,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import fr.iutmontreuil.quizzard.features.quiz.domain.Bareme;
+
 /** Fabrication et validation du contenu d'une réponse : ReponseInvalideException (422) pour tout contenu incohérent. */
 class ReponseTest {
 
@@ -72,6 +74,32 @@ class ReponseTest {
                 .isInstanceOf(ReponseInvalideException.class);
         assertThatThrownBy(() -> repondre(Fabrique.libre(BAREME), texte("a".repeat(1001))))
                 .isInstanceOf(ReponseInvalideException.class);
+    }
+
+    @Test
+    void chaque_refus_nomme_le_champ_fautif_et_sa_raison() {
+        // QUIZZARD-85 : champ et raison, jamais le contenu reçu.
+        assertRefus(() -> repondre(Fabrique.qcmUneBonne(BAREME), new ContenuReponse(List.of(), null, null)),
+                "idPropositions", "Choisis au moins une réponse.");
+        assertRefus(() -> repondre(Fabrique.qcmUneBonne(BAREME), cochees(51L)),
+                "idPropositions", "Une des réponses choisies n'existe pas pour cette question.");
+        assertRefus(() -> repondre(Fabrique.qcmUneBonne(BAREME), cochees(41L, 42L)),
+                "idPropositions", "Une seule réponse est possible pour cette question.");
+        assertRefus(() -> repondre(Fabrique.relierQuatre(BAREME), new ContenuReponse(null, List.of(), null)),
+                "liens", "Relie au moins un élément.");
+        assertRefus(() -> repondre(Fabrique.relierQuatre(BAREME), liens(new Lien(61L, 99L))),
+                "liens", "Chaque élément de cette question se relie une seule fois.");
+        assertRefus(() -> repondre(Fabrique.libre(BAREME), texte("   ")), "texteLibre", "Ta réponse est vide.");
+        assertRefus(() -> repondre(Fabrique.libre(BAREME), texte("secret " + "a".repeat(1000))),
+                "texteLibre", "Ta réponse dépasse 1000 caractères.");
+    }
+
+    private static void assertRefus(org.assertj.core.api.ThrowableAssert.ThrowingCallable appel, String champ,
+                                    String message) {
+        assertThatThrownBy(appel).isInstanceOfSatisfying(ReponseInvalideException.class, e -> {
+            assertThat(e.champ()).isEqualTo(champ);
+            assertThat(e.getMessage()).isEqualTo(message).doesNotContain("secret");
+        });
     }
 
     @Test

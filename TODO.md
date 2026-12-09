@@ -10,8 +10,25 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
   répartition en direct vers l'enseignant. Contrat dans [docs/API.md](docs/API.md) §3.5 et §4.
 - **UC3 « Insérer une page de quiz dans le cours »** (QUIZZARD-39) : `POST /api/cours/{idCours}/pages-quiz`,
   migration V2 (position des pages différée). Contrat dans [docs/API.md](docs/API.md) §3.2.
+- **UC13 « Paramétrer le barème d'une question »** : `PUT /api/questions/{idQuestion}/bareme` ; `Bareme` déplacé
+  de `seance/domain` vers `quiz/domain`. Contrat dans [docs/API.md](docs/API.md) §3.3.
+- **Copie figée du barème** (migration V4, table `seance_question`) : remplie au lancement (UC7), lue par le calcul
+  des points (UC9) et la correction (UC16) ; un barème modifié après coup ne touche plus une séance lancée ou passée.
+- **UC16 « Corriger les réponses libres »** (feature `resultat`) : `GET .../questions/{idQuestion}/reponses-libres`,
+  `POST .../motifs/test`, `PUT .../corrections` sous `/api/sessions/{idSession}`. Contrat dans
+  [docs/API.md](docs/API.md) §3.7.
+- **UC4 « Choisir le type de question »** : `GET`/`PUT /api/questions/{idQuestion}/contenu`, `POST /api/images`,
+  `GET /api/images/{idImage}`, `POST /api/motifs/test` ; copie d'une question verrouillée modifiée ; sans migration.
+  Contrat dans [docs/API.md](docs/API.md) §3.3.
 - **Éditeur E3, pages insérées** : `GET /api/cours/{idCours}/versions/{idVersion}/pages`, `DELETE` et `PATCH`
   `/api/pages/{idPage}` (retirer, déplacer), `GET .../versions/{idVersion}/fichier` (PDF pour PDF.js).
+- **UC17 « Consulter les résultats d'une séance »** (feature `resultat`) : `GET /api/cours/{idCours}/sessions`
+  (historique des séances terminées) et `GET /api/sessions/{idSession}/resultats` (par question, par participant,
+  synthèse, `nbReponsesAExaminer`) ; lecture seule, sans migration. Contrat dans [docs/API.md](docs/API.md) §3.7.
+- **UC11 « Intégrer le classement au cours »** : `POST /api/cours/{idCours}/versions/{idVersion}/pages` (page de
+  classement), `idClassement` et `nomClassement` dans la lecture et le déplacement des pages ; classement projeté
+  `GET /api/sessions/{idSession}/classement` (feature `classement`, contrat commun UC11/UC12). Sans migration.
+  Contrat dans [docs/API.md](docs/API.md) §3.2 et §3.6.
 
 ## MUST
 
@@ -22,6 +39,23 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
 - Supprimer le profil `demo` : l'UC7 et l'UC8 sont fusionnées, il double maintenant l'UC7.
 - PDF d'une version pour les étudiants (affichage du cours en séance) : la lecture enseignant est faite.
 - Rapprocher `LectureFichiersCours` (UC3, lecture) et `StockageFichiers` (UC2, écriture) : l'UC2 est fusionnée.
+- Déroulement (UC7) : l'échéance d'une question ouverte se calcule encore avec la durée lue dans `question`
+  (`QuizDeSeanceRepository.trouverPourSeance`), pas dans `seance_question`. Sans effet aujourd'hui (le barème ne se
+  modifie pas pendant une séance), mais à aligner sur la copie figée.
+- Purge des séances après leur durée de conservation (24 mois pour un quiz noté, 3 mois sinon, cahier §4.4) : la
+  consultation (UC17) traite déjà une séance purgée comme inconnue, mais aucune tâche ne supprime encore les séances.
+- UC4 : le dossier place `MotifReponse` dans `quiz/domain` ; le motif vit encore dans `seance/domain` (`Motif`,
+  `ModeMotif`, `VerificateurMotif`), importé par `quiz`. À déplacer avec l'UC9 et l'UC16. De même,
+  `Quiz.verifierPretALancer` (UC7) applique les mêmes règles de complétude que `ContenuQuestion.completude` mais sans
+  l'appeler.
+- UC4 : servir l'image d'une question aux étudiants pendant la séance (projeté et téléphones).
+- Classement projeté (UC11, UC12) : diffuser `/topic/sessions/{codeAcces}/classement` après chaque clôture (même
+  corps que `GET /api/sessions/{idSession}/classement`, moins de 2 s) et refuser cet abonnement aux jetons de
+  participant.
+- UC10 « Créer un classement » : routes `/api/classements` (le dialogue d'insertion de l'UC11 lit
+  `GET /api/classements`). Le classement cumulé (`cumule = true`, somme des quiz reliés) viendra avec elle ; à
+  confirmer avec l'équipe front : comment E6 désigne le classement à cumuler (la page porte `idClassement`).
+- UC12 : `GET /api/public/sessions/{codeAcces}/classement/moi` (rang de l'étudiant).
 
 ## Essayer l'UC9 sans l'UC7 ni l'UC8 (profil `demo`)
 

@@ -140,6 +140,10 @@ class ImportCoursWebTest {
         mvc.perform(requete("Réseaux", PdfDeTest.pages(1)).with(csrf()))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("Vous devez être connecté."));
+        // Sans session ni jeton CSRF : 401 aussi, le refus CSRF ne doit pas masquer l'absence de connexion.
+        mvc.perform(requete("Réseaux", PdfDeTest.pages(1)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Vous devez être connecté."));
         mvc.perform(requete("Réseaux", PdfDeTest.pages(1)).with(user(enseignant.identifiant())))
                 .andExpect(status().isForbidden());
 
@@ -181,7 +185,17 @@ class ImportCoursWebTest {
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.code").value("FICHIER_NON_PDF"))
                 .andExpect(jsonPath("$.error").value("Le fichier n'est pas un PDF."));
-        importer(enseignant, "Réseaux", "vide.pdf", new byte[0]).andExpect(status().isUnsupportedMediaType());
+
+        rienNAEteCree();
+    }
+
+    @Test
+    void un_fichier_vide_repond_422_et_non_415() throws Exception {
+        // QUIZZARD-59 : le type n'est pas en cause, c'est le contenu qui manque.
+        importer(enseignant, "Réseaux", "vide.pdf", new byte[0])
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("FICHIER_VIDE"))
+                .andExpect(jsonPath("$.champs.fichier").value("Le fichier est vide."));
 
         rienNAEteCree();
     }
@@ -203,15 +217,17 @@ class ImportCoursWebTest {
     }
 
     @Test
-    void un_pdf_deja_importe_demande_une_confirmation() throws Exception {
+    void un_pdf_deja_importe_demande_une_confirmation(CapturedOutput logs) throws Exception {
         byte[] pdf = PdfDeTest.pages(2);
-        importer(enseignant, "Réseaux", "cours.pdf", pdf).andExpect(status().isCreated());
+        importer(enseignant, "Titre confidentiel", "cours.pdf", pdf).andExpect(status().isCreated());
 
         importer(enseignant, "Autre titre", "autre-nom.pdf", pdf)
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("DOUBLON_COURS"))
                 .andExpect(jsonPath("$.error").value(
-                        "Vous avez déjà importé ce PDF dans le cours « Réseaux ». Importer quand même ?"));
+                        "Vous avez déjà importé ce PDF dans le cours « Titre confidentiel ». Importer quand même ?"));
+        // QUIZZARD-63 : le titre est montré à l'enseignant, jamais écrit dans les logs.
+        assertThat(logs.getOut()).contains("DoublonCoursException").doesNotContain("Titre confidentiel");
         assertThat(fixtures.nombreDeCours(enseignant)).isEqualTo(1);
         assertThat(fichiersStockes()).hasSize(1);
 

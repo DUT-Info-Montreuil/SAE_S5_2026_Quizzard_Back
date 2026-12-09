@@ -28,6 +28,7 @@ import fr.iutmontreuil.quizzard.features.cours.domain.CoursArchiveException;
 import fr.iutmontreuil.quizzard.features.cours.domain.CoursIntrouvableException;
 import fr.iutmontreuil.quizzard.features.cours.domain.EmplacementInvalideException;
 import fr.iutmontreuil.quizzard.features.cours.domain.FichierVersion;
+import fr.iutmontreuil.quizzard.features.cours.domain.PageClassement;
 import fr.iutmontreuil.quizzard.features.cours.domain.PageInseree;
 import fr.iutmontreuil.quizzard.features.cours.domain.PageInseree.TypePage;
 import fr.iutmontreuil.quizzard.features.cours.domain.PagePlacee;
@@ -229,10 +230,15 @@ class InsererPageQuizUseCaseTest {
         }
 
         @Override
+        public PageClassement enregistrer(PageClassement page) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public List<PageInseree> listerParVersion(Long idVersion) {
             return lesPages.stream()
                     .map(p -> new PageInseree(p.idPage(), p.numeroPage(), p.ordre(), TypePage.QUIZ, p.idQuestion(),
-                            null, null))
+                            null, null, null, null))
                     .toList();
         }
 

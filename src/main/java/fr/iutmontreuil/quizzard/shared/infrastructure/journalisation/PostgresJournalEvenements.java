@@ -81,10 +81,13 @@ class PostgresJournalEvenements implements JournalEvenements {
         return tronquer(connecte.getName(), 64);
     }
 
-    /** Adresse IP de la requête en cours, ou {@code null} hors requête HTTP (tâche planifiée…). */
+    /**
+     * Adresse IP tronquée de la requête en cours ({@link AdresseIpMasquee}), ou {@code null} hors requête HTTP (tâche
+     * planifiée…). L'adresse complète n'est jamais écrite.
+     */
     private static String adresseIp() {
         return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributs
-                ? attributs.getRequest().getRemoteAddr()
+                ? AdresseIpMasquee.masquer(attributs.getRequest().getRemoteAddr())
                 : null;
     }
 

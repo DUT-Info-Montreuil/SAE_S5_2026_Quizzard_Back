@@ -1,5 +1,7 @@
 package fr.iutmontreuil.quizzard.features.seance.domain;
 
+import fr.iutmontreuil.quizzard.features.quiz.domain.Bareme;
+
 /**
  * Question jouée dans une séance (UC9). Chaque type calcule la part juste d'une réponse ; le barème la convertit en
  * points. Les réponses attendues restent dans le domaine : seules les vues pour l'étudiant sortent du serveur, sans

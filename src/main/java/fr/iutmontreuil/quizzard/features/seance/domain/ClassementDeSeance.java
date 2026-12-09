@@ -49,6 +49,24 @@ public final class ClassementDeSeance {
         return resultat;
     }
 
+    /**
+     * Rang de chaque participant à la dernière clôture, pour l'afficher en permanence à l'étudiant (QUIZZARD-84).
+     * Pendant une question ouverte, ses points et son temps de réponse n'y entrent pas : ils diraient si la réponse
+     * est juste avant la clôture (même ordre que {@link #apresQuestion}).
+     *
+     * @param scores          scores avec ce que la question courante a rapporté
+     * @param questionOuverte vrai si la question courante attend encore des réponses
+     */
+    public static Map<Long, Integer> rangsALaDerniereCloture(List<ScoreParticipant> scores, boolean questionOuverte) {
+        return rangs(scores, s -> new Ligne(s.idParticipant(), scoreALaDerniereCloture(s, questionOuverte),
+                questionOuverte ? s.tempsTotalMs() - s.tempsQuestionMs() : s.tempsTotalMs(), s.dateEntree()));
+    }
+
+    /** Score à la dernière clôture : sans les points de la question encore ouverte. */
+    public static int scoreALaDerniereCloture(ScoreParticipant score, boolean questionOuverte) {
+        return questionOuverte ? score.scoreTotal() - score.pointsQuestion() : score.scoreTotal();
+    }
+
     private static Map<Long, Integer> rangs(List<ScoreParticipant> scores, Function<ScoreParticipant, Ligne> ligne) {
         List<Ligne> tri = scores.stream().map(ligne).sorted(ORDRE).toList();
         Map<Long, Integer> rangs = new HashMap<>();

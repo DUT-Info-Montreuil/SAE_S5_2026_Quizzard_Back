@@ -30,6 +30,7 @@ import fr.iutmontreuil.quizzard.shared.domain.ExceptionDonneesInvalides;
 import fr.iutmontreuil.quizzard.shared.domain.ExceptionIntrouvable;
 import fr.iutmontreuil.quizzard.shared.domain.ExceptionMetier;
 import fr.iutmontreuil.quizzard.shared.domain.ExceptionNonAuthentifie;
+import fr.iutmontreuil.quizzard.shared.domain.ExceptionTropVolumineux;
 import fr.iutmontreuil.quizzard.shared.domain.ExceptionTypeNonSupporte;
 import fr.iutmontreuil.quizzard.shared.infrastructure.journalisation.ChampsJournal;
 
@@ -69,6 +70,7 @@ public class GestionnaireErreurs extends ResponseEntityExceptionHandler {
             case ExceptionAccesRefuse _ -> HttpStatus.FORBIDDEN;
             case ExceptionNonAuthentifie _ -> HttpStatus.UNAUTHORIZED;
             case ExceptionTypeNonSupporte _ -> HttpStatus.UNSUPPORTED_MEDIA_TYPE;
+            case ExceptionTropVolumineux _ -> HttpStatus.CONTENT_TOO_LARGE;
             default -> HttpStatus.UNPROCESSABLE_ENTITY;
         };
     }
@@ -78,9 +80,9 @@ public class GestionnaireErreurs extends ResponseEntityExceptionHandler {
         HttpStatus statut = statutDe(e);
         ranger(requete, e, e.getMessage());
         Map<String, String> champs = e instanceof ExceptionDonneesInvalides invalide && invalide.champ() != null
-                ? Map.of(invalide.champ(), e.getMessage())
+                ? Map.of(invalide.champ(), e.messageClient())
                 : null;
-        return reponse(statut, ReponseErreur.de(e.getMessage(), champs, e.code()));
+        return reponse(statut, ReponseErreur.de(e.messageClient(), champs, e.code()));
     }
 
     /**

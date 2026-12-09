@@ -57,6 +57,19 @@ class ClassementDeSeanceTest {
         assertThat(ClassementDeSeance.apresQuestion(List.of(), false)).isEmpty();
     }
 
+    @Test
+    void pendant_une_question_ouverte_le_rang_ne_compte_ni_ses_points_ni_son_temps() {
+        // 1 a gagné 800 points sur la question ouverte : sans eux, 2 reste devant.
+        List<ScoreParticipant> scores = List.of(
+                new ScoreParticipant(1L, 1300, 9000, ARRIVEE, true, 800, 2000),
+                new ScoreParticipant(2L, 900, 7000, ARRIVEE.plusSeconds(1), false, 0, 0));
+
+        assertThat(ClassementDeSeance.rangsALaDerniereCloture(scores, true)).containsEntry(2L, 1).containsEntry(1L, 2);
+        assertThat(ClassementDeSeance.rangsALaDerniereCloture(scores, false)).containsEntry(1L, 1).containsEntry(2L, 2);
+        assertThat(ClassementDeSeance.scoreALaDerniereCloture(scores.getFirst(), true)).isEqualTo(500);
+        assertThat(ClassementDeSeance.scoreALaDerniereCloture(scores.getFirst(), false)).isEqualTo(1300);
+    }
+
     private static ScoreParticipant score(long id, int total, long temps, int ordreArrivee) {
         return new ScoreParticipant(id, total, temps, ARRIVEE.plusSeconds(ordreArrivee), false, 0, 0);
     }

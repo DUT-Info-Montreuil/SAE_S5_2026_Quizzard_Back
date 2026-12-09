@@ -17,12 +17,13 @@ import org.junit.jupiter.api.Test;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.EtatSeanceEtudiant;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.QuestionPourEtudiant;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.QuestionPourEtudiant.Choix;
-import fr.iutmontreuil.quizzard.features.seance.domain.Bareme;
+import fr.iutmontreuil.quizzard.features.quiz.domain.Bareme;
 import fr.iutmontreuil.quizzard.features.seance.domain.EtatSession;
 import fr.iutmontreuil.quizzard.features.seance.domain.Paire;
 import fr.iutmontreuil.quizzard.features.seance.domain.Participant;
 import fr.iutmontreuil.quizzard.features.seance.domain.ParticipantInvalideException;
 import fr.iutmontreuil.quizzard.features.seance.domain.QuestionPointsARelier;
+import fr.iutmontreuil.quizzard.features.seance.domain.ScoreParticipant;
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionQuiz;
 import fr.iutmontreuil.quizzard.features.seance.domain.TypeQuestion;
 
@@ -33,7 +34,14 @@ class LireEtatSeanceUseCaseTest {
     private final Doublures.Participants participants = new Doublures.Participants();
     private final Doublures.Questions questions = new Doublures.Questions();
     private final Doublures.Reponses reponses = new Doublures.Reponses();
+    private final DoublesLancement.Suivi suivi = new DoublesLancement.Suivi();
     private LireEtatSeanceUseCase useCase;
+
+    /** Score d'un participant ; {@code pointsQuestion} : ce que la question courante lui a rapporté. */
+    private static ScoreParticipant score(Long idParticipant, int scoreTotal, int pointsQuestion) {
+        return new ScoreParticipant(idParticipant, scoreTotal, 10_000, MAINTENANT.minusMinutes(idParticipant),
+                pointsQuestion > 0, pointsQuestion, pointsQuestion > 0 ? 2_000 : 0);
+    }
 
     @BeforeEach
     void preparer() {
@@ -41,7 +49,8 @@ class LireEtatSeanceUseCaseTest {
         participants.ajouter(JETON, new Participant(ID_PARTICIPANT, ID_SESSION, 1250));
         questions.parId.put(ID_QUESTION, Doublures.qcm());
         IdentificationParticipant identification = new IdentificationParticipant(sessions, participants);
-        useCase = new LireEtatSeanceUseCase(identification, questions, reponses);
+        suivi.scores = List.of(score(ID_PARTICIPANT, 1250, 0));
+        useCase = new LireEtatSeanceUseCase(identification, questions, reponses, suivi);
     }
 
     @Test
@@ -82,6 +91,44 @@ class LireEtatSeanceUseCaseTest {
                 .containsExactlyInAnyOrder("HTTP", "DNS", "SMTP", "SSH");
         assertThat(seconde).isEqualTo(premiere);
         assertThat(premiere.propositions()).isEmpty();
+    }
+
+    @Test
+    void pendant_une_question_ouverte_ses_points_ne_comptent_pas_encore() {
+        // QUIZZARD-84 : l'étudiant a gagné 800 points sur la question ouverte, qui le feraient passer devant.
+        sessions.parCode.put(CODE, new SessionQuiz(ID_SESSION, CODE, EtatSession.EN_COURS, false, 2, ID_QUESTION,
+                MAINTENANT.plusSeconds(15)));
+        suivi.scores = List.of(score(ID_PARTICIPANT, 2050, 800), score(20L, 1500, 0));
+
+        EtatSeanceEtudiant etat = useCase.executer(CODE, JETON);
+
+        assertThat(etat.scoreTotal()).isEqualTo(1250);
+        assertThat(etat.rang()).isEqualTo(2);
+        assertThat(etat.nombreParticipants()).isEqualTo(2);
+    }
+
+    @Test
+    void entre_deux_questions_le_score_et_le_rang_comptent_la_question_close() {
+        sessions.parCode.put(CODE, new SessionQuiz(ID_SESSION, CODE, EtatSession.EN_COURS, false, 2, ID_QUESTION,
+                null));
+        suivi.scores = List.of(score(ID_PARTICIPANT, 2050, 800), score(20L, 1500, 0));
+
+        EtatSeanceEtudiant etat = useCase.executer(CODE, JETON);
+
+        assertThat(etat.question()).isNull();
+        assertThat(etat.scoreTotal()).isEqualTo(2050);
+        assertThat(etat.rang()).isEqualTo(1);
+    }
+
+    @Test
+    void avant_la_premiere_cloture_il_n_y_a_pas_de_rang() {
+        suivi.scores = List.of(score(ID_PARTICIPANT, 800, 800), score(20L, 0, 0));
+
+        EtatSeanceEtudiant etat = useCase.executer(CODE, JETON);
+
+        assertThat(etat.scoreTotal()).isZero();
+        assertThat(etat.rang()).isNull();
+        assertThat(etat.nombreParticipants()).isEqualTo(2);
     }
 
     @Test

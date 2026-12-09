@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 import fr.iutmontreuil.quizzard.features.cours.application.StockageFichierException;
 import fr.iutmontreuil.quizzard.features.cours.application.port.AnalyseurPdf;
 import fr.iutmontreuil.quizzard.features.cours.domain.FichierNonPdfException;
+import fr.iutmontreuil.quizzard.features.cours.domain.FichierVideException;
 import fr.iutmontreuil.quizzard.features.cours.domain.PdfIllisibleException;
 
 /**
@@ -42,9 +43,14 @@ class PdfBoxAnalyseurPdf implements AnalyseurPdf {
         return nbPages;
     }
 
+    /** Fichier vide : 422 (QUIZZARD-59), pas 415 ; sinon, signature {@code %PDF-} exigée au tout début. */
     private static void verifierSignature(Path chemin) {
         try (InputStream contenu = Files.newInputStream(chemin)) {
-            if (!Arrays.equals(contenu.readNBytes(SIGNATURE.length), SIGNATURE)) {
+            byte[] debut = contenu.readNBytes(SIGNATURE.length);
+            if (debut.length == 0) {
+                throw new FichierVideException();
+            }
+            if (!Arrays.equals(debut, SIGNATURE)) {
                 throw new FichierNonPdfException();
             }
         } catch (IOException e) {

@@ -10,6 +10,9 @@ import static fr.iutmontreuil.quizzard.features.seance.domain.FabriqueLancement.
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
+import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 
 import fr.iutmontreuil.quizzard.features.seance.application.DoublesLancement.Journal.Ligne;
@@ -39,8 +42,11 @@ class LancerQuizUseCaseTest {
         assertThat(lancee.lienAcces()).isEqualTo(DoublesLancement.URL_FRONT + "/rejoindre/jeton-1");
         assertThat(lancee.qrCode().png()).isEqualTo(lancee.lienAcces().getBytes());
         assertThat(doubles.quizzes.verrouillees).containsExactly(1L, 2L);
-        // Un quiz non noté n'interroge pas l'annuaire ; le verrou précède la recherche d'une séance ouverte.
-        assertThat(doubles.appels).containsExactly("verrou", "chercherOuverte", "enregistrer", "qrCode",
+        // Barème et durée figés pour la séance créée (V4, seance_question).
+        assertThat(doubles.quizzes.figees).containsExactly(Map.entry(1L, List.of(1L, 2L)));
+        // Le quiz est verrouillé en premier (même verrou que l'UC13) ; un quiz non noté n'interroge pas l'annuaire ;
+        // le verrou de l'enseignant précède la recherche d'une séance ouverte.
+        assertThat(doubles.appels).containsExactly("verrouQuiz", "verrou", "chercherOuverte", "enregistrer", "qrCode",
                 "ouvrirCanal", "journal");
     }
 

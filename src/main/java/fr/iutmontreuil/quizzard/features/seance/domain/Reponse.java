@@ -37,12 +37,12 @@ public abstract sealed class Reponse permits ReponseQcm, ReponseRelier, ReponseL
         Long idQuestion = question.idQuestion();
         return switch (question) {
             case QuestionQcm _ -> new ReponseQcm(idParticipant, idQuestion, maintenant, tempsMs,
-                    exigerListe(contenu.idPropositions()));
+                    exigerListe(contenu.idPropositions(), ReponseInvalideException.aucuneProposition()));
             case QuestionPointsARelier _ -> new ReponseRelier(idParticipant, idQuestion, maintenant, tempsMs,
-                    exigerListe(contenu.liens()));
+                    exigerListe(contenu.liens(), ReponseInvalideException.aucunLien()));
             case QuestionReponseLibre _ -> {
                 if (contenu.texteLibre() == null) {
-                    throw new ReponseInvalideException();
+                    throw ReponseInvalideException.texteVide();
                 }
                 yield new ReponseLibre(idParticipant, idQuestion, maintenant, tempsMs, contenu.texteLibre());
             }
@@ -69,9 +69,9 @@ public abstract sealed class Reponse permits ReponseQcm, ReponseRelier, ReponseL
         this.idReponse = id;
     }
 
-    private static <T> List<T> exigerListe(List<T> liste) {
+    private static <T> List<T> exigerListe(List<T> liste, ReponseInvalideException siAbsente) {
         if (liste == null || liste.isEmpty() || liste.stream().anyMatch(Objects::isNull)) {
-            throw new ReponseInvalideException();
+            throw siAbsente;
         }
         return List.copyOf(liste);
     }

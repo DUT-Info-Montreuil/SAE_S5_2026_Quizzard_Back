@@ -31,7 +31,7 @@ public final class ReponseRelier extends Reponse {
         if (!elementsConnus
                 || new HashSet<>(gauches).size() != gauches.size()
                 || new HashSet<>(droites).size() != droites.size()) {
-            throw new ReponseInvalideException();
+            throw ReponseInvalideException.lienInvalide();
         }
     }
 }

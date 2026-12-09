@@ -18,6 +18,15 @@ public abstract class ExceptionMetier extends RuntimeException {
         super(message);
     }
 
+    /**
+     * Message montré au client. Par défaut, le message de l'exception. Une exception le redéfinit quand le client doit
+     * voir une donnée qui n'a pas sa place dans les logs (le titre d'un cours, par exemple) : le message de
+     * l'exception, lui, reste celui des logs.
+     */
+    public String messageClient() {
+        return getMessage();
+    }
+
     /** Code de l'erreur pour le client (exemple : {@code HORS_DELAI}), ou {@code null} s'il n'y en a pas. */
     public String code() {
         return null;

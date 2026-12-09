@@ -60,6 +60,11 @@ class DoublesImport {
         }
 
         @Override
+        public void copier(String cheminSource, String cheminCible) {
+            appels.add("copier");
+        }
+
+        @Override
         public void supprimer(Path chemin) {
             appels.add("supprimer");
             supprimes.add(chemin);
