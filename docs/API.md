@@ -713,12 +713,80 @@ Le temps de réponse est **mesuré par le serveur** ; aucun horodatage envoyé p
 
 | Méthode | Route | Accès | Prio | Description |
 |---|---|---|---|---|
-| `GET` | `/api/classements` | Ens. | M | Mes classements : nom, nombre de quiz, nombre de cours |
-| `POST` | `/api/classements` | Ens. | M | Créer `{nom, idQuiz: []}` → `201` ; `409` nom déjà utilisé |
-| `GET` | `/api/classements/{idClassement}` | Ens. | M | Détail et lignes du classement (pseudonymes et scores) |
-| `PUT` | `/api/classements/{idClassement}` | Ens. | S | Renommer, relier ou délier des quiz (recalcul) |
-| `DELETE` | `/api/classements/{idClassement}` | Ens. | S | Supprimer → `204` |
+| `GET` | `/api/classements` | Ens. | M | **Fait (UC10).** Mes classements : nom, nombre de quiz, nombre de cours (voir ci-dessous) |
+| `GET` | `/api/classements/quiz` | Ens. | M | **Fait (UC10).** Quiz à cocher dans E4, groupés par cours, avec leur nombre de participants |
+| `POST` | `/api/classements` | Ens. | M | **Fait (UC10).** Créer `{nom, idQuiz: []}` → `201` détail du classement |
+| `GET` | `/api/classements/{idClassement}` | Ens. | M | **Fait (UC10).** Détail : quiz reliés et lignes (pseudonymes et scores) |
+| `PUT` | `/api/classements/{idClassement}` | Ens. | S | **Fait (UC10).** Renommer, relier ou délier des quiz `{nom, idQuiz: []}` → `200` détail recalculé |
+| `DELETE` | `/api/classements/{idClassement}` | Ens. | S | **Fait (UC10).** Supprimer, pages de classement comprises → `204` |
 | `GET` | `/api/sessions/{idSession}/classement` | Ens. | M | **Fait (UC11, UC12).** Classement projeté de la séance (E6), avec l'évolution des rangs (voir ci-dessous) |
+
+**Fait (UC10) : créer un classement et le relier à des quiz** (écran E4). Enseignant connecté, propriétaire du
+classement et des quiz, lu dans la session ; jeton CSRF pour `POST`, `PUT` et `DELETE`. Un classement d'un autre
+enseignant répond comme s'il n'existait pas.
+
+`GET /api/classements` → `200`, tableau trié par nom (vide s'il n'y en a aucun), lu aussi par le dialogue
+d'insertion d'une page de classement (UC11) :
+
+```json
+[ { "idClassement": 6000, "nom": "Semestre 5", "nombreQuiz": 2, "nombreCours": 2 } ]
+```
+
+`GET /api/classements/quiz` → `200`, les cases à cocher d'E4 : **tous** les quiz de l'enseignant groupés par cours
+(cours puis quiz triés par titre). `archive` signale un cours ou un quiz archivé, toujours reliable (son historique
+compte) ; le front choisit de le montrer ou non. `nombreParticipants` compte les personnes distinctes des séances
+closes du quiz.
+
+```json
+[ { "idCours": 6000, "titre": "Programmation avancée", "archive": false,
+    "quiz": [ { "idQuiz": 6000, "titre": "Quiz 1 · QCM", "archive": false, "nombreParticipants": 32 } ] } ]
+```
+
+`POST /api/classements` et `PUT /api/classements/{idClassement}`, même corps. `PUT` remplace le nom et **toute** la
+liste des quiz reliés (bouton « Enregistrer » d'E4) : un quiz absent de la liste est délié.
+
+```json
+{ "nom": "Semestre 5", "idQuiz": [6000, 6002] }
+```
+
+`201` (`Location: /api/classements/{id}`) ou `200`, `Cache-Control: no-store`, avec le détail (même forme que
+`GET /api/classements/{idClassement}`) :
+
+```json
+{ "idClassement": 6000, "nom": "Semestre 5", "cumule": true, "nombreQuiz": 2, "nombreCours": 2,
+  "nombreParticipants": 4,
+  "quiz": [ { "idQuiz": 6000, "titre": "Quiz 1 · QCM", "archive": false, "idCours": 6000,
+              "titreCours": "Programmation avancée", "nombreSeances": 2 } ],
+  "lignes": [ { "rang": 1, "pseudonyme": "Lili", "scoreTotal": 1500, "nombreSeances": 2 } ] }
+```
+
+- `nom` : 1 à 150 caractères après retrait des espaces autour, unique pour l'enseignant, majuscules et minuscules
+  confondues. `idQuiz` : au moins un quiz (le « classement vide » d'E4 n'existe que côté front), 200 au plus ; les
+  doublons sont ignorés.
+- `cumule` vaut `true` dès que le classement relie plusieurs quiz.
+- Lignes **calculées à la lecture**, jamais stockées : délier un quiz ou corriger une réponse libre (UC16) les
+  recalcule. Toutes les séances **closes** de chaque quiz relié comptent ; une séance préparée ou en cours, non.
+  Une même personne est reconnue par son identifiant LDAP en quiz noté, par son pseudonyme (majuscules et espaces
+  autour ignorés) en quiz non noté ; le pseudonyme affiché est celui de sa séance la plus récente. Ordre : score
+  décroissant, puis temps de réponse cumulé le plus faible, puis première entrée (DESIGN.md §7).
+- Pseudonymes et scores seulement, jamais une identité. `lignes` vide sans séance close (pas une erreur).
+
+`DELETE /api/classements/{idClassement}` → `204`. Les pages de ce classement insérées dans les cours (UC11) sont
+retirées dans la même transaction, les rangs des pages restées au même endroit sont resserrés et les cours touchés
+sont datés. Les quiz, les séances et leurs scores ne sont pas touchés. Action sensible journalisée
+(`classement_supprime`).
+
+| Cas (UC10) | Statut | `code` | `error` |
+|---|---|---|---|
+| Pas connecté | `401` | — | Vous devez être connecté. |
+| Jeton CSRF absent (`POST`, `PUT`, `DELETE`) | `403` | — | Action non autorisée. |
+| JSON illisible, identifiant mal formé | `400` | — | La requête est mal formée. |
+| Identifiant de quiz `null`, plus de 200 quiz (`champs.idQuiz…`) | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. |
+| Nom absent, vide ou de plus de 150 caractères (`champs.nom`) | `422` | `NOM_CLASSEMENT_INVALIDE` | Le nom est obligatoire (150 caractères au plus). |
+| Aucun quiz relié (`champs.idQuiz`) | `422` | `CLASSEMENT_SANS_QUIZ` | Cochez au moins un quiz. |
+| Quiz inexistant ou d'un autre enseignant (rien n'est enregistré) | `404` | `QUIZ_INTROUVABLE` | Quiz introuvable : seuls vos quiz peuvent être reliés. |
+| Classement inexistant ou d'un autre enseignant | `404` | `CLASSEMENT_INTROUVABLE` | Classement introuvable. |
+| Nom déjà utilisé par un autre de ses classements | `409` | `NOM_CLASSEMENT_DEJA_UTILISE` | Vous avez déjà un classement de ce nom. |
 
 **Classement projeté d'une séance (E6).** `GET /api/sessions/{idSession}/classement`, lu à l'ouverture de E6 et
 pour relire le classement si la connexion temps réel est perdue. Enseignant propriétaire de la séance. Les dossiers
