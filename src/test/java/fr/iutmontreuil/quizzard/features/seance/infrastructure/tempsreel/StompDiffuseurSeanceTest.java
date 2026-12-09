@@ -33,7 +33,7 @@ class StompDiffuseurSeanceTest {
     private final SimpMessagingTemplate messagerie = mock(SimpMessagingTemplate.class);
     private final AbstractBrokerMessageHandler broker = mock(AbstractBrokerMessageHandler.class);
     private final StompDiffuseurSeance diffuseur = new StompDiffuseurSeance(messagerie, broker,
-            new FormatSeance(Clock.systemUTC(), mock(fr.iutmontreuil.quizzard.features.seance.application.port.ImagesDeQuestion.class)));
+            new FormatSeance(Clock.systemUTC()));
 
     @AfterEach
     void finDeTransaction() {

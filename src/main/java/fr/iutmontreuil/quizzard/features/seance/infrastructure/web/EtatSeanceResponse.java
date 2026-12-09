@@ -36,15 +36,23 @@ record EtatSeanceResponse(QuestionResponse question, boolean dejaRepondu, int sc
             ImageResponse image) {
     }
 
-    /** Image de la question : le front la lit sur {@code /api/public/sessions/{codeAcces}/questions/{idQuestion}/image}. */
+    /**
+     * Dimensions d'une image : le front lit celle de la question sur
+     * {@code /api/public/sessions/{codeAcces}/questions/{idQuestion}/image}.
+     */
     record ImageResponse(int largeur, int hauteur) {
     }
 
     /** @param image image de la proposition, ou absente ; {@code libelle} est vide pour une image seule */
-    record PropositionResponse(Long idProposition, String libelle, ImageResponse image) {
+    record PropositionResponse(Long idProposition, String libelle,
+                               @JsonInclude(JsonInclude.Include.NON_NULL) ImageResponse image) {
     }
 
-    /** Élément à relier, désigné par l'identifiant de sa paire. */
-    record ElementResponse(Long id, String libelle) {
+    /**
+     * Élément à relier, désigné par l'identifiant de sa paire.
+     *
+     * @param image image de l'élément (ticket 145), ou absente ; {@code libelle} est vide pour une image seule
+     */
+    record ElementResponse(Long id, String libelle, @JsonInclude(JsonInclude.Include.NON_NULL) ImageResponse image) {
     }
 }

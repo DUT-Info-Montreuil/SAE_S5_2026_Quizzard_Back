@@ -5,13 +5,11 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
 import fr.iutmontreuil.quizzard.features.seance.application.dto.CorrectionQuestion;
-import fr.iutmontreuil.quizzard.features.seance.application.dto.ImageDeQuestion;
-import fr.iutmontreuil.quizzard.features.seance.application.port.ImagesDeQuestion;
+import fr.iutmontreuil.quizzard.features.seance.application.dto.ImagesQuestion.Dimensions;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.QuestionProjetee;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.RepartitionReponses;
 import fr.iutmontreuil.quizzard.features.seance.domain.TypeQuestion;
@@ -24,11 +22,9 @@ import fr.iutmontreuil.quizzard.features.seance.domain.TypeQuestion;
 public class FormatSeance {
 
     private final Clock horloge;
-    private final ImagesDeQuestion images;
 
-    public FormatSeance(Clock horloge, ImagesDeQuestion images) {
+    public FormatSeance(Clock horloge) {
         this.horloge = horloge;
-        this.images = images;
     }
 
     public OffsetDateTime date(LocalDateTime date) {
@@ -41,19 +37,18 @@ public class FormatSeance {
         }
         boolean qcm = q.type() == TypeQuestion.QCM;
         boolean relier = q.type() == TypeQuestion.POINTS_A_RELIER;
-        Map<Long, ImageDeQuestion> imagesPropositions = qcm ? images.pourPropositions(q.idQuestion()) : Map.of();
         return new QuestionJson(q.idQuestion(), q.position(), q.type().name(), q.enonce(), q.dureeSec(),
                 date(q.echeance()),
                 qcm ? q.propositions().stream()
-                        .map(e -> new QuestionJson.Proposition(e.id(), e.libelle(),
-                                image(imagesPropositions.get(e.id())))).toList() : null,
+                        .map(e -> new QuestionJson.Proposition(e.id(), e.libelle(), image(e.image()))).toList()
+                        : null,
                 qcm ? q.choixMultiple() : null,
                 relier ? elements(q.elementsGauche()) : null,
                 relier ? elements(q.elementsDroite()) : null,
-                image(images.trouver(q.idQuestion()).orElse(null)));
+                image(q.image()));
     }
 
-    private static QuestionJson.Image image(ImageDeQuestion image) {
+    private static QuestionJson.Image image(Dimensions image) {
         return image == null ? null : new QuestionJson.Image(image.largeur(), image.hauteur());
     }
 
@@ -81,6 +76,6 @@ public class FormatSeance {
     }
 
     private static List<QuestionJson.Element> elements(List<QuestionProjetee.Element> elements) {
-        return elements.stream().map(e -> new QuestionJson.Element(e.id(), e.libelle())).toList();
+        return elements.stream().map(e -> new QuestionJson.Element(e.id(), e.libelle(), image(e.image()))).toList();
     }
 }

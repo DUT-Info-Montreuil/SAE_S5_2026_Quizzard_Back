@@ -15,6 +15,7 @@ import fr.iutmontreuil.quizzard.features.cours.application.port.LectureFichiersC
 import fr.iutmontreuil.quizzard.features.seance.application.dto.ImageAServirEtudiant;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.ImageDeQuestion;
 import fr.iutmontreuil.quizzard.features.seance.application.port.ImagesDeQuestion;
+import fr.iutmontreuil.quizzard.features.seance.application.port.QuestionRepository;
 import fr.iutmontreuil.quizzard.features.seance.application.port.SessionQuizRepository;
 import fr.iutmontreuil.quizzard.features.seance.domain.EtatSession;
 import fr.iutmontreuil.quizzard.features.seance.domain.ImageQuestionIntrouvableException;
@@ -30,7 +31,9 @@ class ServirImageQuestionUseCaseTest {
     private final SessionQuizRepository sessions = mock(SessionQuizRepository.class);
     private final ImagesDeQuestion images = mock(ImagesDeQuestion.class);
     private final LectureFichiersCours fichiers = mock(LectureFichiersCours.class);
-    private final ServirImageQuestionUseCase cas = new ServirImageQuestionUseCase(sessions, images, fichiers);
+    private final QuestionRepository questions = mock(QuestionRepository.class);
+    private final ServirImageQuestionUseCase cas = new ServirImageQuestionUseCase(sessions, questions, images,
+            DoublesLancement.GRAINES, fichiers);
 
     private void seance(EtatSession etat, Long idQuestionOuverte) {
         when(sessions.trouverParCodeAcces(CODE)).thenReturn(Optional.of(new SessionQuiz(1L, CODE, etat, false, 1,

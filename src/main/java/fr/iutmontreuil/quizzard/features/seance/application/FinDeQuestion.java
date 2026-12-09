@@ -34,15 +34,17 @@ class FinDeQuestion {
     private final SuiviSeanceRepository suivi;
     private final DiffuseurSeance diffuseur;
     private final MinuterieSeance minuterie;
+    private final VueEnseignant vue;
     private final JournalEvenements journal;
     private final Clock horloge;
 
     FinDeQuestion(SeanceAnimeeRepository seances, SuiviSeanceRepository suivi, DiffuseurSeance diffuseur,
-                  MinuterieSeance minuterie, JournalEvenements journal, Clock horloge) {
+                  MinuterieSeance minuterie, VueEnseignant vue, JournalEvenements journal, Clock horloge) {
         this.seances = seances;
         this.suivi = suivi;
         this.diffuseur = diffuseur;
         this.minuterie = minuterie;
+        this.vue = vue;
         this.journal = journal;
         this.horloge = horloge;
     }
@@ -63,7 +65,7 @@ class FinDeQuestion {
     }
 
     private void publierCorrection(SeanceAnimee seance, QuestionDeSeance question, int position) {
-        CorrectionQuestion correction = CorrectionQuestion.de(question, position,
+        CorrectionQuestion correction = vue.corriger(seance.idSession(), question, position,
                 suivi.repartition(seance.idSession(), question.idQuestion()));
         List<ScoreParticipant> scores = suivi.scores(seance.idSession(), question.idQuestion());
         Map<Long, ClassementDeSeance.Rang> rangs = ClassementDeSeance.apresQuestion(scores, position == 1);

@@ -4,15 +4,13 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
 import fr.iutmontreuil.quizzard.features.seance.application.dto.EtatSeanceEtudiant;
+import fr.iutmontreuil.quizzard.features.seance.application.dto.ImagesQuestion.Dimensions;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.QuestionPourEtudiant;
-import fr.iutmontreuil.quizzard.features.seance.application.dto.ImageDeQuestion;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.ReponseEnregistree;
-import fr.iutmontreuil.quizzard.features.seance.application.port.ImagesDeQuestion;
 import fr.iutmontreuil.quizzard.features.seance.domain.TypeQuestion;
 import fr.iutmontreuil.quizzard.features.seance.infrastructure.web.EtatSeanceResponse.ElementResponse;
 import fr.iutmontreuil.quizzard.features.seance.infrastructure.web.EtatSeanceResponse.ImageResponse;
@@ -27,11 +25,9 @@ import fr.iutmontreuil.quizzard.features.seance.infrastructure.web.EtatSeanceRes
 class SeanceMapper {
 
     private final Clock horloge;
-    private final ImagesDeQuestion images;
 
-    SeanceMapper(Clock horloge, ImagesDeQuestion images) {
+    SeanceMapper(Clock horloge) {
         this.horloge = horloge;
-        this.images = images;
     }
 
     ReponseEnregistreeResponse versResponse(ReponseEnregistree r) {
@@ -49,23 +45,22 @@ class SeanceMapper {
         }
         boolean qcm = q.type() == TypeQuestion.QCM;
         boolean relier = q.type() == TypeQuestion.POINTS_A_RELIER;
-        Map<Long, ImageDeQuestion> imagesPropositions = qcm ? images.pourPropositions(q.idQuestion()) : Map.of();
         return new QuestionResponse(q.idQuestion(), q.position(), q.type().name(), q.enonce(), q.dureeSec(),
                 avecDecalage(q.echeance()),
-                qcm ? q.propositions().stream().map(c -> new PropositionResponse(c.id(), c.libelle(),
-                        image(imagesPropositions.get(c.id())))).toList() : null,
+                qcm ? q.propositions().stream()
+                        .map(c -> new PropositionResponse(c.id(), c.libelle(), image(c.image()))).toList() : null,
                 qcm ? q.choixMultiple() : null,
                 relier ? elements(q.elementsGauche()) : null,
                 relier ? elements(q.elementsDroite()) : null,
-                image(images.trouver(q.idQuestion()).orElse(null)));
+                image(q.image()));
     }
 
-    private static ImageResponse image(ImageDeQuestion image) {
+    private static ImageResponse image(Dimensions image) {
         return image == null ? null : new ImageResponse(image.largeur(), image.hauteur());
     }
 
     private static List<ElementResponse> elements(List<QuestionPourEtudiant.Choix> choix) {
-        return choix.stream().map(c -> new ElementResponse(c.id(), c.libelle())).toList();
+        return choix.stream().map(c -> new ElementResponse(c.id(), c.libelle(), image(c.image()))).toList();
     }
 
     OffsetDateTime avecDecalage(LocalDateTime date) {

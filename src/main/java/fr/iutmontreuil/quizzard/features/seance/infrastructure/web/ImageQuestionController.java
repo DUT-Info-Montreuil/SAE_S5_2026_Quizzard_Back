@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import fr.iutmontreuil.quizzard.features.seance.application.ServirImageQuestionUseCase;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.ImageAServirEtudiant;
+import fr.iutmontreuil.quizzard.features.seance.application.port.ImagesDeQuestion.Cote;
 
 /**
  * Image de la question ouverte (ticket 146), pour les téléphones des étudiants et l'écran projeté. Route publique,
@@ -36,6 +37,23 @@ class ImageQuestionController {
     @GetMapping("/api/public/sessions/{codeAcces}/questions/{idQuestion}/image")
     ResponseEntity<Resource> lire(@PathVariable String codeAcces, @PathVariable Long idQuestion) {
         return fichier(servirImage.executer(codeAcces, idQuestion));
+    }
+
+    /**
+     * L'image d'un élément de gauche « points à relier » (ticket 145), désigné par son {@code id} dans la question
+     * (sa place dans la colonne), avec les mêmes règles.
+     */
+    @GetMapping("/api/public/sessions/{codeAcces}/questions/{idQuestion}/elements-gauche/{idElement}/image")
+    ResponseEntity<Resource> lireElementGauche(@PathVariable String codeAcces, @PathVariable Long idQuestion,
+                                               @PathVariable Long idElement) {
+        return fichier(servirImage.executer(codeAcces, idQuestion, idElement, Cote.GAUCHE));
+    }
+
+    /** L'image d'un élément de droite, de la même façon. */
+    @GetMapping("/api/public/sessions/{codeAcces}/questions/{idQuestion}/elements-droite/{idElement}/image")
+    ResponseEntity<Resource> lireElementDroite(@PathVariable String codeAcces, @PathVariable Long idQuestion,
+                                               @PathVariable Long idElement) {
+        return fichier(servirImage.executer(codeAcces, idQuestion, idElement, Cote.DROITE));
     }
 
     /** L'image d'une proposition de QCM (ticket 145), avec les mêmes règles. */
