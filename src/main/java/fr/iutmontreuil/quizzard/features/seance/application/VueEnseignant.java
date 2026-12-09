@@ -14,6 +14,7 @@ import fr.iutmontreuil.quizzard.features.seance.application.dto.QuestionProjetee
 import fr.iutmontreuil.quizzard.features.seance.application.dto.RepartitionReponses;
 import fr.iutmontreuil.quizzard.features.seance.application.port.GenerateurQrCode;
 import fr.iutmontreuil.quizzard.features.seance.application.port.LiensAcces;
+import fr.iutmontreuil.quizzard.features.seance.application.port.MinuterieSeance;
 import fr.iutmontreuil.quizzard.features.seance.application.port.SuiviSeanceRepository;
 import fr.iutmontreuil.quizzard.features.seance.domain.QuestionDeSeance;
 import fr.iutmontreuil.quizzard.features.seance.domain.Quiz;
@@ -26,12 +27,15 @@ class VueEnseignant {
     private final SuiviSeanceRepository suivi;
     private final LiensAcces liens;
     private final GenerateurQrCode generateurQrCode;
+    private final MinuterieSeance minuterie;
     private final Clock horloge;
 
-    VueEnseignant(SuiviSeanceRepository suivi, LiensAcces liens, GenerateurQrCode generateurQrCode, Clock horloge) {
+    VueEnseignant(SuiviSeanceRepository suivi, LiensAcces liens, GenerateurQrCode generateurQrCode,
+                  MinuterieSeance minuterie, Clock horloge) {
         this.suivi = suivi;
         this.liens = liens;
         this.generateurQrCode = generateurQrCode;
+        this.minuterie = minuterie;
         this.horloge = horloge;
     }
 
@@ -46,6 +50,7 @@ class VueEnseignant {
         Long tempsRestantMs = null;
         RepartitionReponses reponses = null;
         CorrectionQuestion correction = null;
+        LocalDateTime prochainPassage = null;
         Optional<QuestionDeSeance> courante = quiz.question(seance.positionCourante());
         if (courante.isPresent()) {
             QuestionDeSeance question = courante.get();
@@ -57,9 +62,13 @@ class VueEnseignant {
                         Duration.between(LocalDateTime.now(horloge), seance.echeanceQuestion()).toMillis());
             } else {
                 correction = CorrectionQuestion.de(question, position, reponses);
+                if (!seance.estTerminee()) {
+                    prochainPassage = minuterie.prochainPassage(seance.idSession(), position).orElse(null);
+                }
             }
         }
         return new DeroulementSeance(seance, quiz.titre(), quiz.nbQuestions(), lien, qrCode,
-                suivi.compterConnectes(seance.idSession()), projetee, tempsRestantMs, reponses, correction);
+                suivi.compterConnectes(seance.idSession()), projetee, tempsRestantMs, reponses, correction,
+                prochainPassage);
     }
 }

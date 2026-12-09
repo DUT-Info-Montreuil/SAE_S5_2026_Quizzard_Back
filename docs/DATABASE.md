@@ -103,7 +103,7 @@ erDiagram
 | `paire` | Paire attendue d'une question « points à relier » | `element_gauche`, `element_droit`. |
 | `motif` | Motif accepté pour une réponse libre | `mode_motif` `SIMPLE` ou `REGEX`. |
 | `image` | Image d'une question | PNG, JPEG ou WebP ; au plus une image par question (`id_question` unique) ; `id_question` NULL = image orpheline (nettoyée par l'administration) ; même règle fichier/date de suppression que `version_cours`. |
-| `ecran_intermediaire` | Écran affiché après la clôture d'une question | `type_ecran` `BONNE_REPONSE`, `REPARTITION`, `CLASSEMENT` ; `rang` ; `delai_apres_cloture_sec` ; `parametres` en `JSONB`. |
+| `ecran_intermediaire` | Écran affiché après la clôture d'une question | `type_ecran` `BONNE_REPONSE`, `REPARTITION`, `CLASSEMENT` ; `rang` (1 à 3) ; `delai_apres_cloture_sec` ; `parametres` en `JSONB` : `{"nbLignes": 5}` (classement), `{"afficherPourcentages": true}` (répartition), `{}` (bonne réponse). Écrit par l'UC14 et, pour une question créée, par l'UC3. |
 
 ### 4.3 Pages insérées
 

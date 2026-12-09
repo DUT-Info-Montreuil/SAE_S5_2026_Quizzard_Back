@@ -3,6 +3,9 @@ package fr.iutmontreuil.quizzard.features.seance.infrastructure.planification;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,6 +41,12 @@ class MinuterieSpring implements MinuterieSeance {
     private final ObjectProvider<DemarrerQuestionUseCase> demarrerQuestion;
     private final Clock horloge;
     private final ThreadPoolTaskScheduler planificateur = new ThreadPoolTaskScheduler();
+    /** Passage automatique en attente par séance, pour le décompte de E5 (UC14). Perdu au redémarrage. */
+    private final Map<Long, PassagePrevu> passages = new ConcurrentHashMap<>();
+
+    /** Ouverture prévue de la question qui suit {@code position}. */
+    private record PassagePrevu(int position, LocalDateTime moment) {
+    }
 
     MinuterieSpring(ObjectProvider<CloreQuestionUseCase> cloreQuestion,
                     ObjectProvider<DemarrerQuestionUseCase> demarrerQuestion, Clock horloge) {
@@ -63,8 +72,21 @@ class MinuterieSpring implements MinuterieSeance {
 
     @Override
     public void programmerQuestionSuivante(Long idSession, int position, LocalDateTime moment) {
-        programmer("passage_automatique", idSession, moment,
-                () -> demarrerQuestion.getObject().executerAutomatiquement(idSession, position));
+        // Noté tout de suite, pour que la réponse de la commande de clôture le porte déjà. Si la transaction est
+        // annulée, la question reste ouverte : E5 ne lit un prochain passage qu'après la clôture de cette position.
+        PassagePrevu prevu = new PassagePrevu(position, moment);
+        passages.put(idSession, prevu);
+        programmer("passage_automatique", idSession, moment, () -> {
+            passages.remove(idSession, prevu);
+            demarrerQuestion.getObject().executerAutomatiquement(idSession, position);
+        });
+    }
+
+    @Override
+    public Optional<LocalDateTime> prochainPassage(Long idSession, int position) {
+        return Optional.ofNullable(passages.get(idSession))
+                .filter(prevu -> prevu.position() == position)
+                .map(PassagePrevu::moment);
     }
 
     private void programmer(String tache, Long idSession, LocalDateTime moment, Runnable action) {

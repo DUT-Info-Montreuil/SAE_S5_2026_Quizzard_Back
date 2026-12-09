@@ -1,5 +1,7 @@
 package fr.iutmontreuil.quizzard.features.seance.application.dto;
 
+import java.time.LocalDateTime;
+
 import fr.iutmontreuil.quizzard.features.seance.domain.SeanceAnimee;
 
 /**
@@ -13,6 +15,8 @@ import fr.iutmontreuil.quizzard.features.seance.domain.SeanceAnimee;
  * @param tempsRestantMs temps restant de la question ouverte, ou {@code null} s'il n'y en a pas
  * @param reponses       réponses reçues à la question courante, ou {@code null} avant la première
  * @param correction     correction de la question courante, ou {@code null} tant qu'elle n'est pas close
+ * @param prochainPassage ouverture prévue de la question suivante en passage automatique (UC14), ou {@code null} :
+ *                        passage manuel, question ouverte, séance terminée ou tâche perdue au redémarrage du serveur
  */
 public record DeroulementSeance(
         SeanceAnimee seance,
@@ -24,7 +28,8 @@ public record DeroulementSeance(
         QuestionProjetee question,
         Long tempsRestantMs,
         RepartitionReponses reponses,
-        CorrectionQuestion correction) {
+        CorrectionQuestion correction,
+        LocalDateTime prochainPassage) {
 
     @Override
     public String toString() {

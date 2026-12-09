@@ -10,7 +10,11 @@ import fr.iutmontreuil.quizzard.features.seance.infrastructure.format.Repartitio
 
 /**
  * État d'une séance pour l'écran E5. Les champs sans valeur sont absents : lien et QR code d'une séance terminée,
- * question avant la première, temps restant d'une question close, correction d'une question ouverte.
+ * question avant la première, temps restant d'une question close, correction d'une question ouverte, prochain
+ * passage en passage manuel.
+ *
+ * @param prochainPassage ouverture prévue de la question suivante en passage automatique (UC14), pour le décompte de
+ *                        E5 ; absent en manuel, pendant une question ou après un redémarrage du serveur
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 record DeroulementResponse(
@@ -31,7 +35,8 @@ record DeroulementResponse(
         QuestionJson question,
         Long tempsRestantMs,
         RepartitionJson repartition,
-        CorrectionJson correction) {
+        CorrectionJson correction,
+        OffsetDateTime prochainPassage) {
 
     @Override
     public String toString() {

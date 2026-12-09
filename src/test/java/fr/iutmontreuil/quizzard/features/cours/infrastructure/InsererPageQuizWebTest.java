@@ -69,6 +69,14 @@ class InsererPageQuizWebTest {
                           FROM question q JOIN quiz z USING (id_quiz) WHERE z.titre = 'Quiz 3'
                         """).query(String.class).single())
                 .isEqualTo("QCM||null|1000|true|false|false");
+        assertThat(jdbc.sql("""
+                        SELECT e.type_ecran || ':' || e.rang || ':' || e.delai_apres_cloture_sec || ':'
+                               || e.parametres::text
+                          FROM ecran_intermediaire e JOIN question q USING (id_question) JOIN quiz z USING (id_quiz)
+                         WHERE z.titre = 'Quiz 3' ORDER BY e.rang
+                        """).query(String.class).list())
+                .as("écrans par défaut de la maquette (UC14)")
+                .containsExactly("BONNE_REPONSE:1:0:{}", "REPARTITION:2:3:{\"afficherPourcentages\": true}");
         assertThat(jdbc.sql("SELECT repere_texte FROM page_inseree WHERE numero_page = 4").query(String.class)
                 .single()).isEqualTo("fin de page");
         assertThat(jdbc.sql("SELECT date_modification > '2026-01-01' FROM cours WHERE id_cours = 2000")

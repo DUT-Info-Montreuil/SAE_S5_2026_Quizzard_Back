@@ -27,6 +27,9 @@ public record Quiz(
     /** Attente avant la question suivante en passage automatique quand aucun délai n'est réglé (à valider). */
     public static final int DELAI_PASSAGE_PAR_DEFAUT_SEC = 5;
 
+    /** Temps laissé au dernier écran intermédiaire avant le passage automatique (UC14). */
+    public static final int MARGE_DERNIER_ECRAN_SEC = 3;
+
     public Quiz {
         questions = List.copyOf(questions);
     }
@@ -68,15 +71,20 @@ public record Quiz(
     }
 
     /**
-     * Attente entre la clôture d'une question et l'ouverture de la suivante en passage automatique : le dernier écran
-     * intermédiaire de la question, puis le délai réglé sur le quiz (DESIGN.md §4).
+     * Attente entre la clôture d'une question et l'ouverture de la suivante en passage automatique : le délai réglé
+     * sur le quiz, compté depuis la clôture (UC14, DESIGN.md §4). La configuration garantit qu'il laisse 3 s au
+     * dernier écran intermédiaire ; un réglage plus ancien qui ne le ferait pas est allongé d'autant. Sans délai
+     * réglé : le dernier écran, puis 5 s.
      */
     public Duration attenteAvantSuivante(QuestionDeSeance question) {
         int dernierEcran = question.ecrans().stream()
                 .mapToInt(EcranIntermediaire::delaiApresClotureSec)
                 .max()
                 .orElse(0);
-        int delai = delaiPassageAutoSec == null ? DELAI_PASSAGE_PAR_DEFAUT_SEC : delaiPassageAutoSec;
-        return Duration.ofSeconds((long) dernierEcran + delai);
+        if (delaiPassageAutoSec == null) {
+            return Duration.ofSeconds((long) dernierEcran + DELAI_PASSAGE_PAR_DEFAUT_SEC);
+        }
+        int minimum = question.ecrans().isEmpty() ? 0 : dernierEcran + MARGE_DERNIER_ECRAN_SEC;
+        return Duration.ofSeconds(Math.max(delaiPassageAutoSec, minimum));
     }
 }

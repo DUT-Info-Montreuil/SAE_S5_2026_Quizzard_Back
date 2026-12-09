@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -179,6 +180,34 @@ class DeroulementUseCaseTest {
         doubles.clore().executer(id, ID_ENSEIGNANT);
         doubles.demarrer().executerAutomatiquement(id, 2);
         assertThat(seance(id).etat()).isEqualTo(EtatSession.CLOTUREE);
+    }
+
+    @Test
+    void le_prochain_passage_est_annonce_avec_la_correction_et_relu_par_e5() {
+        Long id = lancer(quiz(false, true, 10, qcm(1, 3, new EcranIntermediaire(TypeEcran.BONNE_REPONSE, 1, 0),
+                new EcranIntermediaire(TypeEcran.REPARTITION, 2, 4)), qcm(2, 5)));
+        doubles.demarrer().executer(id, ID_ENSEIGNANT);
+
+        DeroulementSeance etat = doubles.clore().executer(id, ID_ENSEIGNANT);
+
+        LocalDateTime attendu = doubles.horloge.maintenant().plusSeconds(10);
+        assertThat(doubles.diffuseur.prochainsPassages).containsExactly(attendu);
+        assertThat(doubles.minuterie.taches).contains(new Tache("passage", id, 1, attendu));
+        assertThat(etat.prochainPassage()).isEqualTo(attendu);
+
+        DeroulementSeance suivante = doubles.demarrer().executer(id, ID_ENSEIGNANT);
+        assertThat(suivante.prochainPassage()).as("question ouverte : plus de décompte").isNull();
+    }
+
+    @Test
+    void en_passage_manuel_aucun_prochain_passage_n_est_annonce() {
+        Long id = lancer(quiz(qcm(1, 3), qcm(2, 5)));
+        doubles.demarrer().executer(id, ID_ENSEIGNANT);
+
+        DeroulementSeance etat = doubles.clore().executer(id, ID_ENSEIGNANT);
+
+        assertThat(doubles.diffuseur.prochainsPassages).containsExactly((LocalDateTime) null);
+        assertThat(etat.prochainPassage()).isNull();
     }
 
     @Test

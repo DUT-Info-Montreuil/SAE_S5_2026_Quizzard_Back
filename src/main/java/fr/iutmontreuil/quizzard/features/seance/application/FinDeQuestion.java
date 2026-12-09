@@ -64,15 +64,20 @@ class FinDeQuestion {
         seances.mettreAJour(seance);
         // Absente seulement si les pages du cours ont changé pendant la séance : la question est close sans correction.
         quiz.question(position).ifPresent(question -> {
-            publierCorrection(seance, question, position);
-            programmerSuite(seance, quiz, question, position);
+            LocalDateTime maintenant = LocalDateTime.now(horloge);
+            LocalDateTime prochainPassage = quiz.passageAutomatique()
+                    ? maintenant.plus(quiz.attenteAvantSuivante(question))
+                    : null;
+            publierCorrection(seance, question, position, prochainPassage);
+            programmerSuite(seance, question, position, maintenant, prochainPassage);
             evenements.publier(new QuestionCloturee(seance.idSession(), seance.codeAcces(), question.idQuestion(),
                     position));
         });
         journal.evenement("question_close", Map.of("idSession", seance.idSession(), "position", position));
     }
 
-    private void publierCorrection(SeanceAnimee seance, QuestionDeSeance question, int position) {
+    private void publierCorrection(SeanceAnimee seance, QuestionDeSeance question, int position,
+                                   LocalDateTime prochainPassage) {
         CorrectionQuestion correction = CorrectionQuestion.de(question, position,
                 suivi.repartition(seance.idSession(), question.idQuestion()));
         List<ScoreParticipant> scores = suivi.scores(seance.idSession(), question.idQuestion());
@@ -86,11 +91,15 @@ class FinDeQuestion {
                             score.aRepondu(), bonneReponse);
                 })
                 .toList();
-        diffuseur.annoncerCorrection(seance.codeAcces(), correction, resultats);
+        diffuseur.annoncerCorrection(seance.codeAcces(), correction, resultats, prochainPassage);
     }
 
-    private void programmerSuite(SeanceAnimee seance, Quiz quiz, QuestionDeSeance question, int position) {
-        LocalDateTime maintenant = LocalDateTime.now(horloge);
+    /**
+     * Écrans intermédiaires à leur heure (délai compté depuis la clôture) et, en passage automatique, ouverture de la
+     * question suivante au {@code prochainPassage} (UC14).
+     */
+    private void programmerSuite(SeanceAnimee seance, QuestionDeSeance question, int position,
+                                 LocalDateTime maintenant, LocalDateTime prochainPassage) {
         for (EcranIntermediaire ecran : question.ecrans()) {
             if (ecran.delaiApresClotureSec() == 0) {
                 diffuseur.afficherEcran(seance.codeAcces(),
@@ -100,9 +109,8 @@ class FinDeQuestion {
                         maintenant.plusSeconds(ecran.delaiApresClotureSec()));
             }
         }
-        if (quiz.passageAutomatique()) {
-            minuterie.programmerQuestionSuivante(seance.idSession(), position,
-                    maintenant.plus(quiz.attenteAvantSuivante(question)));
+        if (prochainPassage != null) {
+            minuterie.programmerQuestionSuivante(seance.idSession(), position, prochainPassage);
         }
     }
 }

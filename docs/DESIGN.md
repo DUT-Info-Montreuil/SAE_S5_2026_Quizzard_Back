@@ -161,8 +161,11 @@ Règles :
 5. Une réponse est **refusée** (409) si la séance n'est pas `EN_COURS`, si la question n'est pas la question ouverte,
    si l'échéance est dépassée ou si le participant a déjà répondu. La contrainte unique en base est le dernier
    rempart contre les doubles envois simultanés.
-6. Passage automatique (option) : après la clôture et les écrans intermédiaires, la question suivante s'ouvre après
-   `delai_passage_auto_sec`.
+6. Passage automatique (option, UC14) : la question suivante s'ouvre `delai_passage_auto_sec` après la clôture. La
+   configuration exige que ce délai dépasse d'au moins 3 s le dernier écran intermédiaire de chaque question ; un
+   réglage plus ancien qui ne le ferait pas est allongé d'autant. L'échéance part dans `/etat`
+   (`prochainPassage`) pour le décompte de E5. Un « Suivant » de l'enseignant avant l'échéance rend la tâche sans
+   effet (la séance n'est plus à la position attendue).
 7. À la clôture de la séance, le code d'accès et les jetons de participants sont invalidés.
 
 ### Lancer et dérouler une séance (UC7)
@@ -186,6 +189,22 @@ Règles :
   §7) et évolution. Le classement projeté relève de la feature `classement`.
 - Choix **à valider** : délai du passage automatique non réglé = 5 s ; terminer la séance pendant une question la
   clôt et publie sa correction.
+
+### Configurer le déroulé du quiz (UC14)
+
+- Le déroulé est porté par le quiz (`est_note`, `passage_automatique`, `delai_passage_auto_sec`, `affichage_cours`)
+  et par ses questions (`ecran_intermediaire`), sans migration. Feature `quiz` : `QuizAConfigurer`, `Deroule`,
+  `PassageQuestion`, `AffichageCours`, `SequenceEcrans`, `EcranIntermediaire` ; l'exécution en séance reste dans
+  `seance` (`FinDeQuestion`, `MinuterieSeance`), qui lit les écrans par son propre SQL.
+- Tout ou rien : tout est contrôlé avant la première écriture ; ligne du quiz verrouillée comme pour le barème et le
+  lancement. Seuls les écrans qui ont changé sont réécrits (`DELETE` puis `INSERT` pour la question).
+- Refus pendant une séance `PREPAREE` ou `EN_COURS` (`409 QUIZ_EN_SEANCE`), comme l'UC13 : le dossier ne cite que
+  `EN_COURS`, mais les écrans et le passage d'une séance préparée sont lus en direct à chaque clôture.
+- Le mode noté est copié dans la séance au lancement ; son changement est l'action sensible `mode_quiz_modifie`.
+- Écrans d'une question créée (UC3) : `BONNE_REPONSE` à 0 s, `REPARTITION` à 3 s (pourcentages affichés).
+- Choix **à valider** : bornes du dossier (délai 3 à 60 s, écrans à 30 s au plus, 3 à 10 lignes de classement) ;
+  délais des écrans **strictement** croissants avec le rang (deux écrans au même instant ne seraient pas visibles
+  tous les deux) ; `affichageCours` (« Points à clarifier », point 8).
 
 ### Rejoindre une séance
 
