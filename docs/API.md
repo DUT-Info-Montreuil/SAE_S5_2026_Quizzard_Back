@@ -713,12 +713,23 @@ Le temps de réponse est **mesuré par le serveur** ; aucun horodatage envoyé p
 
 | Méthode | Route | Accès | Prio | Description |
 |---|---|---|---|---|
-| `GET` | `/api/classements` | Ens. | M | Mes classements : nom, nombre de quiz, nombre de cours |
+| `GET` | `/api/classements` | Ens. | M | **Fait (ticket 151, dialogue d'insertion de l'UC11).** Mes classements : nom, nombre de quiz, nombre de cours (voir ci-dessous) |
 | `POST` | `/api/classements` | Ens. | M | Créer `{nom, idQuiz: []}` → `201` ; `409` nom déjà utilisé |
 | `GET` | `/api/classements/{idClassement}` | Ens. | M | Détail et lignes du classement (pseudonymes et scores) |
 | `PUT` | `/api/classements/{idClassement}` | Ens. | S | Renommer, relier ou délier des quiz (recalcul) |
 | `DELETE` | `/api/classements/{idClassement}` | Ens. | S | Supprimer → `204` |
 | `GET` | `/api/sessions/{idSession}/classement` | Ens. | M | **Fait (UC11, UC12).** Classement projeté de la séance (E6), avec l'évolution des rangs (voir ci-dessous) |
+
+**Mes classements.** `GET /api/classements`, lu par le dialogue d'insertion d'une page de classement (UC11).
+Enseignant connecté, lu dans la session ; seuls ses classements sont listés, triés par nom. Liste vide s'il n'en a
+pas. Créer un classement (`POST`) viendra avec l'UC10 : en attendant, les classements se créent en base.
+
+```json
+[ { "idClassement": 2, "nom": "Classement du semestre", "nbQuiz": 3, "nbCours": 1 } ]
+```
+
+- `nbQuiz` : quiz reliés au classement ; `nbCours` : cours distincts de ces quiz (0 et 0 sans quiz relié).
+  Compter plutôt les cours où le classement est inséré : à confirmer avec le front.
 
 **Classement projeté d'une séance (E6).** `GET /api/sessions/{idSession}/classement`, lu à l'ouverture de E6 et
 pour relire le classement si la connexion temps réel est perdue. Enseignant propriétaire de la séance. Les dossiers

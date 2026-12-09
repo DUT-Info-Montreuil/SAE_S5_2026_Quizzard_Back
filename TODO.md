@@ -35,6 +35,8 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
   classement), `idClassement` et `nomClassement` dans la lecture et le déplacement des pages ; classement projeté
   `GET /api/sessions/{idSession}/classement` (feature `classement`, contrat commun UC11/UC12). Sans migration.
   Contrat dans [docs/API.md](docs/API.md) §3.2 et §3.6.
+- **Mes classements** (ticket 151, dialogue d'insertion de l'UC11) : `GET /api/classements` (nom, nombre de quiz, nombre de
+  cours) ; lecture seule, sans migration. Contrat dans [docs/API.md](docs/API.md) §3.6.
 
 ## MUST
 
@@ -58,8 +60,8 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
 - Classement projeté (UC11, UC12) : diffuser `/topic/sessions/{codeAcces}/classement` après chaque clôture (même
   corps que `GET /api/sessions/{idSession}/classement`, moins de 2 s) et refuser cet abonnement aux jetons de
   participant.
-- UC10 « Créer un classement » : routes `/api/classements` (le dialogue d'insertion de l'UC11 lit
-  `GET /api/classements`). Le classement cumulé (`cumule = true`, somme des quiz reliés) viendra avec elle ; à
+- UC10 « Créer un classement » : `POST`, `GET {idClassement}`, `PUT` et `DELETE /api/classements` (la liste
+  `GET /api/classements` est faite). Le classement cumulé (`cumule = true`, somme des quiz reliés) viendra avec elle ; à
   confirmer avec l'équipe front : comment E6 désigne le classement à cumuler (la page porte `idClassement`).
 - UC12 : `GET /api/public/sessions/{codeAcces}/classement/moi` (rang de l'étudiant).
 
