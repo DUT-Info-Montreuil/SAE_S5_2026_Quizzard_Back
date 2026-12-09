@@ -5,10 +5,12 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
 import fr.iutmontreuil.quizzard.features.seance.application.dto.CorrectionQuestion;
+import fr.iutmontreuil.quizzard.features.seance.application.dto.ImageDeQuestion;
 import fr.iutmontreuil.quizzard.features.seance.application.port.ImagesDeQuestion;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.QuestionProjetee;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.RepartitionReponses;
@@ -39,15 +41,20 @@ public class FormatSeance {
         }
         boolean qcm = q.type() == TypeQuestion.QCM;
         boolean relier = q.type() == TypeQuestion.POINTS_A_RELIER;
+        Map<Long, ImageDeQuestion> imagesPropositions = qcm ? images.pourPropositions(q.idQuestion()) : Map.of();
         return new QuestionJson(q.idQuestion(), q.position(), q.type().name(), q.enonce(), q.dureeSec(),
                 date(q.echeance()),
                 qcm ? q.propositions().stream()
-                        .map(e -> new QuestionJson.Proposition(e.id(), e.libelle())).toList() : null,
+                        .map(e -> new QuestionJson.Proposition(e.id(), e.libelle(),
+                                image(imagesPropositions.get(e.id())))).toList() : null,
                 qcm ? q.choixMultiple() : null,
                 relier ? elements(q.elementsGauche()) : null,
                 relier ? elements(q.elementsDroite()) : null,
-                images.trouver(q.idQuestion()).map(i -> new QuestionJson.Image(i.largeur(), i.hauteur()))
-                        .orElse(null));
+                image(images.trouver(q.idQuestion()).orElse(null)));
+    }
+
+    private static QuestionJson.Image image(ImageDeQuestion image) {
+        return image == null ? null : new QuestionJson.Image(image.largeur(), image.hauteur());
     }
 
     public CorrectionJson correction(CorrectionQuestion c) {

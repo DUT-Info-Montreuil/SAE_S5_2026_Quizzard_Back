@@ -1,5 +1,7 @@
 package fr.iutmontreuil.quizzard.features.seance.infrastructure.persistance;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -31,5 +33,37 @@ class PostgresImagesDeQuestion implements ImagesDeQuestion {
                 .query((l, i) -> new ImageDeQuestion(l.getInt("largeur"), l.getInt("hauteur"),
                         l.getString("chemin_stockage"), l.getString("type_mime")))
                 .optional();
+    }
+
+    @Override
+    public Optional<ImageDeQuestion> trouverPourProposition(Long idQuestion, Long idProposition) {
+        return jdbc.sql("""
+                        SELECT i.largeur, i.hauteur, i.chemin_stockage, i.type_mime
+                          FROM proposition p
+                          JOIN image i ON i.id_image = p.id_image
+                         WHERE p.id_question = :idQuestion AND p.id_proposition = :idProposition
+                           AND i.chemin_stockage IS NOT NULL
+                        """)
+                .param("idQuestion", idQuestion)
+                .param("idProposition", idProposition)
+                .query((l, i) -> new ImageDeQuestion(l.getInt("largeur"), l.getInt("hauteur"),
+                        l.getString("chemin_stockage"), l.getString("type_mime")))
+                .optional();
+    }
+
+    @Override
+    public Map<Long, ImageDeQuestion> pourPropositions(Long idQuestion) {
+        Map<Long, ImageDeQuestion> images = new LinkedHashMap<>();
+        jdbc.sql("""
+                        SELECT p.id_proposition, i.largeur, i.hauteur, i.chemin_stockage, i.type_mime
+                          FROM proposition p
+                          JOIN image i ON i.id_image = p.id_image
+                         WHERE p.id_question = :idQuestion AND i.chemin_stockage IS NOT NULL
+                        """)
+                .param("idQuestion", idQuestion)
+                .query((l, i) -> images.put(l.getLong("id_proposition"), new ImageDeQuestion(l.getInt("largeur"),
+                        l.getInt("hauteur"), l.getString("chemin_stockage"), l.getString("type_mime"))))
+                .list();
+        return images;
     }
 }

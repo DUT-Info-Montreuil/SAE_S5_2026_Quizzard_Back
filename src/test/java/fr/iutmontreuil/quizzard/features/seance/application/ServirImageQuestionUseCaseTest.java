@@ -88,6 +88,23 @@ class ServirImageQuestionUseCaseTest {
     }
 
     @Test
+    void l_image_d_une_proposition_est_servie_pour_la_question_ouverte_seulement() {
+        seance(EtatSession.EN_COURS, OUVERTE);
+        when(images.trouverPourProposition(OUVERTE, 41L)).thenReturn(Optional.of(new ImageDeQuestion(4, 3,
+                "images/schema.png", "image/png")));
+        when(fichiers.fichierLisible("images/schema.png")).thenReturn(Optional.of(FICHIER));
+
+        assertThat(cas.executer(CODE, OUVERTE, 41L).fichier()).isEqualTo(FICHIER);
+        // Proposition d'une autre question, sans image ou fichier disparu : même refus.
+        assertThatThrownBy(() -> cas.executer(CODE, OUVERTE, 42L))
+                .isInstanceOf(ImageQuestionIntrouvableException.class);
+        assertThatThrownBy(() -> cas.executer(CODE, 8L, 41L)).isInstanceOf(ImageQuestionIntrouvableException.class);
+        seance(EtatSession.CLOTUREE, OUVERTE);
+        assertThatThrownBy(() -> cas.executer(CODE, OUVERTE, 41L))
+                .isInstanceOf(ImageQuestionIntrouvableException.class);
+    }
+
+    @Test
     void un_code_d_acces_inconnu_donne_seance_introuvable() {
         when(sessions.trouverParCodeAcces("INCONNU")).thenReturn(Optional.empty());
 

@@ -631,8 +631,12 @@ sans image). Le front réserve la place avec ces dimensions et charge le fichier
 participant, car une balise `<img>` ne peut pas envoyer d'en-tête et l'écran projeté n'a pas de jeton : le code
 d'accès, qui donne déjà accès à la séance, suffit. L'image n'est servie que pour la question de la position courante
 d'une séance en cours ; celle d'une question à venir, d'une séance préparée ou close donne `404` `IMAGE_INTROUVABLE`
-(même réponse si la question n'a pas d'image), et `404` si le code d'accès est inconnu. Les images des propositions
-d'un QCM (ticket 145) ne sont pas encore servies.
+(même réponse si la question n'a pas d'image), et `404` si le code d'accès est inconnu.
+
+Les propositions d'un QCM peuvent aussi avoir une image (ticket 145) : `propositions[i].image` (`{largeur, hauteur}`,
+absent sans image) et `libelle` vide pour une image seule. Le fichier se lit sur
+`GET /api/public/sessions/{codeAcces}/questions/{idQuestion}/propositions/{idProposition}/image`, avec les mêmes
+règles, les mêmes en-têtes et les mêmes `404` (proposition d'une autre question ou sans image comprises).
 
 **Répondre.** Corps selon le type de la question (un seul des trois contenus est lu) :
 

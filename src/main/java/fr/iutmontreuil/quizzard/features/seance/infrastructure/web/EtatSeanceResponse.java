@@ -40,7 +40,8 @@ record EtatSeanceResponse(QuestionResponse question, boolean dejaRepondu, int sc
     record ImageResponse(int largeur, int hauteur) {
     }
 
-    record PropositionResponse(Long idProposition, String libelle) {
+    /** @param image image de la proposition, ou absente ; {@code libelle} est vide pour une image seule */
+    record PropositionResponse(Long idProposition, String libelle, ImageResponse image) {
     }
 
     /** Élément à relier, désigné par l'identifiant de sa paire. */

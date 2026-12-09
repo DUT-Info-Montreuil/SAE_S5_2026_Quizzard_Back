@@ -29,7 +29,8 @@ public record QuestionJson(
     public record Image(int largeur, int hauteur) {
     }
 
-    public record Proposition(Long idProposition, String libelle) {
+    /** @param image image de la proposition, ou absente ; {@code libelle} est vide pour une image seule */
+    public record Proposition(Long idProposition, String libelle, Image image) {
     }
 
     /** Élément à relier, désigné par l'identifiant de sa paire. */

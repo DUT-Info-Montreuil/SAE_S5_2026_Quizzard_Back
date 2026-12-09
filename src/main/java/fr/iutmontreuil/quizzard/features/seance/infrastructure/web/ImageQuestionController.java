@@ -35,7 +35,17 @@ class ImageQuestionController {
      */
     @GetMapping("/api/public/sessions/{codeAcces}/questions/{idQuestion}/image")
     ResponseEntity<Resource> lire(@PathVariable String codeAcces, @PathVariable Long idQuestion) {
-        ImageAServirEtudiant image = servirImage.executer(codeAcces, idQuestion);
+        return fichier(servirImage.executer(codeAcces, idQuestion));
+    }
+
+    /** L'image d'une proposition de QCM (ticket 145), avec les mêmes règles. */
+    @GetMapping("/api/public/sessions/{codeAcces}/questions/{idQuestion}/propositions/{idProposition}/image")
+    ResponseEntity<Resource> lireProposition(@PathVariable String codeAcces, @PathVariable Long idQuestion,
+                                             @PathVariable Long idProposition) {
+        return fichier(servirImage.executer(codeAcces, idQuestion, idProposition));
+    }
+
+    private static ResponseEntity<Resource> fichier(ImageAServirEtudiant image) {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(image.typeMime()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().build().toString())
