@@ -25,6 +25,9 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
   proposition dans la répartition des résultats (UC17).
 - **Éditeur E3, pages insérées** : `GET /api/cours/{idCours}/versions/{idVersion}/pages`, `DELETE` et `PATCH`
   `/api/pages/{idPage}` (retirer, déplacer), `GET .../versions/{idVersion}/fichier` (PDF pour PDF.js).
+- **Éditeur E3, supprimer une question** : `DELETE /api/questions/{idQuestion}` archive la question (jamais
+  d'effacement) et retire sa page de la dernière version du cours ; sans migration. Contrat dans
+  [docs/API.md](docs/API.md) §3.3.
 - **UC17 « Consulter les résultats d'une séance »** (feature `resultat`) : `GET /api/cours/{idCours}/sessions`
   (historique des séances terminées) et `GET /api/sessions/{idSession}/resultats` (par question, par participant,
   synthèse, `nbReponsesAExaminer`) ; lecture seule, sans migration. Contrat dans [docs/API.md](docs/API.md) §3.7.

@@ -341,7 +341,7 @@ l'UC4/UC5 (§3.3). Retirer ou déplacer une page de classement suit les mêmes r
 | `PUT` | `/api/questions/{idQuestion}` | Ens. | M | Remplacer une question ; `409` si verrouillée |
 | `GET` | `/api/questions/{idQuestion}/bareme` | Ens. | M | **Fait (UC13).** Barème et durée actuels, pour remplir le formulaire de E3 (détail ci-dessous) |
 | `PUT` | `/api/questions/{idQuestion}/bareme` | Ens. | M | **Fait (UC13).** Barème et durée de la question (détail ci-dessous) ; modifiable hors séance, même verrouillée |
-| `DELETE` | `/api/questions/{idQuestion}` | Ens. | M | Archiver une question → `204` |
+| `DELETE` | `/api/questions/{idQuestion}` | Ens. | M | **Fait (éditeur E3).** Archiver une question et retirer sa page de la dernière version → `204` (détail ci-dessous) |
 | `GET` | `/api/questions/{idQuestion}/contenu` | Ens. | M | **Fait (UC4).** Type, énoncé, réponses attendues et image actuels, pour remplir l'éditeur E3 (détail ci-dessous) |
 | `PUT` | `/api/questions/{idQuestion}/contenu` | Ens. | M | **Fait (UC4).** Choisir le type et saisir le contenu d'une question en une requête (détail ci-dessous) |
 | `POST` | `/api/images` | Ens. | S | **Fait (UC4).** Téléverser l'image d'une question (PNG, JPEG, WebP, 2 Mo) → `201`, image orpheline jusqu'à l'enregistrement du contenu |
@@ -474,6 +474,29 @@ normalisé comme une réponse d'étudiant (espaces autour retirés, espaces mult
 `REQUETE_INVALIDE` si `modeMotif` ou `exemple` manque ou si l'exemple dépasse 1 000 caractères ; `422`
 `CONTENU_INVALIDE` motif vide ou de plus de 500 caractères, `MOTIF_INVALIDE` expression qui ne compile pas
 (`champs.motif`).
+
+**Fait (éditeur E3) : `DELETE /api/questions/{idQuestion}`**, supprimer une question depuis l'éditeur (le front
+demande une confirmation avant l'appel). Enseignant connecté, propriétaire du cours de la question, jeton CSRF.
+`204` sans corps. La question est **archivée** (`archivee = true`), jamais effacée : ses réponses passées, les séances
+qui l'ont jouée (`seance_question`) et les versions passées du cours la référencent encore. Une question verrouillée
+(déjà jouée) s'archive comme une autre.
+
+- La page qui la présente dans la **dernière** version du cours est retirée et les pages restées au même endroit sont
+  renumérotées (rangs 0, 1, 2…), comme `DELETE /api/pages/{idPage}` ; le cours est alors marqué modifié. Les versions
+  passées gardent leurs pages, comme pour la copie d'une question verrouillée (UC4).
+- Son contenu et ses images (celle de la question, celles des réponses) restent rattachés à la question archivée,
+  comme pour une question remplacée par sa copie.
+- Le quiz est conservé, même s'il n'a plus de question.
+- Action sensible journalisée (`question_archivee`), sans donnée personnelle.
+- Lignes du cours puis du quiz verrouillées (`SELECT … FOR UPDATE`) : un archivage envoyé pendant le lancement d'une
+  séance attend sa fin, puis reçoit `409`.
+
+| Cas (archiver une question) | Statut | `code` | `error` |
+|---|---|---|---|
+| Pas connecté | `401` | — | Vous devez être connecté. |
+| Identifiant qui n'est pas un nombre | `400` | — | La requête est mal formée. |
+| Question inexistante, déjà archivée, d'un quiz ou d'un cours archivé, ou d'un autre enseignant | `404` | `QUESTION_INTROUVABLE` | Question introuvable : rechargez l'éditeur. |
+| Une séance du quiz est lancée et pas terminée (`PREPAREE` ou `EN_COURS`) | `409` | `QUIZ_EN_SEANCE` | Ce quiz est en cours de séance : réessayez après sa clôture. |
 
 **Fait (UC13) : `PUT /api/questions/{idQuestion}/bareme`**, paramétrer le barème et la durée d'une question
 (écran E3, éléments 8 et 12, bouton « Enregistrer »). Enseignant connecté, propriétaire du cours de la question,
