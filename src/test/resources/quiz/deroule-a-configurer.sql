@@ -2,6 +2,7 @@
 -- en séance (préparée ou en cours), archivé, d'un cours archivé ; et le quiz d'un autre enseignant.
 -- Remplace la création des quiz (UC3) et la connexion (UC1).
 TRUNCATE enseignant CASCADE;
+DELETE FROM journal_evenement WHERE type_action = 'mode_quiz_modifie';
 
 INSERT INTO enseignant (id_enseignant, identifiant_ldap, nom, prenom, origine_compte, date_creation)
 VALUES (1400, 'enseignant.test', 'Test', 'Enseignant', 'LOCAL', LOCALTIMESTAMP),
