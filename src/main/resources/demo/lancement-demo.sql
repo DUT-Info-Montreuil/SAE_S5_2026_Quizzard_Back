@@ -13,10 +13,10 @@ DELETE FROM question WHERE id_quiz = 910000;
 DELETE FROM quiz WHERE id_quiz = 910000;
 DELETE FROM version_cours WHERE id_version = 910000;
 DELETE FROM cours WHERE id_cours = 910000;
-DELETE FROM enseignant WHERE id_enseignant = 910000;
 
 INSERT INTO enseignant (id_enseignant, identifiant_ldap, nom, prenom, origine_compte, role, date_creation)
-VALUES (910000, 'demo.lancement', 'Démo', 'Lancement', 'LOCAL', 'ENSEIGNANT', LOCALTIMESTAMP);
+VALUES (910000, 'demo.lancement', 'Démo', 'Lancement', 'LOCAL', 'ENSEIGNANT', LOCALTIMESTAMP)
+ON CONFLICT (id_enseignant) DO NOTHING;
 
 INSERT INTO cours (id_cours, titre, date_creation, date_modification, id_enseignant)
 VALUES (910000, 'Réseaux (démo UC7)', LOCALTIMESTAMP, LOCALTIMESTAMP, 910000);
