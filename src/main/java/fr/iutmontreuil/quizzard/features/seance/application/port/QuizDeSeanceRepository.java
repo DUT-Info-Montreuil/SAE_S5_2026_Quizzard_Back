@@ -34,7 +34,9 @@ public interface QuizDeSeanceRepository {
     /**
      * Copie le barème et la durée effective (celle de la question, sinon celle du quiz) de chaque question jouée dans
      * {@code seance_question}. Le calcul des points (UC9) et la correction (UC16) lisent cette copie : modifier le
-     * barème ensuite (UC13) n'a aucun effet sur une séance lancée ou passée.
+     * barème ensuite (UC13) n'a aucun effet sur une séance lancée ou passée. La position de chaque question (ordre des
+     * pages de la version présentée) y est figée aussi : les résultats (UC17) ne bougent pas si une question jouée est
+     * modifiée ensuite (QUIZZARD-138).
      */
     void figerBaremes(Long idSession, Collection<Long> idQuestions);
 }

@@ -41,11 +41,12 @@ VALUES (4000, 'UC16-CLOTUREE', 'CLOTUREE', TRUE, LOCALTIMESTAMP, LOCALTIMESTAMP,
        (4001, 'UC16-EN-COURS', 'EN_COURS', TRUE, LOCALTIMESTAMP, NULL, 1, 4000, 4000),
        (4002, 'UC16-AUTRE', 'CLOTUREE', FALSE, LOCALTIMESTAMP, LOCALTIMESTAMP, 1, 4001, 4001);
 
-INSERT INTO seance_question (id_session, id_question, points_max, decroissance_temps, points_partiels, duree_sec)
-VALUES (4000, 4000, 1000, TRUE, FALSE, 30),
-       (4000, 4001, 1000, TRUE, FALSE, 20),
-       (4001, 4000, 1000, TRUE, FALSE, 30),
-       (4002, 4003, 1000, TRUE, FALSE, 20);
+INSERT INTO seance_question (id_session, id_question, points_max, decroissance_temps, points_partiels, duree_sec,
+                             position)
+VALUES (4000, 4000, 1000, TRUE, FALSE, 30, 1),
+       (4000, 4001, 1000, TRUE, FALSE, 20, 2),
+       (4001, 4000, 1000, TRUE, FALSE, 30, 1),
+       (4002, 4003, 1000, TRUE, FALSE, 20, 1);
 
 -- Scores : somme des points finaux (Alice 1000 + 500 au QCM).
 INSERT INTO participant (id_participant, pseudonyme, identite_verifiee, score_total, date_entree, jeton_reconnexion,

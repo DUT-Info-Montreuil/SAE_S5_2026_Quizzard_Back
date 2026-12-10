@@ -340,7 +340,9 @@ La règle exacte de repérage (taille du repère, tolérance) est à confirmer p
 
 ## 8. Résultats et export (UC17, UC18)
 
-- Par question : taux de réussite, répartition des réponses, temps moyen.
+- Par question : taux de réussite, répartition des réponses, temps moyen. Les questions suivent la position figée
+  au lancement (`seance_question.position`, V8), pas les pages actuelles : modifier une question jouée crée une copie
+  qui la remplace dans les pages, sans réordonner les séances passées (QUIZZARD-138).
 - Par participant : rang, pseudonyme (ou identité en quiz noté, visible du seul enseignant propriétaire), score,
   détail des réponses, marque « identité non vérifiée ».
 - Export CSV : UTF-8 avec BOM (ouverture correcte dans Excel), séparateur `;`, une ligne par participant et une
