@@ -138,8 +138,10 @@ class ClassementEtudiantWebTest {
     void un_code_inconnu_ou_trop_long_donne_404() throws Exception {
         monRang("/api/public/sessions/INCONNU/classement/moi", "jeton-bob")
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.error").value("Ce quiz est introuvable."));
+                .andExpect(jsonPath("$.code").value("SESSION_INTROUVABLE"))
+                .andExpect(jsonPath("$.error").value("Ce quiz n'existe pas ou est terminé."));
         monRang("/api/public/sessions/" + "x".repeat(40) + "/classement/moi", "jeton-bob")
-                .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("SESSION_INTROUVABLE"));
     }
 }

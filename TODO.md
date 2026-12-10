@@ -33,8 +33,10 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
   clôture (événement `QuestionCloturee` publié par l'UC7, même corps que la route de l'UC11 ; abonnement refusé aux
   étudiants) et rang de l'étudiant `GET /api/public/sessions/{codeAcces}/classement/moi` (reprise de E9). Sans
   migration. Contrat dans [docs/API.md](docs/API.md) §3.5, §3.6 et §4. Ex aequo : même rang, puis rang
-  suivant (1, 2, 2, 3), affichés par ordre alphabétique (règle du client, appliquée aussi au message de l'UC7 et aux
-  résultats de l'UC17). Reste côté front : relire `…/classement/moi` après chaque reconnexion STOMP.
+  suivant sauté (1, 2, 2, 4), affichés par ordre alphabétique (règle du client du 09/12/2026, appliquée aussi au
+  message de l'UC7 et aux résultats de l'UC17). Code inconnu sur `…/classement/moi` : 404 `SESSION_INTROUVABLE` ;
+  `position` ajoutée au message `/user/queue/resultat`. Reste côté front : relire `…/classement/moi` après chaque
+  reconnexion STOMP.
 
 ## MUST
 

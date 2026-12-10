@@ -81,7 +81,7 @@ class FinDeQuestion {
         List<ResultatPersonnel> resultats = scores.stream()
                 .map(score -> {
                     ClassementDeSeance.Rang rang = rangs.get(score.idParticipant());
-                    return new ResultatPersonnel(score.idParticipant(), question.idQuestion(),
+                    return new ResultatPersonnel(score.idParticipant(), question.idQuestion(), position,
                             score.pointsQuestion(), score.scoreTotal(), rang.rang(), scores.size(), rang.evolution(),
                             score.aRepondu(), bonneReponse);
                 })

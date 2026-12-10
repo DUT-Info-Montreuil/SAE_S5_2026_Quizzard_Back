@@ -94,6 +94,7 @@ class DeroulementUseCaseTest {
                 .satisfies(c -> assertThat(c.repartition()).hasSize(2));
         assertThat(doubles.diffuseur.resultats).hasSize(2).first().satisfies(r -> {
             assertThat(r.idParticipant()).isEqualTo(5L);
+            assertThat(r.position()).isEqualTo(1);
             assertThat(r.points()).isEqualTo(900);
             assertThat(r.rang()).isEqualTo(1);
             assertThat(r.nombreParticipants()).isEqualTo(2);

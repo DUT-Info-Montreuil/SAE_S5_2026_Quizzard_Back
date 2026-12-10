@@ -136,7 +136,8 @@ class ConsulterResultatsSeanceWebTest {
                 .andExpect(jsonPath("$.questions[2].repartition[1].nombre").value(1))
                 .andExpect(jsonPath("$.questions[2].repartition[2].cle").value("REFUSEES"))
                 .andExpect(jsonPath("$.questions[2].repartition[2].nombre").value(0))
-                // Égalité à 1 800 : même rang, affichés dans l'ordre alphabétique (Loutre a pourtant répondu plus vite).
+                // Égalité à 1 800 : même rang, affichés dans l'ordre alphabétique (Loutre a pourtant répondu plus vite) ;
+                // le rang suivant est sauté : Renard est 3e (1, 1, 3).
                 .andExpect(jsonPath("$.participants", hasSize(3)))
                 .andExpect(jsonPath("$.participants[0].rang").value(1))
                 .andExpect(jsonPath("$.participants[0].pseudonyme").value("Capybara"))
@@ -149,7 +150,7 @@ class ConsulterResultatsSeanceWebTest {
                 .andExpect(jsonPath("$.participants[1].points[0].idQuestion").value(5001))
                 .andExpect(jsonPath("$.participants[1].points[0].points").value(0))
                 .andExpect(jsonPath("$.participants[1].points[2].points").value(1400))
-                .andExpect(jsonPath("$.participants[2].rang").value(2))
+                .andExpect(jsonPath("$.participants[2].rang").value(3))
                 .andExpect(jsonPath("$.participants[2].pseudonyme").value("Renard"))
                 .andExpect(jsonPath("$.participants[2].identiteVerifiee").value(false))
                 .andExpect(jsonPath("$.participants[2].identite").doesNotExist())
