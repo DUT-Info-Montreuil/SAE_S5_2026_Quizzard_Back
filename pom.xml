@@ -10,7 +10,7 @@
     </parent>
     <groupId>fr.iutmontreuil</groupId>
     <artifactId>SAE_S5_2026_Quizzard_Back</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>1.0.0</version>
     <name>SAE_S5_2026_Quizzard_Back</name>
     <description>SAE_S5_2026_Quizzard_Back</description>
     <url/>
