@@ -2,6 +2,8 @@ package fr.iutmontreuil.quizzard.features.seance.infrastructure.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -122,7 +124,9 @@ class DeroulementWebTest {
                 .andExpect(jsonPath("$.question.propositions").doesNotExist());
         commander(id, "questions/courante/cloture")
                 .andExpect(jsonPath("$.correction.paires", hasSize(3)))
-                .andExpect(jsonPath("$.correction.paires[0].libelleDroite").value("HTTP"));
+                // Associations dans l'ordre de la colonne de gauche, désignées par leur place : 1, 2, 3.
+                .andExpect(jsonPath("$.correction.paires[*].gauche", contains(1, 2, 3)))
+                .andExpect(jsonPath("$.correction.paires[*].libelleDroite", hasItem("HTTP")));
 
         commander(id, "questions/suivante")
                 .andExpect(jsonPath("$.question.type").value("REPONSE_LIBRE"))

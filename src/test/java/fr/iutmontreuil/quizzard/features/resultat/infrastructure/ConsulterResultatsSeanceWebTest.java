@@ -160,6 +160,26 @@ class ConsulterResultatsSeanceWebTest {
     }
 
     @Test
+    void la_repartition_d_un_qcm_donne_l_image_de_chaque_proposition_qui_en_a_une() throws Exception {
+        jdbc.sql("""
+                INSERT INTO image (id_image, nom_fichier, chemin_stockage, type_mime, taille_octets, largeur, hauteur,
+                                   empreinte, date_ajout, id_enseignant)
+                VALUES (5000, 'port.png', 'images/port.png', 'image/png', 3, 600, 400, repeat('a', 64),
+                        LOCALTIMESTAMP, 5000)
+                """).update();
+        jdbc.sql("UPDATE proposition SET id_image = 5000, libelle = '' WHERE id_proposition = 5001").update();
+
+        resultats(5000)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.questions[0].repartition[0].image").doesNotExist())
+                .andExpect(jsonPath("$.questions[0].repartition[1].libelle").value(""))
+                .andExpect(jsonPath("$.questions[0].repartition[1].image.idImage").value(5000))
+                .andExpect(jsonPath("$.questions[0].repartition[1].image.url").value("/api/images/5000"))
+                .andExpect(jsonPath("$.questions[0].repartition[1].image.largeur").value(600))
+                .andExpect(jsonPath("$.questions[0].repartition[1].nombre").value(1));
+    }
+
+    @Test
     void l_identite_n_est_jamais_envoyee_pour_une_seance_non_notee() throws Exception {
         resultats(5001)
                 .andExpect(status().isOk())

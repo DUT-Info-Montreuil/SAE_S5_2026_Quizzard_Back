@@ -56,7 +56,8 @@ class DemoSeanceTest {
                 .andExpect(jsonPath("$.elementsGauche.length()").value(3));
         mvc.perform(post("/api/public/sessions/DEMO/reponses").header("X-Jeton-Participant", JETON)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"idQuestion\": 900001, \"liens\": [{\"gauche\": 900000, \"droite\": 900000}]}"))
+                        // Éléments désignés par leur place dans chaque colonne mélangée (1 à 3).
+                        .content("{\"idQuestion\": 900001, \"liens\": [{\"gauche\": 1, \"droite\": 1}]}"))
                 .andExpect(status().isCreated());
 
         mvc.perform(post("/api/demo/sessions/DEMO/questions/3"))

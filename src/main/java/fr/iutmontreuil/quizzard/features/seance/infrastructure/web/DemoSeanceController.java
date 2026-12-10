@@ -21,11 +21,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import fr.iutmontreuil.quizzard.features.seance.application.LireEtatSeanceUseCase;
+import fr.iutmontreuil.quizzard.features.seance.application.port.GrainesDeMelange;
+import fr.iutmontreuil.quizzard.features.seance.application.port.ImagesDeQuestion;
 import fr.iutmontreuil.quizzard.features.seance.application.port.QuestionRepository;
 import fr.iutmontreuil.quizzard.features.seance.application.port.SessionQuizRepository;
 import fr.iutmontreuil.quizzard.features.seance.domain.Question;
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionIntrouvableException;
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionQuiz;
+import fr.iutmontreuil.quizzard.features.seance.domain.TypeQuestion;
 import fr.iutmontreuil.quizzard.features.seance.infrastructure.web.EtatSeanceResponse.QuestionResponse;
 import javax.sql.DataSource;
 
@@ -52,17 +55,21 @@ class DemoSeanceController implements ApplicationRunner {
     private final QuestionRepository questions;
     private final SimpMessagingTemplate messages;
     private final SeanceMapper mapper;
+    private final ImagesDeQuestion images;
+    private final GrainesDeMelange graines;
     private final Clock horloge;
 
     DemoSeanceController(DataSource source, JdbcClient jdbc, SessionQuizRepository sessions,
                          QuestionRepository questions, SimpMessagingTemplate messages, SeanceMapper mapper,
-                         Clock horloge) {
+                         ImagesDeQuestion images, GrainesDeMelange graines, Clock horloge) {
         this.source = source;
         this.jdbc = jdbc;
         this.sessions = sessions;
         this.questions = questions;
         this.messages = messages;
         this.mapper = mapper;
+        this.images = images;
+        this.graines = graines;
         this.horloge = horloge;
     }
 
@@ -97,7 +104,10 @@ class DemoSeanceController implements ApplicationRunner {
                 .param("e", echeance).param("c", codeAcces).update();
 
         SessionQuiz ouverte = sessions.trouverParCodeAcces(codeAcces).orElseThrow();
-        QuestionResponse message = mapper.versResponse(LireEtatSeanceUseCase.pourEtudiant(question, ouverte));
+        long graine = question.type() == TypeQuestion.POINTS_A_RELIER
+                ? graines.graine(ouverte.idSession(), question.idQuestion()) : 0;
+        QuestionResponse message = mapper.versResponse(LireEtatSeanceUseCase.pourEtudiant(question, ouverte,
+                images.dimensions(question.idQuestion()), graine));
         messages.convertAndSend("/topic/sessions/" + codeAcces + "/etat", new EtatMessage("EN_COURS", position,
                 question.idQuestion(), mapper.avecDecalage(echeance)));
         messages.convertAndSend("/topic/sessions/" + codeAcces + "/question", message);

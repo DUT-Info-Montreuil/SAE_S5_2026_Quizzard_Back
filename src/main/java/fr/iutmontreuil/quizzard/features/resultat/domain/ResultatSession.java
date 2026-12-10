@@ -103,7 +103,8 @@ public record ResultatSession(List<ResultatQuestion> questions, List<ResultatPar
                 for (int i = 0; i < propositions.size(); i++) {
                     Long id = propositions.get(i).idProposition();
                     int nombre = (int) reponses.stream().filter(r -> r.propositionsCochees().contains(id)).count();
-                    parProposition.add(new Repartition(lettre(i), propositions.get(i).libelle(), nombre));
+                    parProposition.add(new Repartition(lettre(i), propositions.get(i).libelle(), nombre,
+                            propositions.get(i).image()));
                 }
                 yield parProposition;
             }

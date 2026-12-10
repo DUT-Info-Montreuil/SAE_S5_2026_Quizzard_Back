@@ -10,14 +10,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import fr.iutmontreuil.quizzard.features.seance.application.dto.EtatSeanceEtudiant;
+import fr.iutmontreuil.quizzard.features.seance.application.dto.ImagesQuestion;
+import fr.iutmontreuil.quizzard.features.seance.application.dto.ImagesQuestion.Dimensions;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.QuestionPourEtudiant;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.QuestionPourEtudiant.Choix;
 import fr.iutmontreuil.quizzard.features.quiz.domain.Bareme;
+import fr.iutmontreuil.quizzard.features.seance.domain.ElementsARelier;
 import fr.iutmontreuil.quizzard.features.seance.domain.EtatSession;
 import fr.iutmontreuil.quizzard.features.seance.domain.Paire;
 import fr.iutmontreuil.quizzard.features.seance.domain.Participant;
@@ -35,6 +39,7 @@ class LireEtatSeanceUseCaseTest {
     private final Doublures.Questions questions = new Doublures.Questions();
     private final Doublures.Reponses reponses = new Doublures.Reponses();
     private final DoublesLancement.Suivi suivi = new DoublesLancement.Suivi();
+    private final DoublesLancement.Images images = new DoublesLancement.Images();
     private LireEtatSeanceUseCase useCase;
 
     /** Score d'un participant ; {@code pointsQuestion} : ce que la question courante lui a rapporté. */
@@ -51,7 +56,36 @@ class LireEtatSeanceUseCaseTest {
         questions.parId.put(ID_QUESTION, Doublures.qcm());
         IdentificationParticipant identification = new IdentificationParticipant(sessions, participants);
         suivi.scores = List.of(score(ID_PARTICIPANT, 1250, 0));
-        useCase = new LireEtatSeanceUseCase(identification, questions, reponses, suivi);
+        useCase = new LireEtatSeanceUseCase(identification, questions, reponses, suivi, images,
+                DoublesLancement.GRAINES);
+    }
+
+    @Test
+    void les_dimensions_des_images_de_la_question_et_des_propositions_sont_renvoyees() {
+        images.parQuestion.put(ID_QUESTION, new ImagesQuestion(new Dimensions(1200, 800),
+                Map.of(42L, new Dimensions(600, 400)), Map.of(), Map.of()));
+
+        QuestionPourEtudiant question = useCase.executer(CODE, JETON).question();
+
+        assertThat(question.image()).isEqualTo(new Dimensions(1200, 800));
+        assertThat(question.propositions()).containsExactly(new Choix(41L, "LDAP"),
+                new Choix(42L, "SMTP", new Dimensions(600, 400)));
+    }
+
+    @Test
+    void les_dimensions_des_images_des_elements_a_relier_sont_renvoyees_de_leur_cote() {
+        questions.parId.put(ID_QUESTION, new QuestionPointsARelier(ID_QUESTION, "Relie", 20,
+                new Bareme(1000, true, true), List.of(new Paire(61L, "", "France"), new Paire(62L, "Rome", ""))));
+        images.parQuestion.put(ID_QUESTION, new ImagesQuestion(null, Map.of(),
+                Map.of(61L, new Dimensions(300, 200)), Map.of(62L, new Dimensions(400, 300))));
+
+        QuestionPourEtudiant question = useCase.executer(CODE, JETON).question();
+        ElementsARelier elements = ElementsARelier.melanger(List.of(61L, 62L), DoublesLancement.GRAINE);
+
+        assertThat(question.elementsGauche()).containsExactlyInAnyOrder(
+                new Choix(elements.idGauche(61L), "", new Dimensions(300, 200)), new Choix(elements.idGauche(62L), "Rome"));
+        assertThat(question.elementsDroite()).containsExactlyInAnyOrder(new Choix(elements.idDroite(61L), "France"),
+                new Choix(elements.idDroite(62L), "", new Dimensions(400, 300)));
     }
 
     @Test
@@ -92,6 +126,9 @@ class LireEtatSeanceUseCaseTest {
                 .containsExactlyInAnyOrder("HTTP", "DNS", "SMTP", "SSH");
         assertThat(seconde).isEqualTo(premiere);
         assertThat(premiere.propositions()).isEmpty();
+        // Les éléments ne portent plus l'identifiant de leur paire : 1 à 4 dans l'ordre d'affichage de chaque colonne.
+        assertThat(premiere.elementsGauche()).extracting(Choix::id).containsExactly(1L, 2L, 3L, 4L);
+        assertThat(premiere.elementsDroite()).extracting(Choix::id).containsExactly(1L, 2L, 3L, 4L);
     }
 
     @Test

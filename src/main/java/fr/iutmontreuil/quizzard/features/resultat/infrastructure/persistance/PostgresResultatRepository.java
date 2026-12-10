@@ -18,6 +18,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import fr.iutmontreuil.quizzard.features.resultat.application.port.ResultatRepository;
+import fr.iutmontreuil.quizzard.features.resultat.domain.ImageReponse;
 import fr.iutmontreuil.quizzard.features.resultat.domain.ParticipantSeance;
 import fr.iutmontreuil.quizzard.features.resultat.domain.QuestionSeance;
 import fr.iutmontreuil.quizzard.features.resultat.domain.QuestionSeance.PropositionSeance;
@@ -111,13 +112,18 @@ class PostgresResultatRepository implements ResultatRepository {
 
         Map<Long, List<PropositionSeance>> propositions = new HashMap<>();
         jdbc.sql("""
-                        SELECT id_question, id_proposition, libelle FROM proposition
-                         WHERE id_question IN (:ids) ORDER BY rang, id_proposition
+                        SELECT p.id_question, p.id_proposition, p.libelle, i.id_image, i.largeur, i.hauteur
+                          FROM proposition p
+                          LEFT JOIN image i ON i.id_image = p.id_image AND i.chemin_stockage IS NOT NULL
+                         WHERE p.id_question IN (:ids) ORDER BY p.rang, p.id_proposition
                         """)
                 .param("ids", ids)
                 .query((ResultSet l) -> {
+                    Long idImage = l.getObject("id_image", Long.class);
                     propositions.computeIfAbsent(l.getLong("id_question"), id -> new ArrayList<>())
-                            .add(new PropositionSeance(l.getLong("id_proposition"), l.getString("libelle")));
+                            .add(new PropositionSeance(l.getLong("id_proposition"), l.getString("libelle"),
+                                    idImage == null ? null
+                                            : new ImageReponse(idImage, l.getInt("largeur"), l.getInt("hauteur"))));
                 });
         Map<Long, Integer> paires = new HashMap<>();
         jdbc.sql("SELECT id_question, count(*) AS nombre FROM paire WHERE id_question IN (:ids) GROUP BY id_question")
