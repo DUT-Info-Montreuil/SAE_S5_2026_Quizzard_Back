@@ -46,7 +46,7 @@ import fr.iutmontreuil.quizzard.TestcontainersConfiguration;
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 @Sql("/quiz/questions-a-editer.sql")
-@WithMockUser(username = "enseignant.test")
+@WithMockUser(username = "enseignant.test", roles = "ENSEIGNANT")
 class TeleverserImageWebTest {
 
     /** WebP sans perte de 1 × 1 pixel. */

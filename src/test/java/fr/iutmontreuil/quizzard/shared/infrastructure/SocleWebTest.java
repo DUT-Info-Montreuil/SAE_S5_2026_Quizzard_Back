@@ -119,6 +119,22 @@ class SocleWebTest {
 
     @Test
     @WithMockUser
+    void un_corps_illisible_ou_une_valeur_du_mauvais_type_renvoie_400_requete_invalide() throws Exception {
+        for (String corps : new String[] {"{pas du json", "{\"titre\": \"Réseaux\", \"note\": \"oui\"}",
+                "{\"titre\": \"Réseaux\", \"nombre\": 12.5}", "{\"titre\": \"Réseaux\", \"nombre\": \"abc\"}",
+                "{\"titre\": \"Réseaux\", \"mode\": \"PEUT_ETRE\"}"}) {
+            mvc.perform(post("/test/valider").with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(corps))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("Certaines valeurs sont invalides."))
+                    .andExpect(jsonPath("$.code").value("REQUETE_INVALIDE"))
+                    .andExpect(jsonPath("$.request_id").isNotEmpty());
+        }
+    }
+
+    @Test
+    @WithMockUser
     void une_route_inexistante_renvoie_404_au_format_commun() throws Exception {
         mvc.perform(get("/test/n-existe-pas"))
                 .andExpect(status().isNotFound())
@@ -218,7 +234,9 @@ class SocleWebTest {
         }
     }
 
-    record RequeteTest(@NotBlank String titre) {
+    enum ModeTest { SIMPLE, REGEX }
+
+    record RequeteTest(@NotBlank String titre, Boolean note, Integer nombre, ModeTest mode) {
     }
 
     @TestConfiguration

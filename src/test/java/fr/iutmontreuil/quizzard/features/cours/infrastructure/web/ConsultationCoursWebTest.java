@@ -87,7 +87,7 @@ class ConsultationCoursWebTest {
         String importe = corps(mvc.perform(multipart("/api/cours")
                         .file(new MockMultipartFile("fichier", "cours.pdf", "application/pdf", PdfDeTest.pages(3)))
                         .param("titre", "Réseaux")
-                        .with(csrf()).with(user(enseignant.identifiant())))
+                        .with(csrf()).with(user(enseignant.identifiant()).roles("ENSEIGNANT")))
                 .andExpect(status().isCreated()));
         Map<String, Object> cours = JsonPath.read(importe, "$");
 
@@ -184,7 +184,7 @@ class ConsultationCoursWebTest {
 
     @Test
     void un_identifiant_de_cours_qui_n_est_pas_un_nombre_repond_400() throws Exception {
-        mvc.perform(get("/api/cours/abc").with(user(enseignant.identifiant())))
+        mvc.perform(get("/api/cours/abc").with(user(enseignant.identifiant()).roles("ENSEIGNANT")))
                 .andExpect(status().isBadRequest());
     }
 
@@ -206,11 +206,11 @@ class ConsultationCoursWebTest {
     }
 
     private ResultActions lister(Enseignant auteur) throws Exception {
-        return mvc.perform(get("/api/cours").with(user(auteur.identifiant())));
+        return mvc.perform(get("/api/cours").with(user(auteur.identifiant()).roles("ENSEIGNANT")));
     }
 
     private ResultActions ouvrir(Enseignant auteur, long idCours) throws Exception {
-        return mvc.perform(get("/api/cours/{idCours}", idCours).with(user(auteur.identifiant())));
+        return mvc.perform(get("/api/cours/{idCours}", idCours).with(user(auteur.identifiant()).roles("ENSEIGNANT")));
     }
 
     private static String corps(ResultActions reponse) throws Exception {

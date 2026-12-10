@@ -37,7 +37,7 @@ import fr.iutmontreuil.quizzard.TestcontainersConfiguration;
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 @Sql("/cours/cours-a-modifier.sql")
-@WithMockUser(username = "enseignant.test")
+@WithMockUser(username = "enseignant.test", roles = "ENSEIGNANT")
 class FichierVersionWebTest {
 
     private static final byte[] PDF = "%PDF-1.4\n% contenu de test du cours\n%%EOF\n".getBytes(StandardCharsets.US_ASCII);

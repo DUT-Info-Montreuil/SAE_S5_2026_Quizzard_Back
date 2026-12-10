@@ -10,8 +10,9 @@ import tools.jackson.databind.type.LogicalType;
 
 /**
  * Lecture stricte des nombres entiers dans le JSON reçu (QUIZZARD-73) : par défaut, Jackson accepte {@code 1.5}
- * (tronqué en 1) et {@code "1"} pour un champ entier. Un décimal ou un texte y est désormais refusé : 400, « La
- * requête est mal formée. », pour toutes les routes (position d'une page, barème, réponse d'un étudiant…).
+ * (tronqué en 1) et {@code "1"} pour un champ entier. Un décimal ou un texte y est désormais refusé : 400
+ * REQUETE_INVALIDE « Certaines valeurs sont invalides. » (QUIZZARD-140), pour toutes les routes (position d'une page,
+ * barème, réponse d'un étudiant…).
  */
 @Configuration
 class JsonConfig {

@@ -31,7 +31,7 @@ import fr.iutmontreuil.quizzard.TestcontainersConfiguration;
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 @Sql("/quiz/quiz-a-minuter.sql")
-@WithMockUser(username = "enseignant.test")
+@WithMockUser(username = "enseignant.test", roles = "ENSEIGNANT")
 class DureeQuizWebTest {
 
     private static final String DUREE_VALIDE = "{\"dureeParDefautSec\": 30}";
@@ -169,7 +169,7 @@ class DureeQuizWebTest {
     }
 
     @Test
-    @WithMockUser(username = "inconnu")
+    @WithMockUser(username = "inconnu", roles = "ENSEIGNANT")
     void un_utilisateur_qui_n_est_pas_un_enseignant_connu_est_refuse() throws Exception {
         definir(5000, DUREE_VALIDE).andExpect(status().isUnauthorized());
         lire(5000).andExpect(status().isUnauthorized());

@@ -12,7 +12,6 @@ import fr.iutmontreuil.quizzard.features.quiz.application.LireDerouleUseCase;
 import fr.iutmontreuil.quizzard.features.quiz.application.dto.ConfigurerDerouleDto;
 import fr.iutmontreuil.quizzard.features.quiz.application.dto.DerouleConfigure;
 import fr.iutmontreuil.quizzard.shared.application.port.EnseignantConnecte;
-import fr.iutmontreuil.quizzard.shared.infrastructure.web.CorpsIllisibleEnRequeteInvalide;
 import jakarta.validation.Valid;
 
 /**
@@ -41,7 +40,6 @@ class DerouleController {
     }
 
     @PutMapping("/api/quiz/{idQuiz}/deroule")
-    @CorpsIllisibleEnRequeteInvalide
     ResponseEntity<DerouleResponse> parametrer(@PathVariable Long idQuiz,
                                                @Valid @RequestBody ConfigurerDerouleRequete requete) {
         DerouleConfigure resultat = configurerDeroule.executer(new ConfigurerDerouleDto(idQuiz,

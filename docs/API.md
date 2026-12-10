@@ -40,9 +40,9 @@ Contrat entre le back-end Spring Boot et le front React : routes REST et canal t
 | `200 OK` | Lecture ou action réussie avec un corps |
 | `201 Created` | Ressource créée (en-tête `Location`) |
 | `204 No Content` | Action réussie sans corps |
-| `400 Bad Request` | Requête mal formée (JSON illisible, paramètre au mauvais type) ou champ refusé par la validation (`@Valid`), code `REQUETE_INVALIDE` |
+| `400 Bad Request` | Corps JSON illisible, valeur du mauvais type dans le corps ou champ refusé par la validation (`@Valid`) : code `REQUETE_INVALIDE`, « Certaines valeurs sont invalides. ». Paramètre de chemin ou de requête au mauvais type, fichier absent : sans code, « La requête est mal formée. » |
 | `401 Unauthorized` | Pas connecté, session expirée, jeton de participant absent ou invalide |
-| `403 Forbidden` | Connecté sans le droit (ressource d'un autre enseignant), jeton CSRF absent |
+| `403 Forbidden` | Connecté sans le droit : rôle non autorisé (administrateur sur une route enseignant, enseignant sur `/api/admin/**`), ressource d'un autre enseignant ; jeton CSRF absent |
 | `404 Not Found` | Ressource introuvable |
 | `409 Conflict` | Conflit avec l'état actuel : doublon, question verrouillée, réponse hors délai ou déjà donnée, séance close |
 | `413 Payload Too Large` | Fichier de plus de 50 Mo, ou image de plus de 2 Mo (`IMAGE_TROP_VOLUMINEUSE`) |
@@ -432,7 +432,7 @@ cas que le `PUT`.
 |---|---|---|---|
 | Pas connecté | `401` | — | Vous devez être connecté. |
 | Type absent (`champs.type`), élément de liste nul, `estCorrecte` ou `modeMotif` absent | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. |
-| JSON illisible, type ou mode inconnu | `400` | — | La requête est mal formée. |
+| JSON illisible, type ou mode inconnu | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. |
 | Question inexistante, archivée, d'un quiz ou d'un cours archivé, ou d'un autre enseignant | `404` | `QUESTION_INTROUVABLE` | Question introuvable : rechargez l'éditeur. |
 | Image inexistante, d'un autre enseignant ou dont le fichier a été supprimé | `404` | `IMAGE_INTROUVABLE` | Image introuvable : ajoutez-la à nouveau. |
 | Une séance du quiz est lancée et pas terminée | `409` | `QUIZ_EN_SEANCE` | Ce quiz est en cours de séance : réessayez après sa clôture. |
@@ -521,7 +521,7 @@ n'est pas un nombre, `404` `QUIZ_INTROUVABLE` dans les mêmes cas que le `PUT`.
 |---|---|---|---|
 | Pas connecté | `401` | — | Vous devez être connecté. |
 | Durée absente ou `null` (`champs.dureeParDefautSec`) | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. |
-| JSON illisible ou valeur qui n'est pas un entier | `400` | — | La requête est mal formée. |
+| JSON illisible ou valeur qui n'est pas un entier | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. |
 | Quiz inexistant, archivé, d'un cours archivé ou d'un autre enseignant | `404` | `QUIZ_INTROUVABLE` | Quiz introuvable : rechargez l'éditeur. |
 | Une séance du quiz est lancée et pas terminée (`PREPAREE` ou `EN_COURS`) | `409` | `QUIZ_EN_SEANCE` | Ce quiz est en cours de séance : réessayez après sa clôture. |
 | Durée hors bornes (`champs.dureeParDefautSec`) | `422` | `DUREE_INVALIDE` | La durée va de 10 s à 10 min. |
@@ -594,7 +594,7 @@ ni verrou ni trace. Erreurs : `401` pas connecté, `400` identifiant qui n'est p
 |---|---|---|---|
 | Pas connecté | `401` | — | Vous devez être connecté. |
 | Champ obligatoire absent (`champs.<champ>`) | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. |
-| JSON illisible ou valeur qui n'est pas un entier ou un booléen | `400` | — | La requête est mal formée. |
+| JSON illisible ou valeur qui n'est pas un entier ou un booléen | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. |
 | Question inexistante, archivée, d'un quiz ou d'un cours archivé, ou d'un autre enseignant | `404` | `QUESTION_INTROUVABLE` | Question introuvable : rechargez l'éditeur. |
 | Une séance du quiz est lancée et pas terminée (`PREPAREE` ou `EN_COURS`) | `409` | `QUIZ_EN_SEANCE` | Ce quiz est en cours de séance : réessayez après sa clôture. |
 | Points maximum hors bornes (`champs.pointsMax`) | `422` | `BAREME_INVALIDE` | Les points maximum vont de 0 à 2 000. |
@@ -828,7 +828,7 @@ Le temps de réponse est **mesuré par le serveur** ; aucun horodatage envoyé p
 | Texte libre de plus de 1 000 caractères (`champs.texteLibre`) | `422` | `REPONSE_INVALIDE` | Ta réponse dépasse 1000 caractères. |
 | Contenu qui ne correspond pas au type de la question (sans champ) | `422` | `REPONSE_INVALIDE` | Réponse incomplète, vérifie ta saisie. |
 | `idQuestion` absent | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. (`champs.idQuestion`) |
-| Corps illisible | `400` | — | La requête est mal formée. |
+| Corps illisible | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. |
 | Erreur de base de données (rien n'est enregistré) | `500` | — | Message générique |
 
 **État.** Lu au chargement de E8 et après chaque reconnexion :
@@ -958,7 +958,8 @@ sont datés. Les quiz, les séances et leurs scores ne sont pas touchés. Action
 |---|---|---|---|
 | Pas connecté | `401` | — | Vous devez être connecté. |
 | Jeton CSRF absent (`POST`, `PUT`, `DELETE`) | `403` | — | Action non autorisée. |
-| JSON illisible, identifiant mal formé | `400` | — | La requête est mal formée. |
+| JSON illisible, identifiant du mauvais type dans le corps | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. |
+| Identifiant de classement mal formé dans le chemin | `400` | — | La requête est mal formée. |
 | Identifiant de quiz `null`, plus de 200 quiz (`champs.idQuiz…`) | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. |
 | Nom absent, vide ou de plus de 150 caractères (`champs.nom`) | `422` | `NOM_CLASSEMENT_INVALIDE` | Le nom est obligatoire (150 caractères au plus). |
 | Aucun quiz relié (`champs.idQuiz`) | `422` | `CLASSEMENT_SANS_QUIZ` | Cochez au moins un quiz. |
@@ -1073,7 +1074,7 @@ connecté, propriétaire de la séance ; jeton CSRF pour `POST` et `PUT`. Les tr
 |---|---|---|---|
 | Pas connecté | `401` | — | Vous devez être connecté. |
 | Corps mal formé (`champs.<champ>`) : liste vide ou de plus de 300 décisions, texte vide ou de plus de 1 000 caractères, même texte deux fois (`champs.sansDoublon`) | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. |
-| JSON illisible, décision autre que `VALIDEE` ou `REFUSEE`, mode autre que `SIMPLE` ou `REGEX` | `400` | — | La requête est mal formée. |
+| JSON illisible, décision autre que `VALIDEE` ou `REFUSEE`, mode autre que `SIMPLE` ou `REGEX` | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. |
 | Séance inexistante ou supprimée (purge) | `404` | `SEANCE_INTROUVABLE` | Cette séance n'existe pas ou a été supprimée. |
 | Séance d'un autre enseignant | `403` | — | Action non autorisée. |
 | Séance pas encore clôturée | `409` | `SEANCE_NON_TERMINEE` | La correction se fait après la séance : clôturez-la d'abord. |

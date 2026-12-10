@@ -27,7 +27,7 @@ class JournalEvenementsTest {
     JdbcClient jdbc;
 
     @Test
-    @WithMockUser(username = "prof.test")
+    @WithMockUser(username = "prof.test", roles = "ENSEIGNANT")
     void une_action_sensible_est_ecrite_dans_la_table() {
         journal.actionSensible("cours_importe", Map.of("cible", "cours 7", "nb_pages", 12));
 

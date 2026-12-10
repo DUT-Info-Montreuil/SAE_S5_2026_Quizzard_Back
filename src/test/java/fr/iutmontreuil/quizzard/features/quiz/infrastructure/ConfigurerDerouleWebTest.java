@@ -32,7 +32,7 @@ import fr.iutmontreuil.quizzard.TestcontainersConfiguration;
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 @Sql("/quiz/deroule-a-configurer.sql")
-@WithMockUser(username = "enseignant.test")
+@WithMockUser(username = "enseignant.test", roles = "ENSEIGNANT")
 class ConfigurerDerouleWebTest {
 
     private static final String DEROULE_VALIDE = """

@@ -26,6 +26,11 @@ import fr.iutmontreuil.quizzard.shared.infrastructure.journalisation.ChampsJourn
  * La connexion (comptes locaux puis LDAP), la session et la configuration CSRF pour le front React
  * appartiennent à la feature {@code compte}. D'ici là, toute route non publique répond 401.
  * <p>
+ * Contrôle de rôle (QUIZZARD-152) : {@code /api/admin/**} exige le rôle administrateur, les autres routes
+ * {@code /api} non publiques le rôle enseignant ; un compte connecté sans le bon rôle reçoit 403. Le rôle enregistré
+ * en base est vérifié une seconde fois par {@link EnseignantConnecteSecurite}, ce qui couvre aussi
+ * {@code SECURITE_OUVERTE}.
+ * <p>
  * Interrupteur de développement {@code SECURITE_OUVERTE=true} (fichier .env) : ouvre toutes les routes et
  * coupe le CSRF, pour appeler l'API depuis Postman ou le front tant que la connexion n'existe pas.
  * Fermé par défaut. À supprimer quand la feature {@code compte} sera faite.
@@ -41,6 +46,19 @@ class SecurityConfig {
 
     /** Routes des étudiants sans compte : protégées par le jeton de participant, pas par la session. */
     static final String ROUTES_PUBLIQUES = "/api/public/**";
+    /** Routes de l'administrateur (UC19, UC20) : rôle {@code ADMINISTRATEUR} seulement. */
+    static final String ROUTES_ADMINISTRATION = "/api/admin/**";
+    /** Connexion et profil ({@code /api/auth/moi}) : tout compte connecté, quel que soit son rôle. */
+    static final String ROUTES_COMPTE = "/api/auth/**";
+    /** Toute autre route de l'API : espace enseignant, rôle {@code ENSEIGNANT} seulement. */
+    static final String ROUTES_API = "/api/**";
+
+    /**
+     * Rôles de la colonne {@code enseignant.role}. La feature {@code compte} les donnera à la session sous la forme
+     * des autorités Spring {@code ROLE_ENSEIGNANT} et {@code ROLE_ADMINISTRATEUR}.
+     */
+    static final String ROLE_ENSEIGNANT = "ENSEIGNANT";
+    static final String ROLE_ADMINISTRATEUR = "ADMINISTRATEUR";
 
     @Bean
     SecurityFilterChain chaineSecurite(HttpSecurity http, ReponsesRefusAcces refus,
@@ -62,7 +80,11 @@ class SecurityConfig {
                     if (ouverte) {
                         routes.anyRequest().permitAll();
                     } else {
-                        routes.anyRequest().authenticated();
+                        // Rôle exigé par route (QUIZZARD-152) : un rôle non autorisé reçoit 403, pas 404.
+                        routes.requestMatchers(ROUTES_ADMINISTRATION).hasRole(ROLE_ADMINISTRATEUR)
+                                .requestMatchers(ROUTES_COMPTE).authenticated()
+                                .requestMatchers(ROUTES_API).hasRole(ROLE_ENSEIGNANT)
+                                .anyRequest().authenticated();
                     }
                 })
                 .exceptionHandling(erreurs -> erreurs

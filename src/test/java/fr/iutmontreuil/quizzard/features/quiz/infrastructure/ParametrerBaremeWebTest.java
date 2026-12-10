@@ -29,7 +29,7 @@ import fr.iutmontreuil.quizzard.TestcontainersConfiguration;
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 @Sql("/quiz/questions-a-parametrer.sql")
-@WithMockUser(username = "enseignant.test")
+@WithMockUser(username = "enseignant.test", roles = "ENSEIGNANT")
 class ParametrerBaremeWebTest {
 
     private static final String BAREME_VALIDE =
@@ -177,7 +177,7 @@ class ParametrerBaremeWebTest {
     }
 
     @Test
-    @WithMockUser(username = "inconnu")
+    @WithMockUser(username = "inconnu", roles = "ENSEIGNANT")
     void un_utilisateur_qui_n_est_pas_un_enseignant_connu_est_refuse() throws Exception {
         parametrer(3000, BAREME_VALIDE).andExpect(status().isUnauthorized());
     }

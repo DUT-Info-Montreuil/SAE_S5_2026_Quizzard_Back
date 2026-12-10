@@ -25,7 +25,7 @@ import fr.iutmontreuil.quizzard.TestcontainersConfiguration;
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 @Sql("/quiz/questions-a-parametrer.sql")
-@WithMockUser(username = "enseignant.test")
+@WithMockUser(username = "enseignant.test", roles = "ENSEIGNANT")
 class LireBaremeWebTest {
 
     @Autowired
@@ -77,7 +77,7 @@ class LireBaremeWebTest {
     }
 
     @Test
-    @WithMockUser(username = "inconnu")
+    @WithMockUser(username = "inconnu", roles = "ENSEIGNANT")
     void un_utilisateur_qui_n_est_pas_un_enseignant_connu_est_refuse() throws Exception {
         lire(3000).andExpect(status().isUnauthorized());
     }
