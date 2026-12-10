@@ -678,7 +678,7 @@ l'enseignant propriétaire. Les `POST` du déroulement n'ont pas de corps et ren
 | Ouverture, clôture, `session_terminee` | `…/etat` | `{etat, position, idQuestion, echeance}` ; `echeance` nulle quand la question est close ; `etat = CLOTUREE` à la fin |
 | `question_demarree` | `…/question` | La question, forme ci-dessus |
 | `question_close` | `…/correction` | `{idQuestion, position, type, bonnesPropositions, paires, reponsesAcceptees, total, repartition}` |
-| `question_close` | `/user/queue/resultat` | `{idQuestion, points, scoreTotal, rang, nombreParticipants, evolution, repondu, bonneReponse}` |
+| `question_close` | `/user/queue/resultat` | `{idQuestion, position, points, scoreTotal, rang, nombreParticipants, evolution, repondu, bonneReponse}` ; `position` : position de la question close (1 pour la première), la même que `GET …/classement/moi` |
 | `ecran_intermediaire` | `…/ecran` | `{idQuestion, position, type, rang, delaiApresClotureSec}`, envoyé à l'heure de l'écran |
 
 `…` désigne `/topic/sessions/{codeAcces}`. Correction : `paires` = `[{gauche, droite, libelleGauche,
@@ -699,6 +699,7 @@ avec le passage automatique, la suivante s'ouvre après le dernier écran puis l
 | `GET` | `/api/public/sessions/{codeAcces}/questions/{idQuestion}/image` | Public | M | **Fait (ticket 146).** Image de la question ouverte, pour les téléphones et l'écran projeté (voir ci-dessous) ; `404` `IMAGE_INTROUVABLE` |
 | `GET` | `…/questions/{idQuestion}/propositions/{idProposition}/image`, `…/elements-gauche/{id}/image`, `…/elements-droite/{id}/image` | Public | M | **Fait (tickets 145 et 146).** Images des réponses de la question ouverte, mêmes règles (voir ci-dessous) |
 | `POST` | `/api/public/sessions/{codeAcces}/reponses` | Étu. | M | **Fait (UC9).** Répondre (voir ci-dessous) → `201` `{idQuestion, horodatageServeur}`, sans points ni justesse ; erreurs ci-dessous |
+| `GET` | `/api/public/sessions/{codeAcces}/classement/moi` | Étu. | M | **Fait (UC12).** Rang de l'étudiant à la dernière question close, pour E9 (voir « Rang de l'étudiant » ci-dessous) |
 
 Les deux routes de l'UC9 lisent le participant dans l'en-tête `X-Jeton-Participant` et répondent avec
 `Cache-Control: no-store`.
@@ -780,7 +781,8 @@ Le temps de réponse est **mesuré par le serveur** ; aucun horodatage envoyé p
 - `scoreTotal` et `rang` sont ceux de la **dernière question close**, pour être affichés en permanence (QUIZZARD-84) :
   les points d'une question encore ouverte n'y entrent pas, sinon le score qui monte juste après la réponse dirait si
   elle est juste. Ils sont à jour dès la clôture, comme `/user/queue/resultat`. `rang` est absent avant la première
-  clôture ; même ordre que le résultat envoyé à la clôture (score, puis temps cumulé, puis arrivée).
+  clôture ; même rang que le résultat envoyé à la clôture (score ; rang partagé entre ex aequo, rang suivant sauté :
+  1, 2, 2, 4).
 - `POINTS_A_RELIER` : `elementsGauche` et `elementsDroite` (`[{id, libelle}]`), mélangés séparément avec une graine
   secrète propre à la question dans la séance (`seance_question.graine_melange`), dans le même ordre pour tous, sur
   l'écran projeté et à chaque lecture. `id` est la place de l'élément dans sa colonne (1, 2…) : il ne dit rien de la
@@ -789,6 +791,29 @@ Le temps de réponse est **mesuré par le serveur** ; aucun horodatage envoyé p
 - **Question ouverte** (hypothèse à confirmer avec l'UC7) : la page de quiz de rang `position_courante` (1 pour la
   première) de la version projetée, pages triées par page du PDF puis par ordre ; ouverte si la séance est
   `EN_COURS` et qu'`echeance_question` est fixée.
+
+**Rang de l'étudiant (UC12).** `GET /api/public/sessions/{codeAcces}/classement/moi`, en-tête
+`X-Jeton-Participant`, sans corps. Lu au chargement de E9 et **après chaque reconnexion STOMP** : le broker ne rejoue
+pas les messages manqués. Réponse `200`, `Cache-Control: no-store`, la seule ligne de l'étudiant (jamais le
+pseudonyme ni le score des autres) :
+
+```json
+{ "position": 2, "rang": 1, "nombreParticipants": 3, "evolution": 1, "points": 800, "scoreTotal": 1300 }
+```
+
+- Même calcul que le classement projeté (§3.6) et que le message `/user/queue/resultat` de la question : à la
+  **dernière question close** (`position`, 0 avant la première clôture) ; les points d'une réponse à la question
+  encore ouverte ne comptent pas.
+- `rang` vaut `null` avant la clôture de la première question (« Ton rang s'affichera après la première question. »).
+- `points` : points de la dernière question close ; `evolution` : places gagnées (positif) ou perdues (négatif)
+  depuis la question close précédente, 0 à la première.
+
+| Cas (UC12) | Statut | `code` | `error` |
+|---|---|---|---|
+| Jeton absent, inconnu, remplacé ou d'une autre séance | `401` | `JETON_INVALIDE` | Ta session a expiré, rejoins le quiz à nouveau. |
+| Séance close (le front garde le dernier rang reçu et affiche « Le quiz est terminé. ») | `401` | `JETON_INVALIDE` | Ta session a expiré, rejoins le quiz à nouveau. |
+| Code d'accès inconnu (ou de plus de 32 caractères) | `404` | `SESSION_INTROUVABLE` | Ce quiz n'existe pas ou est terminé. |
+| Erreur de base de données | `500` | `ERREUR_SERVEUR` | Message générique ; le front affiche « Rang indisponible, réessaie. » |
 
 ### 3.6 Classements (`classement`) : UC10, UC11, UC12
 
@@ -848,8 +873,10 @@ liste des quiz reliés (bouton « Enregistrer » d'E4) : un quiz absent de la li
 - Lignes **calculées à la lecture**, jamais stockées : délier un quiz ou corriger une réponse libre (UC16) les
   recalcule. Toutes les séances **closes** de chaque quiz relié comptent ; une séance préparée ou en cours, non.
   Une même personne est reconnue par son identifiant LDAP en quiz noté, par son pseudonyme (majuscules et espaces
-  autour ignorés) en quiz non noté ; le pseudonyme affiché est celui de sa séance la plus récente. Ordre : score
-  décroissant, puis temps de réponse cumulé le plus faible, puis première entrée (DESIGN.md §7).
+  autour ignorés) en quiz non noté ; le pseudonyme affiché est celui de sa séance la plus récente. Ordre : comme le
+  classement de séance (DESIGN.md §7) : score décroissant ; les ex aequo partagent le même `rang` et le rang suivant
+  est sauté (1, 2, 2, 4), ils sont listés dans l'ordre alphabétique de leur pseudonyme ; ni le temps de réponse ni
+  l'ordre d'arrivée ne comptent.
 - Pseudonymes et scores seulement, jamais une identité. `lignes` vide sans séance close (pas une erreur).
 
 `DELETE /api/classements/{idClassement}` → `204`. Les pages de ce classement insérées dans les cours (UC11) sont
@@ -873,7 +900,7 @@ sont datés. Les quiz, les séances et leurs scores ne sont pas touchés. Action
 pour relire le classement si la connexion temps réel est perdue. Enseignant propriétaire de la séance. Les dossiers
 de l'UC11 (5.1.14) et de l'UC12 (5.1.9) nommaient les champs différemment : la réponse réunit les deux, avec les noms
 de l'UC12 et du reste de l'API (`nombreParticipants`, `scoreTotal`). C'est aussi le corps prévu pour
-`/topic/sessions/{codeAcces}/classement` (§4, pas encore diffusé).
+`/topic/sessions/{codeAcces}/classement` (§4), diffusé après chaque clôture de question (UC12).
 
 ```json
 { "titre": "Quiz réseaux", "position": 2, "cumule": false, "nombreParticipants": 32,
@@ -883,8 +910,8 @@ de l'UC12 et du reste de l'API (`nombreParticipants`, `scoreTotal`). C'est aussi
 
 - Calculé à la lecture, jamais stocké, à la **dernière question close** (`position`, 0 avant la première clôture) :
   pendant une question ouverte, ses points ne comptent pas encore (même règle que `GET .../etat` de l'étudiant).
-- Ordre : score décroissant, puis temps de réponse cumulé le plus faible **(à valider)**, puis ordre d'arrivée
-  (DESIGN.md §7). `evolution` : places gagnées (positif) ou perdues (négatif) depuis la question close précédente,
+- Ordre : score décroissant ; les ex aequo partagent le même rang et le rang suivant est sauté (1, 2, 2, 4) ; les ex
+  aequo sont listés dans l'ordre alphabétique de leur pseudonyme (DESIGN.md §7). `evolution` : places gagnées (positif) ou perdues (négatif) depuis la question close précédente,
   0 à la première.
 - `titre` : titre du quiz de la séance. `cumule` vaut toujours `false` : le classement cumulé de plusieurs quiz
   viendra avec l'UC10 (la route ne dit pas quel classement cumuler).
@@ -957,8 +984,9 @@ le mode de la séance, figé au lancement. Les filtres (date, noté, étudiant) 
   sans la justesse ; `image` présente quand la proposition en a une, ticket 145, lue sur `url` ; `libelle` vide pour
   une image seule) ; `ACCEPTEES` (par motif ou validées), `A_EXAMINER`, `REFUSEES` pour une réponse libre ;
   `TOUTES`, `PARTIEL`, `AUCUNE` (liens justes) pour des points à relier.
-- `participants`, du premier au dernier : score total décroissant, puis somme des temps de réponse la plus faible,
-  puis ordre d'arrivée (règle du classement de séance). `points` donne chaque question dans l'ordre de `questions` ;
+- `participants`, du premier au dernier : score total décroissant ; les ex aequo partagent le même `rang` et le rang
+  suivant est sauté (1, 2, 2, 4) ; ils sont listés dans l'ordre alphabétique de leur pseudonyme (règle du classement
+  de séance). `points` donne chaque question dans l'ordre de `questions` ;
   `points` vaut 0 quand le participant n'a pas répondu, comme pour une réponse fausse. `identite` (« Prénom Nom
   (identifiant) ») n'est présente que pour un quiz noté et une identité connue ; `identiteVerifiee` vaut `false` pour
   une entrée « identité non vérifiée ».
@@ -1057,10 +1085,10 @@ La purge à échéance (3 mois, 12 mois, 6 mois) est une tâche planifiée, sans
 | `/topic/sessions/{codeAcces}/repartition` | Enseignant | **Fait (UC9).** `{idQuestion, total, propositions: [{idProposition, nombre}]}` (`propositions` vide hors QCM) | Après chaque réponse validée (regroupé, au plus 1 envoi toutes les 300 ms) |
 | `/topic/sessions/{codeAcces}/correction` | Tous | Bonnes réponses, répartition finale | Clôture de la question |
 | `/topic/sessions/{codeAcces}/ecran` | Enseignant | Écran intermédiaire à afficher | Après la clôture, selon la configuration |
-| `/topic/sessions/{codeAcces}/classement` | Enseignant | Classement complet (pseudonymes, scores, évolution) | Après la clôture de chaque question |
+| `/topic/sessions/{codeAcces}/classement` | Enseignant | **Fait (UC12).** Même corps que `GET /api/sessions/{idSession}/classement` (§3.6) : `{titre, position, cumule, nombreParticipants, lignes: [{rang, pseudonyme, scoreTotal, evolution}]}` ; abonnement refusé aux jetons de participant (`ABONNEMENT_REFUSE`) | Après la clôture de chaque question, séance en cours avec au moins un participant |
 | `/user/queue/reponses` | Un étudiant | `{requestId, idQuestion, horodatageServeur}` | Réponse envoyée par STOMP et enregistrée |
 | `/user/queue/erreurs` | Un étudiant | `{requestId, code, statut, error}` | Message STOMP refusé |
-| `/user/queue/resultat` | Un étudiant | `{points, scoreTotal, rang, nombreParticipants, evolution}` | Après la clôture de chaque question |
+| `/user/queue/resultat` | Un étudiant | **Fait (UC7).** `{idQuestion, position, points, scoreTotal, rang, nombreParticipants, evolution, repondu, bonneReponse}` ; reprise par `GET …/classement/moi` (UC12, §3.5) | Après la clôture de chaque question |
 
 Exemple de message `/topic/sessions/{codeAcces}/question` :
 

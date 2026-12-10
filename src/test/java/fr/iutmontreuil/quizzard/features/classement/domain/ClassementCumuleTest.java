@@ -75,14 +75,26 @@ class ClassementCumuleTest {
     }
 
     @Test
-    void a_score_egal_le_temps_cumule_le_plus_faible_passe_devant_puis_l_arrivee() {
+    void deux_ex_aequo_en_tete_partagent_le_rang_1_et_le_suivant_prend_le_rang_3() {
         ClassementCumule c = ClassementCumule.calculer(List.of(
-                libre(1, 10, "Lent", 1000, 9000, 0),
-                libre(1, 10, "Rapide", 1000, 2000, 5),
-                libre(1, 10, "Tardif", 1000, 2000, 9)));
+                libre(1, 10, "Zoé", 1000, 9000, 0),
+                libre(1, 10, "Léo", 400, 1000, 1),
+                libre(1, 10, "adam", 1000, 2000, 5)));
 
-        assertThat(c.lignes()).extracting(LigneCumulee::pseudonyme).containsExactly("Rapide", "Tardif", "Lent");
-        assertThat(c.lignes()).extracting(LigneCumulee::rang).containsExactly(1, 2, 3);
+        assertThat(c.lignes()).extracting(LigneCumulee::pseudonyme).containsExactly("adam", "Zoé", "Léo");
+        assertThat(c.lignes()).extracting(LigneCumulee::rang).containsExactly(1, 1, 3);
+    }
+
+    @Test
+    void a_score_egal_ni_le_temps_ni_l_arrivee_ne_departagent_les_ex_aequo_ranges_par_pseudonyme() {
+        ClassementCumule c = ClassementCumule.calculer(List.of(
+                libre(1, 10, "Max", 1000, 9000, 0),
+                libre(1, 10, "Élodie", 1000, 2000, 5),
+                libre(1, 10, "Eddy", 1000, 1000, 9),
+                libre(1, 10, "Noa", 200, 500, 1)));
+
+        assertThat(c.lignes()).extracting(LigneCumulee::pseudonyme).containsExactly("Eddy", "Élodie", "Max", "Noa");
+        assertThat(c.lignes()).extracting(LigneCumulee::rang).containsExactly(1, 1, 1, 4);
     }
 
     @Test

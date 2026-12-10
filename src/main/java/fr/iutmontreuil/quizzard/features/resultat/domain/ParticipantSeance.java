@@ -8,7 +8,7 @@ import java.util.Objects;
  *
  * @param identite   prénom, nom et identifiant de l'annuaire, seulement pour un quiz noté ; {@code null} sinon
  * @param scoreTotal score enregistré, mis à jour par la correction des réponses libres (UC16)
- * @param dateEntree départage les ex aequo (ordre d'arrivée)
+ * @param dateEntree entrée dans la séance
  */
 public record ParticipantSeance(Long idParticipant, String pseudonyme, String identite, boolean identiteVerifiee,
                                 int scoreTotal, LocalDateTime dateEntree) {

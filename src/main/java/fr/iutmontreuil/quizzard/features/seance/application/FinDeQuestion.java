@@ -20,12 +20,17 @@ import fr.iutmontreuil.quizzard.features.seance.domain.QuestionDeSeance;
 import fr.iutmontreuil.quizzard.features.seance.domain.Quiz;
 import fr.iutmontreuil.quizzard.features.seance.domain.ScoreParticipant;
 import fr.iutmontreuil.quizzard.features.seance.domain.SeanceAnimee;
+import fr.iutmontreuil.quizzard.shared.application.evenement.QuestionCloturee;
 import fr.iutmontreuil.quizzard.shared.application.port.JournalEvenements;
+import fr.iutmontreuil.quizzard.shared.application.port.PublicateurEvenements;
 
 /**
  * Clôture de la question ouverte, qu'elle vienne de l'échéance, de l'enseignant, du passage à la suivante ou de la
  * fin de la séance : les réponses s'arrêtent, la correction et les résultats partent, les écrans intermédiaires et le
  * passage automatique sont programmés. S'exécute dans la transaction du cas d'usage appelant.
+ * <p>
+ * Publie aussi {@link QuestionCloturee} : la feature {@code classement} (UC12) diffuse alors le classement projeté,
+ * une fois la transaction validée.
  */
 @Component
 class FinDeQuestion {
@@ -37,9 +42,11 @@ class FinDeQuestion {
     private final VueEnseignant vue;
     private final JournalEvenements journal;
     private final Clock horloge;
+    private final PublicateurEvenements evenements;
 
     FinDeQuestion(SeanceAnimeeRepository seances, SuiviSeanceRepository suivi, DiffuseurSeance diffuseur,
-                  MinuterieSeance minuterie, VueEnseignant vue, JournalEvenements journal, Clock horloge) {
+                  MinuterieSeance minuterie, VueEnseignant vue, JournalEvenements journal, Clock horloge,
+                  PublicateurEvenements evenements) {
         this.seances = seances;
         this.suivi = suivi;
         this.diffuseur = diffuseur;
@@ -47,6 +54,7 @@ class FinDeQuestion {
         this.vue = vue;
         this.journal = journal;
         this.horloge = horloge;
+        this.evenements = evenements;
     }
 
     /**
@@ -60,6 +68,8 @@ class FinDeQuestion {
         quiz.question(position).ifPresent(question -> {
             publierCorrection(seance, question, position);
             programmerSuite(seance, quiz, question, position);
+            evenements.publier(new QuestionCloturee(seance.idSession(), seance.codeAcces(), question.idQuestion(),
+                    position));
         });
         journal.evenement("question_close", Map.of("idSession", seance.idSession(), "position", position));
     }
@@ -73,7 +83,7 @@ class FinDeQuestion {
         List<ResultatPersonnel> resultats = scores.stream()
                 .map(score -> {
                     ClassementDeSeance.Rang rang = rangs.get(score.idParticipant());
-                    return new ResultatPersonnel(score.idParticipant(), question.idQuestion(),
+                    return new ResultatPersonnel(score.idParticipant(), question.idQuestion(), position,
                             score.pointsQuestion(), score.scoreTotal(), rang.rang(), scores.size(), rang.evolution(),
                             score.aRepondu(), bonneReponse);
                 })

@@ -82,8 +82,8 @@ class DeroulementUseCaseTest {
         doubles.demarrer().executer(id, ID_ENSEIGNANT);
         doubles.suivi.repartition = new RepartitionReponses(2, Map.of(10L, 1, 11L, 1));
         doubles.suivi.scores = List.of(
-                new ScoreParticipant(5L, 900, 2000, doubles.horloge.maintenant(), true, 900, 2000),
-                new ScoreParticipant(6L, 0, 0, doubles.horloge.maintenant(), false, 0, 0));
+                new ScoreParticipant(5L, "Alice", 900, 2000, doubles.horloge.maintenant(), true, 900, 2000),
+                new ScoreParticipant(6L, "Bob", 0, 0, doubles.horloge.maintenant(), false, 0, 0));
 
         DeroulementSeance etat = doubles.clore().executer(id, ID_ENSEIGNANT);
 
@@ -94,6 +94,7 @@ class DeroulementUseCaseTest {
                 .satisfies(c -> assertThat(c.repartition()).hasSize(2));
         assertThat(doubles.diffuseur.resultats).hasSize(2).first().satisfies(r -> {
             assertThat(r.idParticipant()).isEqualTo(5L);
+            assertThat(r.position()).isEqualTo(1);
             assertThat(r.points()).isEqualTo(900);
             assertThat(r.rang()).isEqualTo(1);
             assertThat(r.nombreParticipants()).isEqualTo(2);

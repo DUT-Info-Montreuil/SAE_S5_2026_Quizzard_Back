@@ -55,6 +55,8 @@ class DoublesLancement {
     final Diffuseur diffuseur = new Diffuseur();
     final Minuterie minuterie = new Minuterie();
     final Journal journal = new Journal();
+    /** Événements publiés pour les autres features (UC12 : QuestionCloturee). */
+    final List<Object> evenements = new ArrayList<>();
     final Images images = new Images();
     int jetons;
 
@@ -86,7 +88,7 @@ class DoublesLancement {
     }
 
     private FinDeQuestion finDeQuestion() {
-        return new FinDeQuestion(seances, suivi, diffuseur, minuterie, vue(), journal, horloge);
+        return new FinDeQuestion(seances, suivi, diffuseur, minuterie, vue(), journal, horloge, evenements::add);
     }
 
     private FinDeSeance finDeSeance() {

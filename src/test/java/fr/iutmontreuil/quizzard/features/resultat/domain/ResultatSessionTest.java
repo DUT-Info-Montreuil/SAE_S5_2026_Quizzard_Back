@@ -52,14 +52,18 @@ class ResultatSessionTest {
     }
 
     @Test
-    void le_rang_suit_le_score_puis_le_temps_cumule_puis_l_ordre_d_arrivee() {
+    void les_ex_aequo_partagent_le_rang_le_rang_suivant_est_saute_et_ils_s_affichent_dans_l_ordre_alphabetique() {
         ResultatSession r = ResultatSession.calculer(NOTEE, List.of(QCM),
                 List.of(participant(1, 500, 0), participant(2, 500, 1), participant(3, 500, 2),
-                        participant(4, 900, 3)),
-                List.of(qcm(1, 500, 3000), qcm(2, 500, 1000), qcm(3, 500, 3000), qcm(4, 900, 9000)));
+                        participant(4, 900, 3), participant(5, 100, 4)),
+                List.of(qcm(1, 500, 3000), qcm(2, 500, 1000), qcm(3, 500, 3000), qcm(4, 900, 9000),
+                        qcm(5, 100, 500)));
 
-        assertThat(r.participants()).extracting(ResultatParticipant::idParticipant).containsExactly(4L, 2L, 1L, 3L);
-        assertThat(r.participants()).extracting(ResultatParticipant::rang).containsExactly(1, 2, 3, 4);
+        // P1, P2 et P3 à égalité : même rang, affichés par pseudonyme ; le temps (P2 le plus rapide) ne compte pas.
+        // P5 vient après trois ex aequo de rang 2 : il est 5e (1, 2, 2, 2, 5).
+        assertThat(r.participants()).extracting(ResultatParticipant::idParticipant)
+                .containsExactly(4L, 1L, 2L, 3L, 5L);
+        assertThat(r.participants()).extracting(ResultatParticipant::rang).containsExactly(1, 2, 2, 2, 5);
     }
 
     @Test

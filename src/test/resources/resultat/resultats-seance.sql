@@ -73,7 +73,8 @@ VALUES (5000, 5000, 1000, TRUE, FALSE, 20),
        (5002, 5001, 1000, TRUE, FALSE, 20),
        (5003, 5005, 1000, TRUE, FALSE, 20);
 
--- Capybara et Loutre sont à égalité (1 800) : Loutre passe devant, avec moins de temps cumulé (15 s contre 20 s).
+-- Capybara et Loutre sont à égalité (1 800) : tous deux 1ers, Capybara affiché en premier (ordre alphabétique),
+-- bien que Loutre ait répondu plus vite (15 s contre 20 s). Renard, 0 point, est 3e (rang suivant sauté).
 -- Renard est entré en identité non vérifiée. Hibou joue la séance non notée : son identité ne doit jamais sortir.
 INSERT INTO participant (id_participant, pseudonyme, identifiant_ldap, nom, prenom, identite_verifiee, score_total,
                          date_entree, jeton_reconnexion, derniere_activite, id_session)

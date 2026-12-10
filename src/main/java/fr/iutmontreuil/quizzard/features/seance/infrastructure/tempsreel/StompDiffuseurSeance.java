@@ -52,8 +52,8 @@ class StompDiffuseurSeance implements DiffuseurSeance {
     }
 
     /** {@code /user/queue/resultat} : résultat d'une question, pour un seul étudiant. */
-    record ResultatMessage(Long idQuestion, int points, int scoreTotal, int rang, int nombreParticipants,
-                           int evolution, boolean repondu, List<String> bonneReponse) {
+    record ResultatMessage(Long idQuestion, int position, int points, int scoreTotal, int rang,
+                           int nombreParticipants, int evolution, boolean repondu, List<String> bonneReponse) {
     }
 
     /** {@code /topic/sessions/{codeAcces}/ecran} : écran à projeter maintenant. */
@@ -112,8 +112,8 @@ class StompDiffuseurSeance implements DiffuseurSeance {
     }
 
     private void envoyerResultat(ResultatPersonnel r) {
-        ResultatMessage message = new ResultatMessage(r.idQuestion(), r.points(), r.scoreTotal(), r.rang(),
-                r.nombreParticipants(), r.evolution(), r.repondu(), r.bonneReponse());
+        ResultatMessage message = new ResultatMessage(r.idQuestion(), r.position(), r.points(), r.scoreTotal(),
+                r.rang(), r.nombreParticipants(), r.evolution(), r.repondu(), r.bonneReponse());
         envoyer("resultat", () -> messagerie.convertAndSendToUser(PREFIXE_PARTICIPANT + r.idParticipant(),
                 FILE_RESULTAT, message));
     }

@@ -39,6 +39,14 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
   classement), `idClassement` et `nomClassement` dans la lecture et le déplacement des pages ; classement projeté
   `GET /api/sessions/{idSession}/classement` (feature `classement`, contrat commun UC11/UC12). Sans migration.
   Contrat dans [docs/API.md](docs/API.md) §3.2 et §3.6.
+- **UC12 « Consulter le classement »** : diffusion de `/topic/sessions/{codeAcces}/classement` après chaque
+  clôture (événement `QuestionCloturee` publié par l'UC7, même corps que la route de l'UC11 ; abonnement refusé aux
+  étudiants) et rang de l'étudiant `GET /api/public/sessions/{codeAcces}/classement/moi` (reprise de E9). Sans
+  migration. Contrat dans [docs/API.md](docs/API.md) §3.5, §3.6 et §4. Ex aequo : même rang, puis rang
+  suivant sauté (1, 2, 2, 4), affichés par ordre alphabétique (règle du client du 09/12/2026, appliquée aussi au
+  message de l'UC7 et aux résultats de l'UC17). Code inconnu sur `…/classement/moi` : 404 `SESSION_INTROUVABLE` ;
+  `position` ajoutée au message `/user/queue/resultat`. Reste côté front : relire `…/classement/moi` après chaque
+  reconnexion STOMP.
 - **UC10 « Créer un classement et le relier à des quiz »** (feature `classement`) : `GET`/`POST /api/classements`,
   `GET /api/classements/quiz` (cases à cocher d'E4), `GET`/`PUT`/`DELETE /api/classements/{idClassement}` ;
   classement simple ou cumulé calculé à la lecture sur les séances closes ; sans migration. Contrat dans
@@ -59,13 +67,9 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
   `ModeMotif`, `VerificateurMotif`), importé par `quiz`. À déplacer avec l'UC9 et l'UC16. De même,
   `Quiz.verifierPretALancer` (UC7) applique les mêmes règles de complétude que `ContenuQuestion.completude` mais sans
   l'appeler.
-- Classement projeté (UC11, UC12) : diffuser `/topic/sessions/{codeAcces}/classement` après chaque clôture (même
-  corps que `GET /api/sessions/{idSession}/classement`, moins de 2 s) et refuser cet abonnement aux jetons de
-  participant.
 - Classement cumulé projeté (UC11, UC12) : `GET /api/sessions/{idSession}/classement` renvoie toujours le classement
   de la séance (`cumule = false`). À confirmer avec l'équipe front : comment E6 désigne le classement enregistré à
   projeter (la page porte `idClassement`), puis lire les lignes de l'UC10 (`ClassementCumule`).
-- UC12 : `GET /api/public/sessions/{codeAcces}/classement/moi` (rang de l'étudiant).
 
 ## Essayer l'UC9 sans l'UC7 ni l'UC8 (profil `demo`)
 
