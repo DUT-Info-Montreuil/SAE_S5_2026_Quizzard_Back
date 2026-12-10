@@ -11,13 +11,16 @@ public class EcransInvalidesException extends ExceptionDonneesInvalides {
 
     public static final String CODE = "ECRANS_INVALIDES";
 
-    public EcransInvalidesException(String champ, String message) {
-        super(champ, message);
+    /** Message unique du cahier de recette UC14 (test 8) ; le champ fautif dit quelle valeur corriger. */
+    public static final String MESSAGE = "Écrans intermédiaires invalides : vérifiez l'ordre et les délais.";
+
+    public EcransInvalidesException(String champ) {
+        super(champ, MESSAGE);
     }
 
     /** La même erreur, le champ préfixé par la place de la question : {@code ecransParQuestion[2].} + champ. */
     public EcransInvalidesException sous(String prefixe) {
-        return new EcransInvalidesException(prefixe + "." + champ(), getMessage());
+        return new EcransInvalidesException(prefixe + "." + champ());
     }
 
     @Override

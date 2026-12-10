@@ -75,10 +75,10 @@ public class ConfigurerDerouleUseCase {
             EcransQuestion ecrans = ecransParQuestion.get(i);
             String chemin = "ecransParQuestion[" + i + "]";
             if (ecrans == null || ecrans.idQuestion() == null) {
-                throw new EcransInvalidesException(chemin + ".idQuestion", "Question absente.");
+                throw new EcransInvalidesException(chemin + ".idQuestion");
             }
             if (sequences.containsKey(ecrans.idQuestion())) {
-                throw new EcransInvalidesException(chemin + ".idQuestion", "Question en double.");
+                throw new EcransInvalidesException(chemin + ".idQuestion");
             }
             try {
                 sequences.put(ecrans.idQuestion(), SequenceEcrans.de(ecrans.ecrans()));

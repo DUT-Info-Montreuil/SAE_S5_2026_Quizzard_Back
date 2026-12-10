@@ -658,12 +658,12 @@ Erreurs : `401`, `400` identifiant qui n'est pas un nombre, `404` `QUIZ_INTROUVA
 |---|---|---|---|
 | Pas connecté | `401` | — | Vous devez être connecté. |
 | Champ obligatoire absent, élément de liste nul, plus de 50 questions (`champs.<chemin>`) | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. |
-| JSON illisible, valeur qui n'est pas un booléen ou un entier | `400` | — | La requête est mal formée. |
+| JSON illisible, valeur qui n'est pas un booléen ou un entier (`"estNote": "oui"`, `7.5`) | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. |
 | Quiz inexistant, archivé, d'un cours archivé ou d'un autre enseignant | `404` | `QUIZ_INTROUVABLE` | Quiz introuvable : rechargez l'éditeur. |
 | Question absente du quiz ou archivée | `404` | `QUESTION_INTROUVABLE` | Question introuvable : rechargez l'éditeur. |
 | Une séance du quiz est lancée et pas terminée (`PREPAREE` ou `EN_COURS`) | `409` | `QUIZ_EN_SEANCE` | Ce quiz est en cours de séance : réessayez après sa clôture. |
 | Délai de passage hors bornes, absent en automatique ou présent en manuel ; affichage inconnu (`champs.delaiPassageAutoSec`, `champs.affichageCours`) | `422` | `DEROULE_INVALIDE` | Le délai de passage va de 3 à 60 s. |
-| Écran en double, type inconnu, rang ou délai invalide, paramètres invalides, question en double (`champs['ecransParQuestion[0].ecrans[1].delaiApresClotureSec']`…) | `422` | `ECRANS_INVALIDES` | Message propre à la règle, par exemple « Le délai après la clôture va de 0 à 30 s. » |
+| Écran en double, type inconnu, rang ou délai invalide, paramètres invalides, question en double (`champs['ecransParQuestion[0].ecrans[1].delaiApresClotureSec']`…) | `422` | `ECRANS_INVALIDES` | Écrans intermédiaires invalides : vérifiez l'ordre et les délais. |
 | Passage automatique trop court pour un dernier écran (`champs.delaiPassageAutoSec`) | `422` | `DEROULE_INCOHERENT` | Le passage automatique doit laisser 3 s au dernier écran (au moins 11 s). |
 | Base en panne (déroulé inchangé) | `500` | `ERREUR_SERVEUR` | Message générique ; le front affiche « L'enregistrement a échoué, réessayez. » |
 

@@ -11,24 +11,26 @@ public class DerouleInvalideException extends ExceptionDonneesInvalides {
 
     public static final String CODE = "DEROULE_INVALIDE";
 
-    private DerouleInvalideException(String champ, String message) {
-        super(champ, message);
+    /** Message unique du cahier de recette UC14 (test 5), quel que soit le champ fautif. */
+    public static final String MESSAGE = "Le délai de passage va de 3 à 60 s.";
+
+    private DerouleInvalideException(String champ) {
+        super(champ, MESSAGE);
     }
 
     /** Passage automatique sans délai, ou délai hors de [3, 60]. */
     public static DerouleInvalideException delaiHorsBornes() {
-        return new DerouleInvalideException("delaiPassageAutoSec", "Le délai de passage va de 3 à 60 s.");
+        return new DerouleInvalideException("delaiPassageAutoSec");
     }
 
     /** Délai envoyé avec un passage manuel. */
     public static DerouleInvalideException delaiSansPassageAutomatique() {
-        return new DerouleInvalideException("delaiPassageAutoSec",
-                "Pas de délai de passage quand le passage est manuel.");
+        return new DerouleInvalideException("delaiPassageAutoSec");
     }
 
     /** Affichage du cours absent ou autre que {@code PROJETE_SEUL} et {@code AUSSI_ETUDIANTS}. */
     public static DerouleInvalideException affichageInconnu() {
-        return new DerouleInvalideException("affichageCours", "Affichage du cours inconnu.");
+        return new DerouleInvalideException("affichageCours");
     }
 
     @Override

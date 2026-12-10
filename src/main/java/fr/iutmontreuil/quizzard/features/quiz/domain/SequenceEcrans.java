@@ -45,7 +45,7 @@ public record SequenceEcrans(List<EcranIntermediaire> ecrans) {
             return VIDE;
         }
         if (saisis.size() > NOMBRE_MAXIMUM) {
-            throw new EcransInvalidesException("ecrans", "3 écrans au plus par question.");
+            throw new EcransInvalidesException("ecrans");
         }
         Set<TypeEcran> types = EnumSet.noneOf(TypeEcran.class);
         Set<Integer> rangs = new HashSet<>();
@@ -54,21 +54,19 @@ public record SequenceEcrans(List<EcranIntermediaire> ecrans) {
             EcranSaisi saisi = saisis.get(j);
             String chemin = "ecrans[" + j + "]";
             if (saisi == null) {
-                throw new EcransInvalidesException(chemin, "Écran absent.");
+                throw new EcransInvalidesException(chemin);
             }
             TypeEcran type = type(saisi.typeEcran(), chemin);
             if (!types.add(type)) {
-                throw new EcransInvalidesException(chemin + ".typeEcran", "Chaque écran ne s'affiche qu'une fois.");
+                throw new EcransInvalidesException(chemin + ".typeEcran");
             }
             Integer rang = saisi.rang();
             if (rang == null || rang < 1 || rang > saisis.size() || !rangs.add(rang)) {
-                throw new EcransInvalidesException(chemin + ".rang",
-                        "Les rangs vont de 1 à " + saisis.size() + ", sans doublon.");
+                throw new EcransInvalidesException(chemin + ".rang");
             }
             Integer delai = saisi.delaiApresClotureSec();
             if (delai == null || delai < 0 || delai > EcranIntermediaire.DELAI_MAXIMUM_SEC) {
-                throw new EcransInvalidesException(chemin + ".delaiApresClotureSec",
-                        "Le délai après la clôture va de 0 à 30 s.");
+                throw new EcransInvalidesException(chemin + ".delaiApresClotureSec");
             }
             ecrans.add(new EcranIntermediaire(type, rang, delai,
                     parametres(type, saisi.parametres(), chemin + ".parametres")));
@@ -95,7 +93,7 @@ public record SequenceEcrans(List<EcranIntermediaire> ecrans) {
                 }
             }
         }
-        throw new EcransInvalidesException(chemin + ".typeEcran", "Type d'écran inconnu.");
+        throw new EcransInvalidesException(chemin + ".typeEcran");
     }
 
     /** Chaque écran s'affiche strictement après le précédent, pour rester visible (règle à valider). */
@@ -108,8 +106,7 @@ public record SequenceEcrans(List<EcranIntermediaire> ecrans) {
                 while (!saisis.get(j).rang().equals(rang)) {
                     j++;
                 }
-                throw new EcransInvalidesException("ecrans[" + j + "].delaiApresClotureSec",
-                        "Le délai augmente avec le rang de l'écran.");
+                throw new EcransInvalidesException("ecrans[" + j + "].delaiApresClotureSec");
             }
         }
     }
@@ -127,8 +124,7 @@ public record SequenceEcrans(List<EcranIntermediaire> ecrans) {
                 verifierCles(recus, Set.of(EcranIntermediaire.AFFICHER_POURCENTAGES), chemin);
                 Object valeur = recus.getOrDefault(EcranIntermediaire.AFFICHER_POURCENTAGES, true);
                 if (!(valeur instanceof Boolean afficher)) {
-                    throw new EcransInvalidesException(chemin + "." + EcranIntermediaire.AFFICHER_POURCENTAGES,
-                            "Valeur attendue : vrai ou faux.");
+                    throw new EcransInvalidesException(chemin + "." + EcranIntermediaire.AFFICHER_POURCENTAGES);
                 }
                 resultat.put(EcranIntermediaire.AFFICHER_POURCENTAGES, afficher);
             }
@@ -139,8 +135,7 @@ public record SequenceEcrans(List<EcranIntermediaire> ecrans) {
                 Integer nbLignes = entier(valeur);
                 if (nbLignes == null || nbLignes < EcranIntermediaire.NB_LIGNES_MINIMUM
                         || nbLignes > EcranIntermediaire.NB_LIGNES_MAXIMUM) {
-                    throw new EcransInvalidesException(chemin + "." + EcranIntermediaire.NB_LIGNES,
-                            "Le classement affiche de 3 à 10 lignes.");
+                    throw new EcransInvalidesException(chemin + "." + EcranIntermediaire.NB_LIGNES);
                 }
                 resultat.put(EcranIntermediaire.NB_LIGNES, nbLignes);
             }
@@ -151,7 +146,7 @@ public record SequenceEcrans(List<EcranIntermediaire> ecrans) {
     /** La clé fautive n'est recopiée ni dans le champ ni dans le message : c'est un texte libre reçu. */
     private static void verifierCles(Map<String, Object> recus, Set<String> prevues, String chemin) {
         if (!prevues.containsAll(recus.keySet())) {
-            throw new EcransInvalidesException(chemin, "Paramètre non prévu pour cet écran.");
+            throw new EcransInvalidesException(chemin);
         }
     }
 

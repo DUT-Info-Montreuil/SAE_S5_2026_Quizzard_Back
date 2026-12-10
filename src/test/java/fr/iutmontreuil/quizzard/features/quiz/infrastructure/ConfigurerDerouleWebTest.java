@@ -216,12 +216,13 @@ class ConfigurerDerouleWebTest {
                  "affichageCours": "PROJETE_SEUL"}
                 """)
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.code").value("DEROULE_INVALIDE"));
+                .andExpect(jsonPath("$.code").value("DEROULE_INVALIDE"))
+                .andExpect(jsonPath("$.champs.delaiPassageAutoSec").value("Le délai de passage va de 3 à 60 s."));
         configurer(1400, """
                 {"estNote": false, "passageAutomatique": false, "affichageCours": "TELEPHONES"}
                 """)
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.champs.affichageCours").exists());
+                .andExpect(jsonPath("$.champs.affichageCours").value("Le délai de passage va de 3 à 60 s."));
 
         assertThat(derouleEnBase(1400)).isEqualTo("false|false|null|PROJETE_SEUL");
     }
@@ -238,6 +239,7 @@ class ConfigurerDerouleWebTest {
                 """)
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("ECRANS_INVALIDES"))
+                .andExpect(jsonPath("$.error").value("Écrans intermédiaires invalides : vérifiez l'ordre et les délais."))
                 .andExpect(jsonPath("$.champs['ecransParQuestion[1].ecrans[0].parametres.nbLignes']").exists());
 
         assertThat(derouleEnBase(1400)).as("tout ou rien").isEqualTo("false|false|null|PROJETE_SEUL");
@@ -282,11 +284,22 @@ class ConfigurerDerouleWebTest {
     }
 
     @Test
-    void une_valeur_qui_n_est_pas_un_booleen_ou_un_entier_est_refusee() throws Exception {
-        configurer(1400, """
+    void une_valeur_du_mauvais_type_ou_un_json_illisible_repond_400_requete_invalide() throws Exception {
+        for (String corps : new String[] {
+                """
+                {"estNote": "oui", "passageAutomatique": false, "affichageCours": "PROJETE_SEUL"}
+                """,
+                """
                 {"estNote": false, "passageAutomatique": true, "delaiPassageAutoSec": 7.5,
                  "affichageCours": "PROJETE_SEUL"}
-                """).andExpect(status().isBadRequest());
+                """,
+                "{\"estNote\": false,"}) {
+            configurer(1400, corps)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("REQUETE_INVALIDE"))
+                    .andExpect(jsonPath("$.error").value("Certaines valeurs sont invalides."));
+        }
+        assertThat(derouleEnBase(1400)).isEqualTo("false|false|null|PROJETE_SEUL");
     }
 
     @Test
