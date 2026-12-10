@@ -2,6 +2,7 @@ package fr.iutmontreuil.quizzard.features.seance.infrastructure.persistance;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -74,12 +75,12 @@ class PostgresQuizDeSeanceRepository implements QuizDeSeanceRepository {
 
     @Override
     public Optional<Quiz> trouverParId(Long idQuiz) {
-        return entete(SELECT_QUIZ + " AND NOT q.archive", idQuiz).map(e -> completer(e, e.derniereVersion()));
+        return entete(SELECT_QUIZ + " AND NOT q.archive", idQuiz).map(e -> completer(e, e.derniereVersion(), null));
     }
 
     @Override
-    public Optional<Quiz> trouverPourSeance(Long idQuiz, Long idVersion) {
-        return entete(SELECT_QUIZ, idQuiz).map(e -> completer(e, idVersion));
+    public Optional<Quiz> trouverPourSeance(Long idSession, Long idQuiz, Long idVersion) {
+        return entete(SELECT_QUIZ, idQuiz).map(e -> completer(e, idVersion, idSession));
     }
 
     @Override
@@ -122,27 +123,32 @@ class PostgresQuizDeSeanceRepository implements QuizDeSeanceRepository {
                 .optional();
     }
 
-    private Quiz completer(Entete e, Long idVersion) {
-        List<QuestionDeSeance> questions = idVersion == null ? List.of() : questions(e, idVersion);
+    /** @param idSession séance lancée dont la copie figée donne les durées, ou {@code null} avant le lancement */
+    private Quiz completer(Entete e, Long idVersion, Long idSession) {
+        List<QuestionDeSeance> questions = idVersion == null ? List.of() : questions(e, idVersion, idSession);
         return new Quiz(e.idQuiz(), e.idEnseignant(), e.titre(), e.titreCours(), e.estNote(), e.passageAutomatique(),
                 e.delai(), idVersion, questions);
     }
 
-    private List<QuestionDeSeance> questions(Entete e, Long idVersion) {
+    private List<QuestionDeSeance> questions(Entete e, Long idVersion, Long idSession) {
         // La page affichée compte aussi les pages insérées placées avant (dossier de conception, numérotation de E3).
+        // Durée : celle figée au lancement de la séance (UC5, décompte du serveur, même valeur que le calcul des
+        // points de l'UC9), sinon celle de la question, sinon celle du quiz. Avant le lancement, pas de copie figée.
         List<Page> pages = jdbc.sql("""
                         SELECT p.id_question, q.type, q.enonce,
-                               COALESCE(q.duree_sec, :dureeParDefaut) AS duree_sec,
+                               COALESCE(f.duree_sec, q.duree_sec, :dureeParDefaut) AS duree_sec,
                                p.numero_page + 1 + (SELECT count(*) FROM page_inseree a
                                                      WHERE a.id_version = p.id_version
                                                        AND (a.numero_page, a.ordre) < (p.numero_page, p.ordre))
                                    AS page_affichee
                           FROM page_inseree p
                           JOIN question q ON q.id_question = p.id_question
+                          LEFT JOIN seance_question f ON f.id_session = :idSession AND f.id_question = p.id_question
                          WHERE p.id_version = :idVersion AND q.id_quiz = :idQuiz
                          ORDER BY p.numero_page, p.ordre
                         """)
                 .param("dureeParDefaut", e.dureeParDefaut())
+                .param("idSession", idSession, Types.BIGINT)
                 .param("idVersion", idVersion)
                 .param("idQuiz", e.idQuiz())
                 .query((l, i) -> new Page(l.getLong("id_question"), TypeQuestion.valueOf(l.getString("type")),

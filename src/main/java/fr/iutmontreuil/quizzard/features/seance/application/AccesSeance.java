@@ -37,7 +37,7 @@ class AccesSeance {
 
     /** Quiz joué dans la séance, avec les questions de la version présentée. */
     Quiz quizDe(SeanceAnimee seance) {
-        return quizzes.trouverPourSeance(seance.idQuiz(), seance.idVersion())
+        return quizzes.trouverPourSeance(seance.idSession(), seance.idQuiz(), seance.idVersion())
                 // Les clés étrangères garantissent le quiz d'une séance existante.
                 .orElseThrow(() -> new IllegalStateException("Quiz introuvable pour la séance " + seance.idSession()));
     }

@@ -162,7 +162,7 @@ class DoublesLancement {
         }
 
         @Override
-        public Optional<Quiz> trouverPourSeance(Long idQuiz, Long idVersion) {
+        public Optional<Quiz> trouverPourSeance(Long idSession, Long idQuiz, Long idVersion) {
             return trouverParId(idQuiz);
         }
 

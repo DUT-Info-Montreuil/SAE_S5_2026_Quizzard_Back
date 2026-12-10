@@ -12,6 +12,10 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
   migration V2 (position des pages différée). Contrat dans [docs/API.md](docs/API.md) §3.2.
 - **UC13 « Paramétrer le barème d'une question »** : `PUT /api/questions/{idQuestion}/bareme` ; `Bareme` déplacé
   de `seance/domain` vers `quiz/domain`. Contrat dans [docs/API.md](docs/API.md) §3.3.
+- **UC5 « Définir la durée du quiz »** : `GET`/`PUT /api/quiz/{idQuiz}/duree` (durée par défaut du quiz, durée
+  effective de chaque question ; la durée propre d'une question reste dans le barème, UC13). En séance, l'échéance
+  d'une question ouverte se calcule avec la durée figée dans `seance_question`. Sans migration. Contrat dans
+  [docs/API.md](docs/API.md) §3.3.
 - **Copie figée du barème** (migration V4, table `seance_question`) : remplie au lancement (UC7), lue par le calcul
   des points (UC9) et la correction (UC16) ; un barème modifié après coup ne touche plus une séance lancée ou passée.
 - **UC16 « Corriger les réponses libres »** (feature `resultat`) : `GET .../questions/{idQuestion}/reponses-libres`,
@@ -64,9 +68,6 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
 - Supprimer le profil `demo` : l'UC7 et l'UC8 sont fusionnées, il double maintenant l'UC7.
 - PDF d'une version pour les étudiants (affichage du cours en séance) : la lecture enseignant est faite.
 - Rapprocher `LectureFichiersCours` (UC3, lecture) et `StockageFichiers` (UC2, écriture) : l'UC2 est fusionnée.
-- Déroulement (UC7) : l'échéance d'une question ouverte se calcule encore avec la durée lue dans `question`
-  (`QuizDeSeanceRepository.trouverPourSeance`), pas dans `seance_question`. Sans effet aujourd'hui (le barème ne se
-  modifie pas pendant une séance), mais à aligner sur la copie figée.
 - Purge des séances après leur durée de conservation (24 mois pour un quiz noté, 3 mois sinon, cahier §4.4) : la
   consultation (UC17) traite déjà une séance purgée comme inconnue, mais aucune tâche ne supprime encore les séances.
 - UC4 : le dossier place `MotifReponse` dans `quiz/domain` ; le motif vit encore dans `seance/domain` (`Motif`,

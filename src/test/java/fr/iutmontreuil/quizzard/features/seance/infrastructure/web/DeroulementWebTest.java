@@ -2,9 +2,12 @@ package fr.iutmontreuil.quizzard.features.seance.infrastructure.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -228,6 +231,23 @@ class DeroulementWebTest {
 
         await().atMost(Duration.ofSeconds(8))
                 .untilAsserted(() -> assertThat(ligne(id)).containsEntry("echeance_question", null));
+    }
+
+    @Test
+    void l_echeance_suit_la_duree_figee_au_lancement_meme_si_la_question_change_ensuite() throws Exception {
+        Long qcm = fixtures.ajouterQcm(quiz, 2, "Quel protocole ?", 30);
+        int id = lancer();
+        // Modification directe en base, que les routes refusent pendant une séance (409 QUIZ_EN_SEANCE) : la durée
+        // copiée dans seance_question au lancement fait foi pour le décompte (UC5), comme pour les points (UC9).
+        jdbc.sql("UPDATE question SET duree_sec = 600 WHERE id_question = :id").param("id", qcm).update();
+        jdbc.sql("UPDATE quiz SET duree_par_defaut_sec = 600 WHERE id_quiz = :id").param("id", quiz.idQuiz()).update();
+
+        commander(id, "questions/suivante")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.question.dureeSec").value(30))
+                .andExpect(jsonPath("$.tempsRestantMs").value(allOf(greaterThan(20_000), lessThanOrEqualTo(30_000))));
+
+        commander(id, "questions/courante/cloture").andExpect(status().isOk());
     }
 
     private int lancer() throws Exception {
