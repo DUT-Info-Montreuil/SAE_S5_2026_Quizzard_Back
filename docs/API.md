@@ -1046,8 +1046,8 @@ le mode de la séance, figé au lancement. Les filtres (date, noté, étudiant) 
   ] }
 ```
 
-- `questions` : celles jouées dans la séance (copie figée `seance_question`), dans l'ordre des pages de la version
-  présentée. `tauxReussite` (0 à 1) est la part des participants de la séance qui ont obtenu des points à la question
+- `questions` : celles jouées dans la séance (copie figée `seance_question`), dans l'ordre figé au lancement
+  (`seance_question.position`) : modifier ensuite une question jouée ne change pas sa place. `tauxReussite` (0 à 1) est la part des participants de la séance qui ont obtenu des points à la question
   (ceux qui n'ont pas répondu comptent pour 0) ; distinct du taux par réponse de DESIGN.md §3.3. `tempsMoyenMs` est la
   moyenne des temps mesurés par le serveur, `null` sans réponse.
 - `repartition` selon le type : une entrée par proposition d'un QCM (`cle` = `A`, `B`… dans l'ordre d'affichage,

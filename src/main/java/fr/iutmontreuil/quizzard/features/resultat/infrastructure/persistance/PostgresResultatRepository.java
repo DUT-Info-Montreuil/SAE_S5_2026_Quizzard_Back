@@ -91,15 +91,14 @@ class PostgresResultatRepository implements ResultatRepository {
 
     @Override
     public List<QuestionSeance> listerQuestions(Long idSession) {
-        // Ordre des pages de la version présentée ; une question dont la page a été retirée depuis passe à la fin.
+        // Position figée au lancement (V8, QUIZZARD-138), jamais les pages actuelles : modifier une question jouée
+        // la remplace par une copie dans les pages, ce qui ne doit pas réordonner une séance passée.
         List<Entete> entetes = jdbc.sql("""
                         SELECT q.id_question, q.enonce, q.type
                           FROM seance_question sq
-                          JOIN session_quiz s ON s.id_session = sq.id_session
                           JOIN question q ON q.id_question = sq.id_question
-                          LEFT JOIN page_inseree p ON p.id_version = s.id_version AND p.id_question = q.id_question
                          WHERE sq.id_session = :idSession
-                         ORDER BY p.numero_page NULLS LAST, p.ordre NULLS LAST, q.id_question
+                         ORDER BY sq.position
                         """)
                 .param("idSession", idSession)
                 .query((l, i) -> new Entete(l.getLong("id_question"), l.getString("enonce"),

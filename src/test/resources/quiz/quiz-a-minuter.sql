@@ -40,5 +40,6 @@ VALUES (5000, 'UC5-EN-COURS', 'EN_COURS', FALSE, 1, 5001, 5000),
        (5002, 'UC5-CLOTUREE', 'CLOTUREE', FALSE, 1, 5003, 5000);
 
 -- Copie figée au lancement de la séance terminée (V4) : changer la durée du quiz ensuite ne doit pas la toucher.
-INSERT INTO seance_question (id_session, id_question, points_max, decroissance_temps, points_partiels, duree_sec)
-VALUES (5002, 5005, 1000, TRUE, FALSE, 25);
+INSERT INTO seance_question (id_session, id_question, points_max, decroissance_temps, points_partiels, duree_sec,
+                             position)
+VALUES (5002, 5005, 1000, TRUE, FALSE, 25, 1);

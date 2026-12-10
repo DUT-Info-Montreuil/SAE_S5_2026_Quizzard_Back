@@ -160,6 +160,30 @@ class ConsulterResultatsSeanceWebTest {
     }
 
     @Test
+    void modifier_une_question_jouee_ne_reordonne_pas_les_resultats_passes() throws Exception {
+        // Effet de l'UC4 sur une question verrouillée : copie archivant l'originale, qui la remplace dans les pages.
+        jdbc.sql("""
+                INSERT INTO question (id_question, type, enonce, duree_sec, points_max, decroissance_temps,
+                                      points_partiels, verrouillee, archivee, id_quiz)
+                VALUES (5006, 'QCM', 'Quel port pour HTTPS ?', NULL, 1000, TRUE, FALSE, FALSE, FALSE, 5000)
+                """).update();
+        jdbc.sql("UPDATE question SET archivee = TRUE WHERE id_question = 5001").update();
+        jdbc.sql("UPDATE page_inseree SET id_question = 5006 WHERE id_question = 5001 AND id_version = 5000")
+                .update();
+
+        resultats(5000)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.questions", hasSize(3)))
+                .andExpect(jsonPath("$.questions[0].idQuestion").value(5001))
+                .andExpect(jsonPath("$.questions[0].position").value(1))
+                .andExpect(jsonPath("$.questions[0].enonce").value("Quel port pour HTTP ?"))
+                .andExpect(jsonPath("$.questions[1].idQuestion").value(5002))
+                .andExpect(jsonPath("$.questions[1].position").value(2))
+                .andExpect(jsonPath("$.questions[2].idQuestion").value(5000))
+                .andExpect(jsonPath("$.questions[2].position").value(3));
+    }
+
+    @Test
     void la_repartition_d_un_qcm_donne_l_image_de_chaque_proposition_qui_en_a_une() throws Exception {
         jdbc.sql("""
                 INSERT INTO image (id_image, nom_fichier, chemin_stockage, type_mime, taille_octets, largeur, hauteur,

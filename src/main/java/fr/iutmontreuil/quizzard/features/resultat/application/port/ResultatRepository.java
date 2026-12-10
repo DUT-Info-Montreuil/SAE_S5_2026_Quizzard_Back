@@ -27,7 +27,7 @@ public interface ResultatRepository {
     /** Séance avec l'enseignant propriétaire de son cours ; vide si elle n'existe pas ou a été purgée. */
     Optional<SeanceConsultee> trouverSeance(Long idSession);
 
-    /** Questions posées (copie figée {@code seance_question}), dans l'ordre des pages de la version présentée. */
+    /** Questions posées (copie figée {@code seance_question}), dans l'ordre figé au lancement de la séance. */
     List<QuestionSeance> listerQuestions(Long idSession);
 
     /** Participants de la séance ; leur identité n'est lue que si la séance est notée. */

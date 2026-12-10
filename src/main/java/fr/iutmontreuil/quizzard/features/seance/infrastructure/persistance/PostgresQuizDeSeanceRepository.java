@@ -99,14 +99,19 @@ class PostgresQuizDeSeanceRepository implements QuizDeSeanceRepository {
             return;
         }
         // Même durée effective que la lecture des questions de la séance : celle de la question, sinon celle du quiz.
+        // Position : même ordre que la lecture des questions (pages de la version présentée), figé pour les résultats
+        // (QUIZZARD-138) : la copie d'une question modifiée remplace ensuite l'originale dans les pages.
         jdbc.sql("""
                         INSERT INTO seance_question (id_session, id_question, points_max, decroissance_temps,
-                                                     points_partiels, duree_sec)
-                        SELECT :idSession, q.id_question, q.points_max, q.decroissance_temps, q.points_partiels,
-                               COALESCE(q.duree_sec, z.duree_par_defaut_sec)
-                          FROM question q
+                                                     points_partiels, duree_sec, position)
+                        SELECT s.id_session, q.id_question, q.points_max, q.decroissance_temps, q.points_partiels,
+                               COALESCE(q.duree_sec, z.duree_par_defaut_sec),
+                               row_number() OVER (ORDER BY p.numero_page, p.ordre)
+                          FROM session_quiz s
+                          JOIN page_inseree p ON p.id_version = s.id_version
+                          JOIN question q ON q.id_question = p.id_question
                           JOIN quiz z ON z.id_quiz = q.id_quiz
-                         WHERE q.id_question IN (:ids)
+                         WHERE s.id_session = :idSession AND q.id_question IN (:ids)
                         """)
                 .param("idSession", idSession)
                 .param("ids", idQuestions)

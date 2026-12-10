@@ -134,6 +134,21 @@ class LancementWebTest {
     }
 
     @Test
+    void la_position_de_chaque_question_est_figee_dans_l_ordre_des_pages() throws Exception {
+        // Créée en premier mais placée après : l'ordre vient des pages, pas des identifiants (QUIZZARD-138).
+        Long relier = fixtures.ajouterRelier(quiz, 4);
+        Long qcm = fixtures.ajouterQcm(quiz, 2, "Quel protocole ?", null);
+
+        String corps = lancer(quiz).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        int idSession = JsonPath.read(corps, "$.idSession");
+
+        assertThat(jdbc.sql("SELECT id_question FROM seance_question WHERE id_session = :id ORDER BY position")
+                .param("id", idSession).query(Long.class).list()).containsExactly(qcm, relier);
+        assertThat(jdbc.sql("SELECT position FROM seance_question WHERE id_session = :id ORDER BY position")
+                .param("id", idSession).query(Integer.class).list()).containsExactly(1, 2);
+    }
+
+    @Test
     void la_derniere_version_du_cours_est_presentee() throws Exception {
         fixtures.ajouterQcm(quiz, 2, "Ancienne version", null);
         Long nouvelle = fixtures.creerVersion(quiz.idCours(), 2);

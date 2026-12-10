@@ -29,8 +29,9 @@ VALUES (5000, 'LDAP', TRUE, 0, 5000),
        (5004, 'SSH', TRUE, 0, 5002),
        (5005, 'HTTP', FALSE, 1, 5002);
 
-INSERT INTO seance_question (id_session, id_question, points_max, decroissance_temps, points_partiels, duree_sec)
-VALUES (5000, 5000, 1000, TRUE, FALSE, 20),
-       (5000, 5001, 1000, TRUE, FALSE, 20),
-       (5000, 5002, 1000, TRUE, FALSE, 20)
+INSERT INTO seance_question (id_session, id_question, points_max, decroissance_temps, points_partiels, duree_sec,
+                             position)
+VALUES (5000, 5000, 1000, TRUE, FALSE, 20, 1),
+       (5000, 5001, 1000, TRUE, FALSE, 20, 2),
+       (5000, 5002, 1000, TRUE, FALSE, 20, 3)
 ON CONFLICT DO NOTHING;

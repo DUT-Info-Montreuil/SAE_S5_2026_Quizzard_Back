@@ -65,13 +65,14 @@ VALUES (5000, 'UC17-NOTEE', 'CLOTUREE', TRUE, TIMESTAMP '2026-10-06 10:00:00', T
        (5002, 'UC17-EN-COURS', 'EN_COURS', TRUE, LOCALTIMESTAMP, NULL, 1, 5000, 5000),
        (5003, 'UC17-AUTRE', 'CLOTUREE', FALSE, LOCALTIMESTAMP, LOCALTIMESTAMP, 1, 5002, 5001);
 
-INSERT INTO seance_question (id_session, id_question, points_max, decroissance_temps, points_partiels, duree_sec)
-VALUES (5000, 5000, 1000, TRUE, FALSE, 20),
-       (5000, 5001, 1000, TRUE, FALSE, 20),
-       (5000, 5002, 1000, TRUE, TRUE, 20),
-       (5001, 5004, 1000, TRUE, FALSE, 20),
-       (5002, 5001, 1000, TRUE, FALSE, 20),
-       (5003, 5005, 1000, TRUE, FALSE, 20);
+INSERT INTO seance_question (id_session, id_question, points_max, decroissance_temps, points_partiels, duree_sec,
+                             position)
+VALUES (5000, 5000, 1000, TRUE, FALSE, 20, 3),
+       (5000, 5001, 1000, TRUE, FALSE, 20, 1),
+       (5000, 5002, 1000, TRUE, TRUE, 20, 2),
+       (5001, 5004, 1000, TRUE, FALSE, 20, 1),
+       (5002, 5001, 1000, TRUE, FALSE, 20, 1),
+       (5003, 5005, 1000, TRUE, FALSE, 20, 1);
 
 -- Capybara et Loutre sont à égalité (1 800) : tous deux 1ers, Capybara affiché en premier (ordre alphabétique),
 -- bien que Loutre ait répondu plus vite (15 s contre 20 s). Renard, 0 point, est 3e (rang suivant sauté).
