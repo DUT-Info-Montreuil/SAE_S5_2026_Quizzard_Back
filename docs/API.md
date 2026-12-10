@@ -818,8 +818,10 @@ liste des quiz reliés (bouton « Enregistrer » d'E4) : un quiz absent de la li
 - Lignes **calculées à la lecture**, jamais stockées : délier un quiz ou corriger une réponse libre (UC16) les
   recalcule. Toutes les séances **closes** de chaque quiz relié comptent ; une séance préparée ou en cours, non.
   Une même personne est reconnue par son identifiant LDAP en quiz noté, par son pseudonyme (majuscules et espaces
-  autour ignorés) en quiz non noté ; le pseudonyme affiché est celui de sa séance la plus récente. Ordre : score
-  décroissant, puis temps de réponse cumulé le plus faible, puis première entrée (DESIGN.md §7).
+  autour ignorés) en quiz non noté ; le pseudonyme affiché est celui de sa séance la plus récente. Ordre : comme le
+  classement de séance (DESIGN.md §7) : score décroissant ; les ex aequo partagent le même `rang` et le rang suivant
+  est sauté (1, 2, 2, 4), ils sont listés dans l'ordre alphabétique de leur pseudonyme ; ni le temps de réponse ni
+  l'ordre d'arrivée ne comptent.
 - Pseudonymes et scores seulement, jamais une identité. `lignes` vide sans séance close (pas une erreur).
 
 `DELETE /api/classements/{idClassement}` → `204`. Les pages de ce classement insérées dans les cours (UC11) sont
