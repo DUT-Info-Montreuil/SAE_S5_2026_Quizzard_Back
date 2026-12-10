@@ -343,7 +343,7 @@ l'UC4/UC5 (§3.3). Retirer ou déplacer une page de classement suit les mêmes r
 | `PUT` | `/api/questions/{idQuestion}` | Ens. | M | Remplacer une question ; `409` si verrouillée |
 | `GET` | `/api/questions/{idQuestion}/bareme` | Ens. | M | **Fait (UC13).** Barème et durée actuels, pour remplir le formulaire de E3 (détail ci-dessous) |
 | `PUT` | `/api/questions/{idQuestion}/bareme` | Ens. | M | **Fait (UC13).** Barème et durée de la question (détail ci-dessous) ; modifiable hors séance, même verrouillée |
-| `DELETE` | `/api/questions/{idQuestion}` | Ens. | M | Archiver une question → `204` |
+| `DELETE` | `/api/questions/{idQuestion}` | Ens. | M | **Fait (éditeur E3).** Archiver une question et retirer sa page de la dernière version → `204` (détail ci-dessous) |
 | `GET` | `/api/questions/{idQuestion}/contenu` | Ens. | M | **Fait (UC4).** Type, énoncé, réponses attendues et image actuels, pour remplir l'éditeur E3 (détail ci-dessous) |
 | `PUT` | `/api/questions/{idQuestion}/contenu` | Ens. | M | **Fait (UC4).** Choisir le type et saisir le contenu d'une question en une requête (détail ci-dessous) |
 | `POST` | `/api/images` | Ens. | S | **Fait (UC4).** Téléverser l'image d'une question (PNG, JPEG, WebP, 2 Mo) → `201`, image orpheline jusqu'à l'enregistrement du contenu |
@@ -386,8 +386,8 @@ question, jeton CSRF. Tout le contenu est envoyé en une requête et remplace le
 |---|---|
 | `type` | `QCM`, `POINTS_A_RELIER` ou `REPONSE_LIBRE`, obligatoire |
 | `enonce` | Texte de 1 000 caractères au plus ; vide accepté pour un brouillon |
-| `propositions` | `QCM` : 0 à 10 `{libelle, estCorrecte}`, libellé de 1 à 500 caractères, sans doublon (casse ignorée) ; le rang est l'ordre de la liste |
-| `paires` | `POINTS_A_RELIER` : 0 à 10 `{elementGauche, elementDroit}`, éléments de 1 à 300 caractères, aucun élément gauche ni droit en double |
+| `propositions` | `QCM` : 0 à 10 `{libelle, estCorrecte, idImage}`, libellé de 1 à 500 caractères, sans doublon (casse ignorée) ; `idImage` facultatif : image téléversée par `POST /api/images` qui illustre la proposition (ticket 145), une seule proposition par image, distincte de celle de la question (`422` sinon). Une proposition a du texte, une image, ou les deux : le libellé peut être vide ou absent **seulement** avec une `idImage` (la réponse renvoie alors `"libelle": ""`), et le doublon de texte ne se contrôle que sans image ; le rang est l'ordre de la liste |
+| `paires` | `POINTS_A_RELIER` : 0 à 10 `{elementGauche, elementDroit, idImageGauche, idImageDroite}`, éléments de 1 à 300 caractères, aucun élément gauche ni droit en double ; `idImageGauche` et `idImageDroite` facultatifs (ticket 145), mêmes règles que l'image d'une proposition : un élément a du texte, une image, ou les deux, une image n'illustre qu'un élément, et le doublon de texte ne se contrôle qu'entre éléments sans image. La réponse donne `imageGauche` et `imageDroite` (`{idImage, url, largeur, hauteur}` ou `null`) |
 | `motifs` | `REPONSE_LIBRE` : 0 à 20 `{motif, modeMotif}`, motif de 1 à 500 caractères, `modeMotif` `SIMPLE` ou `REGEX` ; une expression régulière doit compiler (moteur RE2/J à temps linéaire) |
 | `idImage` | Image téléversée par `POST /api/images`, ou `null`/absent pour retirer l'image |
 
@@ -403,8 +403,9 @@ bonne (`QCM`), 2 paires (`POINTS_A_RELIER`) ou 1 motif (`REPONSE_LIBRE`).
 ```json
 { "idQuestion": 40, "idQuestionRemplacee": null, "type": "QCM", "enonce": "Quel protocole sert à l'annuaire de l'IUT ?",
   "verrouillee": false,
-  "propositions": [ { "idProposition": 91, "libelle": "LDAP", "estCorrecte": true, "rang": 1 },
-                    { "idProposition": 92, "libelle": "SMTP", "estCorrecte": false, "rang": 2 } ],
+  "propositions": [ { "idProposition": 91, "libelle": "LDAP", "estCorrecte": true, "rang": 1,
+                      "image": { "idImage": 32, "url": "/api/images/32", "largeur": 600, "hauteur": 400 } },
+                    { "idProposition": 92, "libelle": "SMTP", "estCorrecte": false, "rang": 2, "image": null } ],
   "paires": [], "motifs": [],
   "image": { "idImage": 31, "url": "/api/images/31", "largeur": 1200, "hauteur": 800 },
   "complete": true, "manques": [], "pointsPartielsDesactives": false }
@@ -415,7 +416,8 @@ lignes ne changent pas) et ne dupliquent rien. **Question verrouillée** (déjà
 verrouillée avec le nouveau contenu, le même barème, la même durée et les mêmes écrans intermédiaires ; la copie
 remplace l'ancienne dans la page de quiz de la dernière version du cours, l'ancienne est archivée avec ses réponses
 et son image. La réponse donne alors le nouvel `idQuestion` et l'ancien dans `idQuestionRemplacee` : E3 recharge la
-page. Si la copie garde la même image, elle en reçoit sa propre copie (nouveau fichier, nouvel `idImage`). Une image
+page. Si la copie garde la même image (de la question ou d'une proposition), elle en reçoit sa propre copie (nouveau
+fichier, nouvel `idImage`). Une image
 remplacée ou retirée redevient orpheline (supprimée plus tard par l'administration, UC19/UC20).
 
 **Fait (UC4) : `GET /api/questions/{idQuestion}/contenu`**, lire le contenu actuel pour remplir l'éditeur E3 quand
@@ -432,7 +434,7 @@ cas que le `PUT`.
 | Question inexistante, archivée, d'un quiz ou d'un cours archivé, ou d'un autre enseignant | `404` | `QUESTION_INTROUVABLE` | Question introuvable : rechargez l'éditeur. |
 | Image inexistante, d'un autre enseignant ou dont le fichier a été supprimé | `404` | `IMAGE_INTROUVABLE` | Image introuvable : ajoutez-la à nouveau. |
 | Une séance du quiz est lancée et pas terminée | `409` | `QUIZ_EN_SEANCE` | Ce quiz est en cours de séance : réessayez après sa clôture. |
-| Image qui illustre déjà une autre question | `409` | `IMAGE_DEJA_RATTACHEE` | Cette image illustre déjà une autre question. |
+| Image (de la question, d'une proposition ou d'un élément à relier) qui illustre déjà une autre question ou une réponse d'une autre question | `409` | `IMAGE_DEJA_RATTACHEE` | Cette image illustre déjà une autre question. |
 | Énoncé, libellé ou élément trop long ou vide, trop d'éléments, doublon, liste d'un autre type (`champs` désigne la valeur : `propositions[3].libelle`, `paires`…) | `422` | `CONTENU_INVALIDE` | Message propre à la règle, par exemple « 10 propositions au plus. » |
 | Expression régulière qui ne compile pas (`champs['motifs[0].motif']`) | `422` | `MOTIF_INVALIDE` | Ce motif n'est pas une expression régulière valide. |
 | Base ou disque en panne (contenu inchangé) | `500` | `ERREUR_SERVEUR` | Message générique ; le front affiche « L'enregistrement a échoué, réessayez. » |
@@ -466,7 +468,7 @@ Action sensible (import de fichier) : `image_televersee` est écrite dans `journ
 **Fait (UC4) : `GET /api/images/{idImage}`**, le fichier avec son type réel, `Cache-Control: private` et
 `X-Content-Type-Options: nosniff`, pour l'aperçu de E3. Enseignant propriétaire seulement : `404`
 `IMAGE_INTROUVABLE` pour une image inexistante, d'un autre enseignant ou dont le fichier a été supprimé. Pendant la
-séance, l'image sera servie aux étudiants par le canal de la séance (hors UC4).
+séance, les étudiants et l'écran projeté lisent l'image par la route publique ci-dessous (ticket 146).
 
 **Fait (UC4) : `POST /api/motifs/test`**, « test d'un exemple » de l'élément 13 de E3, sans écriture :
 `{ "motif": "t[cr]p", "modeMotif": "REGEX", "exemple": "TCP" }` → `200` `{ "correspond": true }`. L'exemple est
@@ -474,6 +476,29 @@ normalisé comme une réponse d'étudiant (espaces autour retirés, espaces mult
 `REQUETE_INVALIDE` si `modeMotif` ou `exemple` manque ou si l'exemple dépasse 1 000 caractères ; `422`
 `CONTENU_INVALIDE` motif vide ou de plus de 500 caractères, `MOTIF_INVALIDE` expression qui ne compile pas
 (`champs.motif`).
+
+**Fait (éditeur E3) : `DELETE /api/questions/{idQuestion}`**, supprimer une question depuis l'éditeur (le front
+demande une confirmation avant l'appel). Enseignant connecté, propriétaire du cours de la question, jeton CSRF.
+`204` sans corps. La question est **archivée** (`archivee = true`), jamais effacée : ses réponses passées, les séances
+qui l'ont jouée (`seance_question`) et les versions passées du cours la référencent encore. Une question verrouillée
+(déjà jouée) s'archive comme une autre.
+
+- La page qui la présente dans la **dernière** version du cours est retirée et les pages restées au même endroit sont
+  renumérotées (rangs 0, 1, 2…), comme `DELETE /api/pages/{idPage}` ; le cours est alors marqué modifié. Les versions
+  passées gardent leurs pages, comme pour la copie d'une question verrouillée (UC4).
+- Son contenu et ses images (celle de la question, celles des réponses) restent rattachés à la question archivée,
+  comme pour une question remplacée par sa copie.
+- Le quiz est conservé, même s'il n'a plus de question.
+- Action sensible journalisée (`question_archivee`), sans donnée personnelle.
+- Lignes du cours puis du quiz verrouillées (`SELECT … FOR UPDATE`) : un archivage envoyé pendant le lancement d'une
+  séance attend sa fin, puis reçoit `409`.
+
+| Cas (archiver une question) | Statut | `code` | `error` |
+|---|---|---|---|
+| Pas connecté | `401` | — | Vous devez être connecté. |
+| Identifiant qui n'est pas un nombre | `400` | — | La requête est mal formée. |
+| Question inexistante, déjà archivée, d'un quiz ou d'un cours archivé, ou d'un autre enseignant | `404` | `QUESTION_INTROUVABLE` | Question introuvable : rechargez l'éditeur. |
+| Une séance du quiz est lancée et pas terminée (`PREPAREE` ou `EN_COURS`) | `409` | `QUIZ_EN_SEANCE` | Ce quiz est en cours de séance : réessayez après sa clôture. |
 
 **Fait (UC13) : `PUT /api/questions/{idQuestion}/bareme`**, paramétrer le barème et la durée d'une question
 (écran E3, éléments 8 et 12, bouton « Enregistrer »). Enseignant connecté, propriétaire du cours de la question,
@@ -667,11 +692,12 @@ l'enseignant propriétaire. Les `POST` du déroulement n'ont pas de corps et ren
 | Ouverture, clôture, `session_terminee` | `…/etat` | `{etat, position, idQuestion, echeance, prochainPassage}` ; `echeance` nulle quand la question est close ; `prochainPassage` (UC14) daté à la clôture en passage automatique, nul sinon ; `etat = CLOTUREE` à la fin |
 | `question_demarree` | `…/question` | La question, forme ci-dessus |
 | `question_close` | `…/correction` | `{idQuestion, position, type, bonnesPropositions, paires, reponsesAcceptees, total, repartition}` |
-| `question_close` | `/user/queue/resultat` | `{idQuestion, points, scoreTotal, rang, nombreParticipants, evolution, repondu, bonneReponse}` |
+| `question_close` | `/user/queue/resultat` | `{idQuestion, position, points, scoreTotal, rang, nombreParticipants, evolution, repondu, bonneReponse}` ; `position` : position de la question close (1 pour la première), la même que `GET …/classement/moi` |
 | `ecran_intermediaire` | `…/ecran` | `{idQuestion, position, type, rang, delaiApresClotureSec, parametres}`, envoyé à l'heure de l'écran ; `parametres` réglés par l'UC14 (`nbLignes`, `afficherPourcentages`) |
 
 `…` désigne `/topic/sessions/{codeAcces}`. Correction : `paires` = `[{gauche, droite, libelleGauche,
-libelleDroite}]` (identifiants de paires) ; `reponsesAcceptees` = motifs simples seulement ; `repartition` =
+libelleDroite}]`, où `gauche` et `droite` sont les `id` des éléments envoyés avec la question (une association par
+paire, dans l'ordre de la colonne de gauche) ; `reponsesAcceptees` = motifs simples seulement ; `repartition` =
 `[{idProposition, nombre}]`. Une question se ferme **seule** à son échéance (horloge du serveur, 250 ms de marge) ;
 avec le passage automatique (UC14), la suivante s'ouvre `delaiPassageAutoSec` après la clôture (au moins 3 s après le
 dernier écran ; sans délai réglé, 5 s après le dernier écran).
@@ -685,23 +711,46 @@ dernier écran ; sans délai réglé, 5 s après le dernier écran).
 | `POST` | `/api/public/sessions/{codeAcces}/participants/ldap` | Public | S | Rejoindre un quiz noté `{identifiant, motDePasse, pseudonyme?}` → `201` ; `401` message générique |
 | `POST` | `/api/public/sessions/{codeAcces}/reconnexion` | Étu. | M | Reprendre après une coupure → état courant + score |
 | `GET` | `/api/public/sessions/{codeAcces}/etat` | Étu. | M | **Fait (UC9).** Question ouverte **sans réponses attendues**, déjà répondu, score (voir ci-dessous) ; `401` `JETON_INVALIDE` |
+| `GET` | `/api/public/sessions/{codeAcces}/questions/{idQuestion}/image` | Public | M | **Fait (ticket 146).** Image de la question ouverte, pour les téléphones et l'écran projeté (voir ci-dessous) ; `404` `IMAGE_INTROUVABLE` |
+| `GET` | `…/questions/{idQuestion}/propositions/{idProposition}/image`, `…/elements-gauche/{id}/image`, `…/elements-droite/{id}/image` | Public | M | **Fait (tickets 145 et 146).** Images des réponses de la question ouverte, mêmes règles (voir ci-dessous) |
 | `POST` | `/api/public/sessions/{codeAcces}/reponses` | Étu. | M | **Fait (UC9).** Répondre (voir ci-dessous) → `201` `{idQuestion, horodatageServeur}`, sans points ni justesse ; erreurs ci-dessous |
 | `GET` | `/api/public/sessions/{codeAcces}/classement/moi` | Étu. | M | **Fait (UC12).** Rang de l'étudiant à la dernière question close, pour E9 (voir « Rang de l'étudiant » ci-dessous) |
 
 Les deux routes de l'UC9 lisent le participant dans l'en-tête `X-Jeton-Participant` et répondent avec
 `Cache-Control: no-store`.
 
+**Image de la question (ticket 146).** Quand la question a une image, `question` (dans `GET …/etat`, dans le message
+`…/question` et dans la réponse de l'enseignant) contient `"image": { "largeur": 1200, "hauteur": 800 }` (champ absent
+sans image). Le front réserve la place avec ces dimensions et charge le fichier sur
+`GET /api/public/sessions/{codeAcces}/questions/{idQuestion}/image` : fichier avec son type réel (PNG, JPEG ou WebP),
+`X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=600`. La route n'a **pas** besoin du jeton de
+participant, car une balise `<img>` ne peut pas envoyer d'en-tête et l'écran projeté n'a pas de jeton : le code
+d'accès, qui donne déjà accès à la séance, suffit. L'image n'est servie que pour la question de la position courante
+d'une séance en cours ; celle d'une question à venir, d'une séance préparée ou close donne `404` `IMAGE_INTROUVABLE`
+(même réponse si la question n'a pas d'image), et `404` si le code d'accès est inconnu.
+
+Les propositions d'un QCM peuvent aussi avoir une image (ticket 145) : `propositions[i].image` (`{largeur, hauteur}`,
+absent sans image) et `libelle` vide pour une image seule. Le fichier se lit sur
+`GET /api/public/sessions/{codeAcces}/questions/{idQuestion}/propositions/{idProposition}/image`, avec les mêmes
+règles, les mêmes en-têtes et les mêmes `404` (proposition d'une autre question ou sans image comprises).
+
+De même pour les éléments à relier : `elementsGauche[i].image` et `elementsDroite[i].image` (`{largeur, hauteur}`,
+absent sans image, `libelle` vide pour une image seule). Les fichiers se lisent sur
+`GET /api/public/sessions/{codeAcces}/questions/{idQuestion}/elements-gauche/{id}/image` et
+`…/elements-droite/{id}/image`, avec l'`id` de l'élément dans la question, et les mêmes règles et les mêmes `404`.
+
 **Répondre.** Corps selon le type de la question (un seul des trois contenus est lu) :
 
 ```json
 { "idQuestion": 12, "idPropositions": [41, 43] }
-{ "idQuestion": 13, "liens": [ { "gauche": 7, "droite": 9 } ] }
+{ "idQuestion": 13, "liens": [ { "gauche": 2, "droite": 3 } ] }
 { "idQuestion": 14, "texteLibre": "protocole LDAP" }
 ```
 
-- `liens` : `gauche` et `droite` sont des identifiants de **paires** (celle dont l'étudiant a choisi l'élément de
-  gauche, celle dont il a choisi l'élément de droite). Un lien est juste quand les deux sont égaux. Chaque élément
-  est relié au plus une fois ; une réponse partielle est acceptée (points partiels si le barème le permet).
+- `liens` : `gauche` et `droite` sont les `id` des éléments tels que la question les a envoyés (`elementsGauche`,
+  `elementsDroite`), c'est-à-dire leur place dans chaque colonne. Le serveur retrouve les paires ; un `id` inconnu
+  donne `422`. Chaque élément est relié au plus une fois ; une réponse partielle est acceptée (points partiels si le
+  barème le permet).
 - QCM : plusieurs propositions seulement si `choixMultiple` est vrai.
 - Texte libre : non vide, 1000 caractères au plus.
 
@@ -747,9 +796,12 @@ Le temps de réponse est **mesuré par le serveur** ; aucun horodatage envoyé p
 - `scoreTotal` et `rang` sont ceux de la **dernière question close**, pour être affichés en permanence (QUIZZARD-84) :
   les points d'une question encore ouverte n'y entrent pas, sinon le score qui monte juste après la réponse dirait si
   elle est juste. Ils sont à jour dès la clôture, comme `/user/queue/resultat`. `rang` est absent avant la première
-  clôture ; même rang que le résultat envoyé à la clôture (score ; rang partagé entre ex aequo, 1, 2, 2, 3).
-- `POINTS_A_RELIER` : `elementsGauche` et `elementsDroite` (`[{id, libelle}]`, `id` = identifiant de la paire),
-  mélangés séparément, dans le même ordre pour tous et à chaque lecture. `REPONSE_LIBRE` : ni propositions ni
+  clôture ; même rang que le résultat envoyé à la clôture (score ; rang partagé entre ex aequo, rang suivant sauté :
+  1, 2, 2, 4).
+- `POINTS_A_RELIER` : `elementsGauche` et `elementsDroite` (`[{id, libelle}]`), mélangés séparément avec une graine
+  secrète propre à la question dans la séance (`seance_question.graine_melange`), dans le même ordre pour tous, sur
+  l'écran projeté et à chaque lecture. `id` est la place de l'élément dans sa colonne (1, 2…) : il ne dit rien de la
+  paire, qui ne sort du serveur qu'avec la correction. `REPONSE_LIBRE` : ni propositions ni
   éléments.
 - **Question ouverte** (hypothèse à confirmer avec l'UC7) : la page de quiz de rang `position_courante` (1 pour la
   première) de la version projetée, pages triées par page du PDF puis par ordre ; ouverte si la séance est
@@ -775,19 +827,89 @@ pseudonyme ni le score des autres) :
 |---|---|---|---|
 | Jeton absent, inconnu, remplacé ou d'une autre séance | `401` | `JETON_INVALIDE` | Ta session a expiré, rejoins le quiz à nouveau. |
 | Séance close (le front garde le dernier rang reçu et affiche « Le quiz est terminé. ») | `401` | `JETON_INVALIDE` | Ta session a expiré, rejoins le quiz à nouveau. |
-| Code d'accès inconnu (ou de plus de 32 caractères) | `404` | — | Ce quiz est introuvable. |
+| Code d'accès inconnu (ou de plus de 32 caractères) | `404` | `SESSION_INTROUVABLE` | Ce quiz n'existe pas ou est terminé. |
 | Erreur de base de données | `500` | `ERREUR_SERVEUR` | Message générique ; le front affiche « Rang indisponible, réessaie. » |
 
 ### 3.6 Classements (`classement`) : UC10, UC11, UC12
 
 | Méthode | Route | Accès | Prio | Description |
 |---|---|---|---|---|
-| `GET` | `/api/classements` | Ens. | M | Mes classements : nom, nombre de quiz, nombre de cours |
-| `POST` | `/api/classements` | Ens. | M | Créer `{nom, idQuiz: []}` → `201` ; `409` nom déjà utilisé |
-| `GET` | `/api/classements/{idClassement}` | Ens. | M | Détail et lignes du classement (pseudonymes et scores) |
-| `PUT` | `/api/classements/{idClassement}` | Ens. | S | Renommer, relier ou délier des quiz (recalcul) |
-| `DELETE` | `/api/classements/{idClassement}` | Ens. | S | Supprimer → `204` |
+| `GET` | `/api/classements` | Ens. | M | **Fait (UC10).** Mes classements : nom, nombre de quiz, nombre de cours (voir ci-dessous) |
+| `GET` | `/api/classements/quiz` | Ens. | M | **Fait (UC10).** Quiz à cocher dans E4, groupés par cours, avec leur nombre de participants |
+| `POST` | `/api/classements` | Ens. | M | **Fait (UC10).** Créer `{nom, idQuiz: []}` → `201` détail du classement |
+| `GET` | `/api/classements/{idClassement}` | Ens. | M | **Fait (UC10).** Détail : quiz reliés et lignes (pseudonymes et scores) |
+| `PUT` | `/api/classements/{idClassement}` | Ens. | S | **Fait (UC10).** Renommer, relier ou délier des quiz `{nom, idQuiz: []}` → `200` détail recalculé |
+| `DELETE` | `/api/classements/{idClassement}` | Ens. | S | **Fait (UC10).** Supprimer, pages de classement comprises → `204` |
 | `GET` | `/api/sessions/{idSession}/classement` | Ens. | M | **Fait (UC11, UC12).** Classement projeté de la séance (E6), avec l'évolution des rangs (voir ci-dessous) |
+
+**Fait (UC10) : créer un classement et le relier à des quiz** (écran E4). Enseignant connecté, propriétaire du
+classement et des quiz, lu dans la session ; jeton CSRF pour `POST`, `PUT` et `DELETE`. Un classement d'un autre
+enseignant répond comme s'il n'existait pas.
+
+`GET /api/classements` → `200`, tableau trié par nom (vide s'il n'y en a aucun), lu aussi par le dialogue
+d'insertion d'une page de classement (UC11) :
+
+```json
+[ { "idClassement": 6000, "nom": "Semestre 5", "nombreQuiz": 2, "nombreCours": 2 } ]
+```
+
+`GET /api/classements/quiz` → `200`, les cases à cocher d'E4 : **tous** les quiz de l'enseignant groupés par cours
+(cours puis quiz triés par titre). `archive` signale un cours ou un quiz archivé, toujours reliable (son historique
+compte) ; le front choisit de le montrer ou non. `nombreParticipants` compte les personnes distinctes des séances
+closes du quiz.
+
+```json
+[ { "idCours": 6000, "titre": "Programmation avancée", "archive": false,
+    "quiz": [ { "idQuiz": 6000, "titre": "Quiz 1 · QCM", "archive": false, "nombreParticipants": 32 } ] } ]
+```
+
+`POST /api/classements` et `PUT /api/classements/{idClassement}`, même corps. `PUT` remplace le nom et **toute** la
+liste des quiz reliés (bouton « Enregistrer » d'E4) : un quiz absent de la liste est délié.
+
+```json
+{ "nom": "Semestre 5", "idQuiz": [6000, 6002] }
+```
+
+`201` (`Location: /api/classements/{id}`) ou `200`, `Cache-Control: no-store`, avec le détail (même forme que
+`GET /api/classements/{idClassement}`) :
+
+```json
+{ "idClassement": 6000, "nom": "Semestre 5", "cumule": true, "nombreQuiz": 2, "nombreCours": 2,
+  "nombreParticipants": 4,
+  "quiz": [ { "idQuiz": 6000, "titre": "Quiz 1 · QCM", "archive": false, "idCours": 6000,
+              "titreCours": "Programmation avancée", "nombreSeances": 2 } ],
+  "lignes": [ { "rang": 1, "pseudonyme": "Lili", "scoreTotal": 1500, "nombreSeances": 2 } ] }
+```
+
+- `nom` : 1 à 150 caractères après retrait des espaces autour, unique pour l'enseignant, majuscules et minuscules
+  confondues. `idQuiz` : au moins un quiz (le « classement vide » d'E4 n'existe que côté front), 200 au plus ; les
+  doublons sont ignorés.
+- `cumule` vaut `true` dès que le classement relie plusieurs quiz.
+- Lignes **calculées à la lecture**, jamais stockées : délier un quiz ou corriger une réponse libre (UC16) les
+  recalcule. Toutes les séances **closes** de chaque quiz relié comptent ; une séance préparée ou en cours, non.
+  Une même personne est reconnue par son identifiant LDAP en quiz noté, par son pseudonyme (majuscules et espaces
+  autour ignorés) en quiz non noté ; le pseudonyme affiché est celui de sa séance la plus récente. Ordre : comme le
+  classement de séance (DESIGN.md §7) : score décroissant ; les ex aequo partagent le même `rang` et le rang suivant
+  est sauté (1, 2, 2, 4), ils sont listés dans l'ordre alphabétique de leur pseudonyme ; ni le temps de réponse ni
+  l'ordre d'arrivée ne comptent.
+- Pseudonymes et scores seulement, jamais une identité. `lignes` vide sans séance close (pas une erreur).
+
+`DELETE /api/classements/{idClassement}` → `204`. Les pages de ce classement insérées dans les cours (UC11) sont
+retirées dans la même transaction, les rangs des pages restées au même endroit sont resserrés et les cours touchés
+sont datés. Les quiz, les séances et leurs scores ne sont pas touchés. Action sensible journalisée
+(`classement_supprime`).
+
+| Cas (UC10) | Statut | `code` | `error` |
+|---|---|---|---|
+| Pas connecté | `401` | — | Vous devez être connecté. |
+| Jeton CSRF absent (`POST`, `PUT`, `DELETE`) | `403` | — | Action non autorisée. |
+| JSON illisible, identifiant mal formé | `400` | — | La requête est mal formée. |
+| Identifiant de quiz `null`, plus de 200 quiz (`champs.idQuiz…`) | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. |
+| Nom absent, vide ou de plus de 150 caractères (`champs.nom`) | `422` | `NOM_CLASSEMENT_INVALIDE` | Le nom est obligatoire (150 caractères au plus). |
+| Aucun quiz relié (`champs.idQuiz`) | `422` | `CLASSEMENT_SANS_QUIZ` | Cochez au moins un quiz. |
+| Quiz inexistant ou d'un autre enseignant (rien n'est enregistré) | `404` | `QUIZ_INTROUVABLE` | Quiz introuvable : seuls vos quiz peuvent être reliés. |
+| Classement inexistant ou d'un autre enseignant | `404` | `CLASSEMENT_INTROUVABLE` | Classement introuvable. |
+| Nom déjà utilisé par un autre de ses classements | `409` | `NOM_CLASSEMENT_DEJA_UTILISE` | Vous avez déjà un classement de ce nom. |
 
 **Classement projeté d'une séance (E6).** `GET /api/sessions/{idSession}/classement`, lu à l'ouverture de E6 et
 pour relire le classement si la connexion temps réel est perdue. Enseignant propriétaire de la séance. Les dossiers
@@ -803,8 +925,8 @@ de l'UC12 et du reste de l'API (`nombreParticipants`, `scoreTotal`). C'est aussi
 
 - Calculé à la lecture, jamais stocké, à la **dernière question close** (`position`, 0 avant la première clôture) :
   pendant une question ouverte, ses points ne comptent pas encore (même règle que `GET .../etat` de l'étudiant).
-- Ordre : score décroissant ; les ex aequo partagent le même rang, le suivant prend le rang d'après (1, 2, 2, 3) et
-  les ex aequo sont listés dans l'ordre alphabétique de leur pseudonyme (DESIGN.md §7). `evolution` : places gagnées (positif) ou perdues (négatif) depuis la question close précédente,
+- Ordre : score décroissant ; les ex aequo partagent le même rang et le rang suivant est sauté (1, 2, 2, 4) ; les ex
+  aequo sont listés dans l'ordre alphabétique de leur pseudonyme (DESIGN.md §7). `evolution` : places gagnées (positif) ou perdues (négatif) depuis la question close précédente,
   0 à la première.
 - `titre` : titre du quiz de la séance. `cumule` vaut toujours `false` : le classement cumulé de plusieurs quiz
   viendra avec l'UC10 (la route ne dit pas quel classement cumuler).
@@ -859,7 +981,9 @@ le mode de la séance, figé au lancement. Les filtres (date, noté, étudiant) 
   "synthese": { "reussiteMoyenne": 0.53, "scoreMoyen": 3214, "tempsMoyenMs": 31000 },
   "questions": [
     { "idQuestion": 12, "position": 1, "enonce": "Quel port pour HTTP ?", "type": "QCM", "tauxReussite": 0.66,
-      "tempsMoyenMs": 14000, "repartition": [{ "cle": "A", "libelle": "80", "nombre": 21 }] }
+      "tempsMoyenMs": 14000, "repartition": [{ "cle": "A", "libelle": "80", "nombre": 21 },
+        { "cle": "B", "libelle": "", "nombre": 3,
+          "image": { "idImage": 32, "url": "/api/images/32", "largeur": 600, "hauteur": 400 } }] }
   ],
   "participants": [
     { "rang": 1, "idParticipant": 304, "pseudonyme": "Capybara", "identite": "Camille Roux (croux)",
@@ -872,10 +996,12 @@ le mode de la séance, figé au lancement. Les filtres (date, noté, étudiant) 
   (ceux qui n'ont pas répondu comptent pour 0) ; distinct du taux par réponse de DESIGN.md §3.3. `tempsMoyenMs` est la
   moyenne des temps mesurés par le serveur, `null` sans réponse.
 - `repartition` selon le type : une entrée par proposition d'un QCM (`cle` = `A`, `B`… dans l'ordre d'affichage,
-  sans la justesse) ; `ACCEPTEES` (par motif ou validées), `A_EXAMINER`, `REFUSEES` pour une réponse libre ;
+  sans la justesse ; `image` présente quand la proposition en a une, ticket 145, lue sur `url` ; `libelle` vide pour
+  une image seule) ; `ACCEPTEES` (par motif ou validées), `A_EXAMINER`, `REFUSEES` pour une réponse libre ;
   `TOUTES`, `PARTIEL`, `AUCUNE` (liens justes) pour des points à relier.
-- `participants`, du premier au dernier : score total décroissant ; les ex aequo partagent le même `rang`
-  (1, 2, 2, 3) et sont listés dans l'ordre alphabétique de leur pseudonyme (règle du classement de séance). `points` donne chaque question dans l'ordre de `questions` ;
+- `participants`, du premier au dernier : score total décroissant ; les ex aequo partagent le même `rang` et le rang
+  suivant est sauté (1, 2, 2, 4) ; ils sont listés dans l'ordre alphabétique de leur pseudonyme (règle du classement
+  de séance). `points` donne chaque question dans l'ordre de `questions` ;
   `points` vaut 0 quand le participant n'a pas répondu, comme pour une réponse fausse. `identite` (« Prénom Nom
   (identifiant) ») n'est présente que pour un quiz noté et une identité connue ; `identiteVerifiee` vaut `false` pour
   une entrée « identité non vérifiée ».
@@ -977,7 +1103,7 @@ La purge à échéance (3 mois, 12 mois, 6 mois) est une tâche planifiée, sans
 | `/topic/sessions/{codeAcces}/classement` | Enseignant | **Fait (UC12).** Même corps que `GET /api/sessions/{idSession}/classement` (§3.6) : `{titre, position, cumule, nombreParticipants, lignes: [{rang, pseudonyme, scoreTotal, evolution}]}` ; abonnement refusé aux jetons de participant (`ABONNEMENT_REFUSE`) | Après la clôture de chaque question, séance en cours avec au moins un participant |
 | `/user/queue/reponses` | Un étudiant | `{requestId, idQuestion, horodatageServeur}` | Réponse envoyée par STOMP et enregistrée |
 | `/user/queue/erreurs` | Un étudiant | `{requestId, code, statut, error}` | Message STOMP refusé |
-| `/user/queue/resultat` | Un étudiant | **Fait (UC7).** `{idQuestion, points, scoreTotal, rang, nombreParticipants, evolution, repondu, bonneReponse}` ; reprise par `GET …/classement/moi` (UC12, §3.5) | Après la clôture de chaque question |
+| `/user/queue/resultat` | Un étudiant | **Fait (UC7).** `{idQuestion, position, points, scoreTotal, rang, nombreParticipants, evolution, repondu, bonneReponse}` ; reprise par `GET …/classement/moi` (UC12, §3.5) | Après la clôture de chaque question |
 
 Exemple de message `/topic/sessions/{codeAcces}/question` :
 

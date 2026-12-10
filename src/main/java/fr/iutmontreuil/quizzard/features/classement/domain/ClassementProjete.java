@@ -12,8 +12,8 @@ import fr.iutmontreuil.quizzard.features.seance.domain.ScoreParticipant;
 /**
  * Classement d'une séance projeté sur l'écran E6 (UC11, UC12). Il n'est pas stocké : il se calcule à la lecture,
  * à la dernière question close, avec la règle de la séance ({@link ClassementDeSeance} : score décroissant, puis
- * rang partagé entre ex aequo, 1, 2, 2, 3 ; ex aequo dans l'ordre alphabétique des pseudonymes). Pendant une question
- * ouverte, ses points ne comptent pas encore.
+ * rang partagé entre ex aequo et rang suivant sauté, 1, 2, 2, 4 ; ex aequo dans l'ordre alphabétique des
+ * pseudonymes). Pendant une question ouverte, ses points ne comptent pas encore.
  *
  * @param position           position de la dernière question close (0 avant la première clôture)
  * @param cumule             toujours faux : le classement cumulé de plusieurs quiz viendra avec l'UC10

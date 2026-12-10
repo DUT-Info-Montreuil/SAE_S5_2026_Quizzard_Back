@@ -3,8 +3,11 @@ package fr.iutmontreuil.quizzard.features.quiz.application;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -78,6 +81,7 @@ public class DefinirContenuQuestionUseCase {
                 : images.trouverPourRattachement(dto.idImage(), dto.idEnseignant())
                         .orElseThrow(ImageIntrouvableException::new);
         question.verifierImageRattachable(image);
+        verifierImagesDesReponses(question, contenu, dto);
 
         if (question.aDeja(contenu, dto.idImage())) {
             tracer(question.idQuestion(), null, contenu, question);
@@ -95,20 +99,69 @@ public class DefinirContenuQuestionUseCase {
 
     /**
      * Question déjà jouée : la copie reçoit le nouveau contenu et remplace l'ancienne, archivée avec ses réponses.
-     * L'image de l'ancienne reste figée avec elle ; si la copie garde la même image, elle en reçoit sa propre copie.
+     * Les images de l'ancienne (question et réponses) restent figées avec elle : toute image de la copie qui en
+     * fait partie, même déplacée d'une réponse vers la question ou l'inverse, reçoit sa propre copie.
      */
     private ContenuDefini remplacerParUneCopie(QuestionAEditer ancienne, ContenuQuestion contenu, Image image,
                                                Long idEnseignant) {
+        Set<Long> figees = imagesDe(ancienne);
         Image imageDeLaCopie = image;
-        if (image != null && image.idImage().equals(ancienne.idImage())) {
+        if (image != null && figees.contains(image.idImage())) {
             imageDeLaCopie = copierImage(image, idEnseignant);
         }
+        ContenuQuestion contenuDeLaCopie = copierImagesDesReponses(figees, contenu, idEnseignant);
         QuestionAEditer copie = ancienne.dupliquer();
-        boolean pointsPartielsDesactives = copie.definirContenu(contenu, imageDeLaCopie);
+        boolean pointsPartielsDesactives = copie.definirContenu(contenuDeLaCopie, imageDeLaCopie);
         Long idCopie = questions.enregistrerCopie(ancienne, copie);
-        tracer(idCopie, ancienne.idQuestion(), contenu, copie);
+        tracer(idCopie, ancienne.idQuestion(), contenuDeLaCopie, copie);
         return new ContenuDefini(questions.lire(idCopie), ancienne.idQuestion(), copie.completude(),
                 pointsPartielsDesactives);
+    }
+
+    /**
+     * Images des réponses (propositions d'un QCM, éléments à relier) : chacune doit être à l'enseignant et libre, ou
+     * déjà celle de cette question (ticket 145). Une image ne peut pas illustrer à la fois la question et une réponse.
+     *
+     * @throws ImageIntrouvableException   image inexistante, d'un autre enseignant ou sans fichier (404)
+     * @throws ImageDejaRattacheeException image qui illustre une autre question (409)
+     * @throws ContenuInvalideException    image déjà utilisée pour la question elle-même (422)
+     */
+    private void verifierImagesDesReponses(QuestionAEditer question, ContenuQuestion contenu,
+                                           DefinirContenuDto dto) {
+        for (Map.Entry<String, Long> entree : contenu.imagesDesReponses().entrySet()) {
+            Long idImage = entree.getValue();
+            if (idImage.equals(dto.idImage())) {
+                throw new ContenuInvalideException(entree.getKey(), "Cette image illustre déjà la question.");
+            }
+            Image image = images.trouverPourRattachement(idImage, dto.idEnseignant())
+                    .orElseThrow(ImageIntrouvableException::new);
+            question.verifierImageRattachable(image);
+        }
+    }
+
+    /**
+     * La copie ne partage jamais un fichier avec l'ancienne question : chaque image de réponse qui était déjà une
+     * image de l'ancienne reçoit sa propre copie.
+     */
+    private ContenuQuestion copierImagesDesReponses(Set<Long> figees, ContenuQuestion contenu, Long idEnseignant) {
+        Map<Long, Long> copies = new HashMap<>();
+        for (Long idImage : contenu.imagesDesReponses().values()) {
+            if (figees.contains(idImage)) {
+                Image copie = copierImage(images.trouverPourRattachement(idImage, idEnseignant)
+                        .orElseThrow(ImageIntrouvableException::new), idEnseignant);
+                copies.put(idImage, copie.idImage());
+            }
+        }
+        return copies.isEmpty() ? contenu : contenu.remplacerImages(copies);
+    }
+
+    /** Images de la question et de ses réponses. */
+    private static Set<Long> imagesDe(QuestionAEditer question) {
+        Set<Long> ids = new HashSet<>(question.contenu().imagesDesReponses().values());
+        if (question.idImage() != null) {
+            ids.add(question.idImage());
+        }
+        return ids;
     }
 
     private Image copierImage(Image image, Long idEnseignant) {

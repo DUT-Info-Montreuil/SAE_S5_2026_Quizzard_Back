@@ -2,6 +2,7 @@ package fr.iutmontreuil.quizzard.features.seance.application;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.stereotype.Service;
@@ -11,14 +12,19 @@ import fr.iutmontreuil.quizzard.features.seance.application.IdentificationPartic
 import fr.iutmontreuil.quizzard.features.seance.application.dto.ReponseEnregistree;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.RepondreQuestionDto;
 import fr.iutmontreuil.quizzard.features.seance.application.port.DiffuseurTempsReel;
+import fr.iutmontreuil.quizzard.features.seance.application.port.GrainesDeMelange;
 import fr.iutmontreuil.quizzard.features.seance.application.port.ParticipantRepository;
 import fr.iutmontreuil.quizzard.features.seance.application.port.QuestionRepository;
 import fr.iutmontreuil.quizzard.features.seance.application.port.ReponseRepository;
 import fr.iutmontreuil.quizzard.features.seance.domain.ContenuReponse;
 import fr.iutmontreuil.quizzard.features.seance.domain.DejaReponduException;
+import fr.iutmontreuil.quizzard.features.seance.domain.ElementsARelier;
 import fr.iutmontreuil.quizzard.features.seance.domain.HorsDelaiException;
+import fr.iutmontreuil.quizzard.features.seance.domain.Lien;
+import fr.iutmontreuil.quizzard.features.seance.domain.Paire;
 import fr.iutmontreuil.quizzard.features.seance.domain.Question;
 import fr.iutmontreuil.quizzard.features.seance.domain.QuestionCloseException;
+import fr.iutmontreuil.quizzard.features.seance.domain.QuestionPointsARelier;
 import fr.iutmontreuil.quizzard.features.seance.domain.Reponse;
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionQuiz;
 import fr.iutmontreuil.quizzard.shared.application.port.JournalEvenements;
@@ -36,19 +42,35 @@ public class RepondreQuestionUseCase {
     private final QuestionRepository questions;
     private final ReponseRepository reponses;
     private final DiffuseurTempsReel diffuseur;
+    private final GrainesDeMelange graines;
     private final JournalEvenements journal;
     private final Clock horloge;
 
     public RepondreQuestionUseCase(IdentificationParticipant identification, ParticipantRepository participants,
                                    QuestionRepository questions, ReponseRepository reponses,
-                                   DiffuseurTempsReel diffuseur, JournalEvenements journal, Clock horloge) {
+                                   DiffuseurTempsReel diffuseur, GrainesDeMelange graines, JournalEvenements journal,
+                                   Clock horloge) {
         this.identification = identification;
         this.participants = participants;
         this.questions = questions;
         this.reponses = reponses;
         this.diffuseur = diffuseur;
+        this.graines = graines;
         this.journal = journal;
         this.horloge = horloge;
+    }
+
+    /**
+     * L'étudiant relie des éléments désignés par leur place dans chaque colonne mélangée : le serveur, seul à
+     * connaître la graine, retrouve les paires. Un élément inconnu devient {@code null} et la réponse est refusée.
+     */
+    private List<Lien> liensEnPaires(SessionQuiz session, Question question, List<Lien> liens) {
+        if (!(question instanceof QuestionPointsARelier relier) || liens == null) {
+            return liens;
+        }
+        ElementsARelier elements = ElementsARelier.melanger(relier.paires().stream().map(Paire::idPaire).toList(),
+                graines.graine(session.idSession(), relier.idQuestion()));
+        return liens.stream().map(elements::versPaires).toList();
     }
 
     @Transactional
@@ -76,7 +98,8 @@ public class RepondreQuestionUseCase {
             throw new DejaReponduException();
         }
 
-        ContenuReponse contenu = new ContenuReponse(dto.idPropositions(), dto.liens(), dto.texteLibre());
+        ContenuReponse contenu = new ContenuReponse(dto.idPropositions(),
+                liensEnPaires(session, question, dto.liens()), dto.texteLibre());
         Reponse reponse = Reponse.creer(question, contenu, idParticipant, maintenant, tempsMs);
         reponse.valider(question);
         int points = question.evaluer(reponse, tempsMs);

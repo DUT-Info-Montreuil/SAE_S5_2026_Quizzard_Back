@@ -65,14 +65,14 @@ class RangParticipantTest {
     }
 
     @Test
-    void les_ex_aequo_partagent_le_meme_rang() {
-        // Zoé et Alice à 1000, Bob à 400 : 1, 1, 2.
+    void les_ex_aequo_partagent_le_meme_rang_et_le_rang_suivant_est_saute() {
+        // Zoé et Alice à 1000, Bob à 400 : 1, 1, 3.
         List<ScoreAClasser> egalite = List.of(score(1, "Zoé", 1000, 0, 500), score(2, "Alice", 1000, 0, 500),
                 score(3, "Bob", 400, 0, 400));
 
         assertThat(RangParticipant.calculer(seance(3, false), egalite, 1L).rang()).isEqualTo(1);
         assertThat(RangParticipant.calculer(seance(3, false), egalite, 2L).rang()).isEqualTo(1);
-        assertThat(RangParticipant.calculer(seance(3, false), egalite, 3L).rang()).isEqualTo(2);
+        assertThat(RangParticipant.calculer(seance(3, false), egalite, 3L).rang()).isEqualTo(3);
     }
 
     @Test
@@ -81,7 +81,7 @@ class RangParticipantTest {
                 score(1, "Zoé", 1000, 0, 500), score(2, "Bob", 400, 0, 400), score(3, "Alice", 1000, 0, 500)));
 
         assertThat(projete.lignes()).extracting(LigneClassement::pseudonyme).containsExactly("Alice", "Zoé", "Bob");
-        assertThat(projete.lignes()).extracting(LigneClassement::rang).containsExactly(1, 1, 2);
+        assertThat(projete.lignes()).extracting(LigneClassement::rang).containsExactly(1, 1, 3);
     }
 
     @Test

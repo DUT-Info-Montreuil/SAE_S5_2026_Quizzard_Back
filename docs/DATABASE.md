@@ -9,8 +9,12 @@ des données). Migrations : [`V1__schema_initial.sql`](../src/main/resources/db/
 [`V2__page_inseree_position_differee.sql`](../src/main/resources/db/migration/V2__page_inseree_position_differee.sql)
 (UC3 : contrainte de position des pages vérifiée en fin de transaction),
 [`V3__session_identite_non_verifiee.sql`](../src/main/resources/db/migration/V3__session_identite_non_verifiee.sql)
-(UC7) et [`V4__seance_question.sql`](../src/main/resources/db/migration/V4__seance_question.sql) (UC7, UC9, UC16 :
-copie figée du barème de chaque question au lancement).
+(UC7), [`V4__seance_question.sql`](../src/main/resources/db/migration/V4__seance_question.sql) (UC7, UC9, UC16 :
+copie figée du barème de chaque question au lancement),
+[`V5__image_proposition.sql`](../src/main/resources/db/migration/V5__image_proposition.sql) et
+[`V6__image_paire.sql`](../src/main/resources/db/migration/V6__image_paire.sql) (ticket 145 : images des réponses),
+[`V7__graine_melange.sql`](../src/main/resources/db/migration/V7__graine_melange.sql) (graine secrète du mélange des
+points à relier).
 
 ---
 
@@ -92,17 +96,17 @@ erDiagram
 | `version_cours` | Une version importée du PDF | `numero` ≥ 1, unique par cours ; `empreinte` SHA-256 (64 caractères hexadécimaux) pour détecter les doublons ; `chemin_stockage` relatif au dossier de stockage (`cours/<UUID>.pdf`, UC2), NULL **si et seulement si** `date_suppression_fichier` est renseignée (fichier supprimé par l'administrateur). |
 | `quiz` | Quiz rattaché au cours (pas à une version) | `est_note` ; `duree_par_defaut_sec` > 0 ; `passage_automatique` + `delai_passage_auto_sec` ; `affichage_cours` `PROJETE_SEUL` ou `AUSSI_ETUDIANTS` (point ouvert n° 8 du cahier des charges). |
 | `classement` | Classement d'un enseignant | `nom` unique par enseignant. |
-| `classement_quiz` | Quiz reliés à un classement | Clé primaire composée ; un classement cumulé relie plusieurs quiz, éventuellement de cours différents. |
+| `classement_quiz` | Quiz reliés à un classement | Clé primaire composée ; un classement cumulé relie plusieurs quiz, éventuellement de cours différents ; au moins un quiz par classement (vérifié par le domaine, UC10). Supprimer un classement supprime ses liaisons et ses pages insérées (`page_inseree.id_classement`), jamais les séances. |
 
 ### 4.2 Questions et contenu attendu
 
 | Table | Rôle | Points clés |
 |---|---|---|
 | `question` | Une question (une page de quiz) | `type` `QCM`, `POINTS_A_RELIER`, `REPONSE_LIBRE` (les types COULD élargiront la contrainte par migration) ; `duree_sec` NULL = durée par défaut du quiz ; barème : `points_max` (1000 par défaut), `decroissance_temps`, `points_partiels` ; `verrouillee` dès qu'une séance a utilisé la question ; `archivee`. |
-| `proposition` | Proposition d'un QCM | `est_correcte`, `rang` d'affichage. |
-| `paire` | Paire attendue d'une question « points à relier » | `element_gauche`, `element_droit`. |
+| `proposition` | Proposition d'un QCM | `est_correcte`, `rang` d'affichage ; `id_image` (V5, ticket 145) : image facultative de la proposition, unique (une image n'illustre qu'une proposition). Les propositions sont réécrites à chaque enregistrement du contenu : le lien est donc porté par la proposition. |
+| `paire` | Paire attendue d'une question « points à relier » | `element_gauche`, `element_droit` ; `id_image_gauche`, `id_image_droite` (V6, ticket 145) : image facultative de chaque élément, unique, comme `proposition.id_image`. |
 | `motif` | Motif accepté pour une réponse libre | `mode_motif` `SIMPLE` ou `REGEX`. |
-| `image` | Image d'une question | PNG, JPEG ou WebP ; au plus une image par question (`id_question` unique) ; `id_question` NULL = image orpheline (nettoyée par l'administration) ; même règle fichier/date de suppression que `version_cours`. |
+| `image` | Image d'une question | PNG, JPEG ou WebP ; au plus une image par question (`id_question` unique) ; `id_question` NULL = image orpheline **si aucune réponse ne la référence** (`proposition.id_image`, V5 ; `paire.id_image_gauche` et `paire.id_image_droite`, V6) ; nettoyée par l'administration ; même règle fichier/date de suppression que `version_cours`. |
 | `ecran_intermediaire` | Écran affiché après la clôture d'une question | `type_ecran` `BONNE_REPONSE`, `REPARTITION`, `CLASSEMENT` ; `rang` (1 à 3) ; `delai_apres_cloture_sec` ; `parametres` en `JSONB` : `{"nbLignes": 5}` (classement), `{"afficherPourcentages": true}` (répartition), `{}` (bonne réponse). Écrit par l'UC14 et, pour une question créée, par l'UC3. |
 
 ### 4.3 Pages insérées
@@ -116,7 +120,7 @@ erDiagram
 | Table | Rôle | Points clés |
 |---|---|---|
 | `session_quiz` | Une séance (un quiz joué en direct) | `code_acces` unique (lien et QR code) ; `etat` `PREPAREE` → `EN_COURS` → `CLOTUREE` ; `est_notee` figé au lancement ; `position_courante` (rang de la page de quiz dans la version) et `echeance_question` (horloge serveur, nulle quand aucune question n'est ouverte) ; liée à la version du cours projetée ; `identite_non_verifiee_autorisee` (migration `V3__session_identite_non_verifiee.sql`, UC7) : l'enseignant accepte les entrées non vérifiées d'un quiz noté quand l'annuaire ne répond pas. |
-| `seance_question` | Copie figée, au lancement d'une séance, du barème et de la durée de chaque question jouée (V4) | Clé primaire `(id_session, id_question)` ; `points_max`, `decroissance_temps`, `points_partiels`, `duree_sec` = durée **effective** (celle de la question, sinon celle du quiz), > 0 ; remplie par l'UC7 dans la transaction du lancement ; lue par le calcul des points (UC9) et la correction (UC16), jamais `question` : un barème modifié ensuite (UC13) ne touche pas une séance lancée ou passée ; cascade depuis la séance. Les séances antérieures à la V4 ont reçu le barème de leurs questions au moment de la migration. |
+| `seance_question` | Copie figée, au lancement d'une séance, du barème et de la durée de chaque question jouée (V4) | Clé primaire `(id_session, id_question)` ; `points_max`, `decroissance_temps`, `points_partiels`, `duree_sec` = durée **effective** (celle de la question, sinon celle du quiz), > 0 ; remplie par l'UC7 dans la transaction du lancement ; lue par le calcul des points (UC9) et la correction (UC16), jamais `question` : un barème modifié ensuite (UC13) ne touche pas une séance lancée ou passée ; cascade depuis la séance. Les séances antérieures à la V4 ont reçu le barème de leurs questions au moment de la migration. `graine_melange` (V7) : graine secrète, tirée au hasard par la base à l'insertion, qui mélange les colonnes d'une question « points à relier » ; elle ne sort jamais du serveur et fait que l'identifiant d'un élément ne révèle pas sa paire. |
 | `participant` | Étudiant dans une séance | `pseudonyme` 2 à 20 caractères, unique dans la séance ; identité (`identifiant_ldap`, `nom`, `prenom`) **seulement en quiz noté** ; `identite_verifiee` faux pour une entrée « identité non vérifiée » ; `score_total` ; `jeton_reconnexion` unique sur 64 caractères (recommandation : y ranger l'empreinte SHA-256 du jeton plutôt que le jeton en clair) ; `derniere_activite`. Cascade depuis la séance. |
 | `reponse` | Réponse d'un participant à une question | **Une seule** par participant et par question (`uq_reponse_participant_question`) ; `horodatage_serveur`, `temps_reponse_ms` ; `points_calcules` (au moment de la réponse) et `points_finaux` (après correction) ; `statut_correction` `SANS_OBJET`, `ACCEPTEE_PAR_MOTIF`, `A_EXAMINER`, `VALIDEE`, `REFUSEE`. |
 | `reponse_choix` | Propositions cochées (QCM) | Clé primaire `(id_reponse, id_proposition)`. |

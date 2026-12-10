@@ -6,6 +6,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
+import org.springframework.messaging.MessageDeliveryException;
 import org.springframework.messaging.MessageHeaders;
 import org.springframework.messaging.converter.ByteArrayMessageConverter;
 import org.springframework.messaging.simp.stomp.StompFrameHandler;
@@ -92,9 +93,19 @@ final class ClientStompDeTest {
         return file.poll(ATTENTE_S, TimeUnit.SECONDS);
     }
 
+    /**
+     * Ferme la connexion si elle est encore ouverte. Après une trame ERROR (abonnement refusé), le serveur ferme la
+     * WebSocket de son côté ; le client peut ne pas l'avoir encore vu ({@link #estConnecte()} vrai) et l'envoi de
+     * DISCONNECT échoue alors : la connexion est déjà fermée, il n'y a rien à faire.
+     */
     void fermer() {
-        if (estConnecte()) {
+        if (!estConnecte()) {
+            return;
+        }
+        try {
             session.disconnect();
+        } catch (MessageDeliveryException dejaFermeeParLeServeur) {
+            // Fermeture croisée avec celle du serveur : rien à fermer.
         }
     }
 }

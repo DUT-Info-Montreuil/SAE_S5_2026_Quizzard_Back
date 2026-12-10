@@ -10,7 +10,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import fr.iutmontreuil.quizzard.features.seance.application.dto.DeroulementSeance;
-import fr.iutmontreuil.quizzard.features.seance.application.dto.QuestionProjetee;
 import fr.iutmontreuil.quizzard.features.seance.application.port.DiffuseurSeance;
 import fr.iutmontreuil.quizzard.features.seance.application.port.MinuterieSeance;
 import fr.iutmontreuil.quizzard.features.seance.application.port.SeanceAnimeeRepository;
@@ -103,7 +102,7 @@ public class DemarrerQuestionUseCase {
         seances.mettreAJour(seance);
         int position = seance.positionCourante();
         diffuseur.annoncerQuestion(seance.codeAcces(),
-                QuestionProjetee.de(question, position, seance.echeanceQuestion()));
+                vue.projeter(seance.idSession(), question, position, seance.echeanceQuestion()));
         minuterie.programmerCloture(seance.idSession(), position, seance.echeanceQuestion());
         journal.evenement("question_ouverte", Map.of("idSession", seance.idSession(), "position", position,
                 "idQuestion", question.idQuestion()));

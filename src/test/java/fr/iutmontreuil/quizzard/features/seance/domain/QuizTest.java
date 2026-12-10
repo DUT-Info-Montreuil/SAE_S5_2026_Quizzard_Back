@@ -58,10 +58,18 @@ class QuizTest {
                 .isFalse();
         assertThat(question(TypeQuestion.QCM, List.of(juste, new PropositionDeSeance(3L, "", false, 1)), List.of(),
                 List.of()).estComplete()).isFalse();
+        assertThat(question(TypeQuestion.QCM, List.of(juste, new PropositionDeSeance(3L, "", false, 1, true)),
+                List.of(), List.of()).estComplete()).isTrue();
         assertThat(question(TypeQuestion.POINTS_A_RELIER, List.of(),
                 List.of(new PaireDeSeance(1L, "80", "HTTP")), List.of()).estComplete()).isFalse();
         assertThat(question(TypeQuestion.POINTS_A_RELIER, List.of(),
                 List.of(new PaireDeSeance(1L, "80", "HTTP"), new PaireDeSeance(2L, "53", " ")), List.of())
+                .estComplete()).isFalse();
+        assertThat(question(TypeQuestion.POINTS_A_RELIER, List.of(),
+                List.of(new PaireDeSeance(1L, "80", "HTTP"), new PaireDeSeance(2L, "", "DNS", true, false)), List.of())
+                .estComplete()).isTrue();
+        assertThat(question(TypeQuestion.POINTS_A_RELIER, List.of(),
+                List.of(new PaireDeSeance(1L, "80", "HTTP"), new PaireDeSeance(2L, "", "", true, false)), List.of())
                 .estComplete()).isFalse();
         assertThat(question(TypeQuestion.REPONSE_LIBRE, List.of(), List.of(), List.of()).estComplete()).isFalse();
         assertThat(question(TypeQuestion.REPONSE_LIBRE, List.of(), List.of(),

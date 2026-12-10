@@ -312,11 +312,18 @@ La règle exacte de repérage (taille du repère, tolérance) est à confirmer p
 ## 7. Classements (UC10 à UC12)
 
 - **Classement de séance** : participants triés par `score_total` décroissant ; les ex aequo partagent le même rang et
-  le suivant prend le rang d'après, sans trou (1, 2, 2, 3). À l'affichage, les ex aequo se suivent dans l'ordre
-  alphabétique de leur pseudonyme (accents rangés à leur lettre, majuscules et minuscules confondues). Règle du
-  client : ni le temps de réponse ni l'ordre d'arrivée ne comptent.
-- **Classement cumulé** : somme des scores des quiz reliés. Identification d'un même étudiant : `identifiant_ldap`
-  en quiz noté ; pseudonyme identique (au mieux) en quiz non noté.
+  le rang suivant est sauté (1, 2, 2, 4 ; deux paires d'ex aequo : 1, 1, 3, 3). Règle du client du 09/12/2026, reprise
+  dans les cahiers UC11, UC12 et UC17. À l'affichage, les ex aequo se suivent dans l'ordre alphabétique de leur
+  pseudonyme (accents rangés à leur lettre, majuscules et minuscules confondues). Règle du client : ni le temps de
+  réponse ni l'ordre d'arrivée ne comptent.
+- **Classement enregistré (UC10)** : simple (un quiz) ou cumulé (plusieurs quiz, de cours différents si besoin).
+  Au moins un quiz relié, nom unique pour l'enseignant (majuscules confondues). Lignes calculées à la lecture à
+  partir de **toutes les séances closes** des quiz reliés (une séance préparée ou en cours ne compte pas) : somme
+  de `participant.score_total` par personne. Identification d'une même personne : `identifiant_ldap` en quiz noté ;
+  pseudonyme identique (au mieux, sans tenir compte des majuscules ni des espaces autour) en quiz non noté. Une
+  personne qui joue un quiz noté puis un quiz non noté compte donc deux fois. Pseudonyme affiché : celui de la
+  séance la plus récente. Départage : comme le classement de séance. Supprimer un classement retire ses pages des
+  cours ; l'historique des séances n'est jamais touché.
 - **Évolution** : chaque ligne indique les places gagnées ou perdues depuis la question précédente, avec un symbole
   pour ne pas dépendre de la couleur.
 - **Confidentialité** : l'écran projeté et la page de classement n'affichent que pseudonymes et scores ; l'étudiant

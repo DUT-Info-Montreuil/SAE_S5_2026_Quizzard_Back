@@ -10,10 +10,10 @@ import fr.iutmontreuil.quizzard.features.classement.application.port.ClassementS
 import fr.iutmontreuil.quizzard.features.classement.application.port.ParticipantSeanceRepository;
 import fr.iutmontreuil.quizzard.features.classement.domain.RangParticipant;
 import fr.iutmontreuil.quizzard.features.classement.domain.SeanceAClasser;
+import fr.iutmontreuil.quizzard.features.classement.domain.SessionClasseeIntrouvableException;
 import fr.iutmontreuil.quizzard.features.seance.domain.EtatSession;
 import fr.iutmontreuil.quizzard.features.seance.domain.JetonParticipant;
 import fr.iutmontreuil.quizzard.features.seance.domain.ParticipantInvalideException;
-import fr.iutmontreuil.quizzard.features.seance.domain.SessionIntrouvableException;
 
 /**
  * UC12 « Consulter le classement », reprise de l'étudiant (écran E9) : au chargement de E9 et après chaque
@@ -37,13 +37,13 @@ public class ConsulterMonRangUseCase {
     /**
      * @param jeton jeton du participant (en-tête {@code X-Jeton-Participant}), ou {@code null}
      * @return le rang du participant, {@code rang} nul si aucune question n'est encore close
-     * @throws SessionIntrouvableException  aucune séance ne porte ce code (404)
-     * @throws ParticipantInvalideException jeton absent, inconnu, remplacé, d'une autre séance, ou séance close (401)
+     * @throws SessionClasseeIntrouvableException aucune séance ne porte ce code (404 {@code SESSION_INTROUVABLE})
+     * @throws ParticipantInvalideException        jeton absent, inconnu, remplacé, d'une autre séance, ou séance close (401)
      */
     @Transactional(readOnly = true)
     public RangParticipant executer(String codeAcces, String jeton) {
         if (codeAcces == null || codeAcces.isBlank() || codeAcces.length() > LONGUEUR_MAX_CODE) {
-            throw new SessionIntrouvableException();
+            throw new SessionClasseeIntrouvableException();
         }
         ParticipantConnecte participant = participant(codeAcces, jeton);
         if (participant.etatSession() == EtatSession.CLOTUREE) {
@@ -66,7 +66,7 @@ public class ConsulterMonRangUseCase {
             return trouve.get();
         }
         if (!participants.existeSeance(codeAcces)) {
-            throw new SessionIntrouvableException();
+            throw new SessionClasseeIntrouvableException();
         }
         throw new ParticipantInvalideException();
     }

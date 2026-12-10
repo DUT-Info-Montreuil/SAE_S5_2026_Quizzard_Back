@@ -136,7 +136,8 @@ class ConsulterResultatsSeanceWebTest {
                 .andExpect(jsonPath("$.questions[2].repartition[1].nombre").value(1))
                 .andExpect(jsonPath("$.questions[2].repartition[2].cle").value("REFUSEES"))
                 .andExpect(jsonPath("$.questions[2].repartition[2].nombre").value(0))
-                // Égalité à 1 800 : même rang, affichés dans l'ordre alphabétique (Loutre a pourtant répondu plus vite).
+                // Égalité à 1 800 : même rang, affichés dans l'ordre alphabétique (Loutre a pourtant répondu plus vite) ;
+                // le rang suivant est sauté : Renard est 3e (1, 1, 3).
                 .andExpect(jsonPath("$.participants", hasSize(3)))
                 .andExpect(jsonPath("$.participants[0].rang").value(1))
                 .andExpect(jsonPath("$.participants[0].pseudonyme").value("Capybara"))
@@ -149,13 +150,33 @@ class ConsulterResultatsSeanceWebTest {
                 .andExpect(jsonPath("$.participants[1].points[0].idQuestion").value(5001))
                 .andExpect(jsonPath("$.participants[1].points[0].points").value(0))
                 .andExpect(jsonPath("$.participants[1].points[2].points").value(1400))
-                .andExpect(jsonPath("$.participants[2].rang").value(2))
+                .andExpect(jsonPath("$.participants[2].rang").value(3))
                 .andExpect(jsonPath("$.participants[2].pseudonyme").value("Renard"))
                 .andExpect(jsonPath("$.participants[2].identiteVerifiee").value(false))
                 .andExpect(jsonPath("$.participants[2].identite").doesNotExist())
                 // Pas de réponse : 0, comme une réponse fausse.
                 .andExpect(jsonPath("$.participants[2].points[0].points").value(0))
                 .andExpect(jsonPath("$.participants[2].points[1].points").value(0));
+    }
+
+    @Test
+    void la_repartition_d_un_qcm_donne_l_image_de_chaque_proposition_qui_en_a_une() throws Exception {
+        jdbc.sql("""
+                INSERT INTO image (id_image, nom_fichier, chemin_stockage, type_mime, taille_octets, largeur, hauteur,
+                                   empreinte, date_ajout, id_enseignant)
+                VALUES (5000, 'port.png', 'images/port.png', 'image/png', 3, 600, 400, repeat('a', 64),
+                        LOCALTIMESTAMP, 5000)
+                """).update();
+        jdbc.sql("UPDATE proposition SET id_image = 5000, libelle = '' WHERE id_proposition = 5001").update();
+
+        resultats(5000)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.questions[0].repartition[0].image").doesNotExist())
+                .andExpect(jsonPath("$.questions[0].repartition[1].libelle").value(""))
+                .andExpect(jsonPath("$.questions[0].repartition[1].image.idImage").value(5000))
+                .andExpect(jsonPath("$.questions[0].repartition[1].image.url").value("/api/images/5000"))
+                .andExpect(jsonPath("$.questions[0].repartition[1].image.largeur").value(600))
+                .andExpect(jsonPath("$.questions[0].repartition[1].nombre").value(1));
     }
 
     @Test

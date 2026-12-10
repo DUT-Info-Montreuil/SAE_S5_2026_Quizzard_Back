@@ -80,11 +80,11 @@ class StompDiffuseurSeanceTest {
     @Test
     void chaque_etudiant_recoit_son_resultat_sur_sa_file_personnelle() {
         diffuseur.annoncerCorrection("code", correction(), List.of(
-                new ResultatPersonnel(5L, 1L, 900, 900, 1, 2, 0, true, List.of("LDAP")),
-                new ResultatPersonnel(6L, 1L, 0, 0, 2, 2, 0, false, List.of("LDAP"))), null);
+                new ResultatPersonnel(5L, 1L, 1, 900, 900, 1, 2, 0, true, List.of("LDAP")),
+                new ResultatPersonnel(6L, 1L, 1, 0, 0, 2, 2, 0, false, List.of("LDAP"))), null);
 
         verify(messagerie).convertAndSendToUser(eq("participant-5"), eq("/queue/resultat"),
-                eq(new StompDiffuseurSeance.ResultatMessage(1L, 900, 900, 1, 2, 0, true, List.of("LDAP"))));
+                eq(new StompDiffuseurSeance.ResultatMessage(1L, 1, 900, 900, 1, 2, 0, true, List.of("LDAP"))));
         verify(messagerie).convertAndSendToUser(eq("participant-6"), eq("/queue/resultat"), any(Object.class));
     }
 
@@ -93,7 +93,7 @@ class StompDiffuseurSeanceTest {
         doThrow(new MessagingException("panne")).when(messagerie).convertAndSend(anyString(), any(Object.class));
 
         diffuseur.annoncerCorrection("code", correction(),
-                List.of(new ResultatPersonnel(5L, 1L, 0, 0, 1, 1, 0, false, List.of())), null);
+                List.of(new ResultatPersonnel(5L, 1L, 1, 0, 0, 1, 1, 0, false, List.of())), null);
 
         verify(messagerie).convertAndSendToUser(eq("participant-5"), eq("/queue/resultat"), any(Object.class));
     }

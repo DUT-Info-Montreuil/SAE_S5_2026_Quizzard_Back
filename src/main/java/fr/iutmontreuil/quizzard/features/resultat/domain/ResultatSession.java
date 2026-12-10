@@ -47,8 +47,9 @@ public record ResultatSession(List<ResultatQuestion> questions, List<ResultatPar
     /**
      * Calcule les résultats à partir des lignes lues en base. Fonction pure : aucun accès à la base.
      *
-     * <p>Rang : score total décroissant, rang partagé entre ex aequo (1, 2, 2, 3), affichés dans l'ordre alphabétique
-     * des pseudonymes (règle du classement de séance, {@link ClassementDeSeance}). L'identité n'est gardée que pour un quiz noté.
+     * <p>Rang : score total décroissant, rang partagé entre ex aequo puis rang suivant sauté (1, 2, 2, 4), ex aequo
+     * affichés dans l'ordre alphabétique des pseudonymes (règle du classement de séance, {@link ClassementDeSeance}).
+     * L'identité n'est gardée que pour un quiz noté.
      *
      * @param questions dans l'ordre de leur position
      * @throws IllegalArgumentException si une réponse porte sur une question ou un participant inconnus (erreur de
@@ -102,7 +103,8 @@ public record ResultatSession(List<ResultatQuestion> questions, List<ResultatPar
                 for (int i = 0; i < propositions.size(); i++) {
                     Long id = propositions.get(i).idProposition();
                     int nombre = (int) reponses.stream().filter(r -> r.propositionsCochees().contains(id)).count();
-                    parProposition.add(new Repartition(lettre(i), propositions.get(i).libelle(), nombre));
+                    parProposition.add(new Repartition(lettre(i), propositions.get(i).libelle(), nombre,
+                            propositions.get(i).image()));
                 }
                 yield parProposition;
             }

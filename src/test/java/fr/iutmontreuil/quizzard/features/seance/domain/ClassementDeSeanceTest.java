@@ -24,8 +24,8 @@ class ClassementDeSeanceTest {
     }
 
     @Test
-    void les_ex_aequo_partagent_le_meme_rang_et_le_suivant_prend_le_rang_d_apres() {
-        // 900, 500, 500, 300 : 1, 2, 2, 3. Ni le temps de réponse ni l'ordre d'arrivée ne comptent.
+    void les_ex_aequo_partagent_le_meme_rang_et_le_rang_suivant_est_saute() {
+        // 900, 500, 500, 300 : 1, 2, 2, 4 (règle du client du 09/12/2026). Ni le temps de réponse ni l'ordre d'arrivée ne comptent.
         Map<Long, Rang> rangs = ClassementDeSeance.apresQuestion(List.of(
                 new ScoreParticipant(1L, "Zoé", 500, 1000, ARRIVEE, false, 0, 0),
                 new ScoreParticipant(2L, "Bob", 500, 9000, ARRIVEE.plusSeconds(2), false, 0, 0),
@@ -35,7 +35,29 @@ class ClassementDeSeanceTest {
         assertThat(rangs.get(3L).rang()).as("Marc").isEqualTo(1);
         assertThat(rangs.get(1L).rang()).as("Zoé").isEqualTo(2);
         assertThat(rangs.get(2L).rang()).as("Bob").isEqualTo(2);
-        assertThat(rangs.get(4L).rang()).as("Alice").isEqualTo(3);
+        assertThat(rangs.get(4L).rang()).as("Alice").isEqualTo(4);
+    }
+
+    @Test
+    void deux_groupes_d_ex_aequo_donnent_1_1_3_3() {
+        Map<Long, Integer> rangs = ClassementDeSeance.rangsALaDerniereCloture(List.of(
+                score(1, "Alice", 900), score(2, "Bob", 900), score(3, "Chloé", 500), score(4, "Dan", 500)), false);
+
+        assertThat(rangs).containsEntry(1L, 1).containsEntry(2L, 1).containsEntry(3L, 3).containsEntry(4L, 3);
+    }
+
+    @Test
+    void des_ex_aequo_qui_se_forment_devant_ne_font_pas_changer_le_rang_de_ceux_qui_suivent() {
+        // Avant la question : Alice (900) 1re, Bob (800) 2e, Chloé (300) 3e. Bob gagne 100 points et rejoint Alice :
+        // 1, 1, 3. Chloé reste 3e (évolution 0) ; avec des rangs sans trou, elle serait passée 2e.
+        Map<Long, Rang> rangs = ClassementDeSeance.apresQuestion(List.of(
+                new ScoreParticipant(1L, "Alice", 900, 3000, ARRIVEE, false, 0, 0),
+                new ScoreParticipant(2L, "Bob", 900, 5000, ARRIVEE.plusSeconds(1), true, 100, 2000),
+                new ScoreParticipant(3L, "Chloé", 300, 4000, ARRIVEE.plusSeconds(2), false, 0, 0)), false);
+
+        assertThat(rangs.get(1L)).isEqualTo(new Rang(1, 0));
+        assertThat(rangs.get(2L)).isEqualTo(new Rang(1, 1));
+        assertThat(rangs.get(3L)).isEqualTo(new Rang(3, 0));
     }
 
     @Test

@@ -21,7 +21,15 @@ public record QuestionSeance(Long idQuestion, int position, String enonce, TypeQ
         propositions = List.copyOf(propositions);
     }
 
-    /** Proposition d'un QCM, sans sa justesse : la répartition n'en a pas besoin. */
-    public record PropositionSeance(Long idProposition, String libelle) {
+    /**
+     * Proposition d'un QCM, sans sa justesse : la répartition n'en a pas besoin.
+     *
+     * @param image image de la proposition (ticket 145), ou {@code null} ; le libellé est vide pour une image seule
+     */
+    public record PropositionSeance(Long idProposition, String libelle, ImageReponse image) {
+
+        public PropositionSeance(Long idProposition, String libelle) {
+            this(idProposition, libelle, null);
+        }
     }
 }

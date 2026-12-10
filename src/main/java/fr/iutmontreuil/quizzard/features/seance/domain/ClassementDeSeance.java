@@ -9,8 +9,8 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * Rangs des participants après la clôture d'une question (DESIGN.md §7, règle du client) : score décroissant ; les ex
- * aequo partagent le même rang et le suivant prend le rang d'après, sans trou (1, 2, 2, 3). À l'affichage, les ex
+ * Rangs des participants après la clôture d'une question (DESIGN.md §7, règle du client du 09/12/2026) : score
+ * décroissant ; les ex aequo partagent le même rang et le rang suivant est sauté (1, 2, 2, 4). À l'affichage, les ex
  * aequo se suivent dans l'ordre alphabétique de leur pseudonyme ({@link #ORDRE_DES_PSEUDONYMES}). Ni le temps de
  * réponse ni l'ordre d'arrivée ne comptent. Seule règle du projet : message de l'étudiant (UC7), classement projeté
  * et rang de l'étudiant (UC11, UC12), résultats (UC17).
@@ -85,10 +85,12 @@ public final class ClassementDeSeance {
         Map<Long, Integer> rangs = new HashMap<>();
         int rang = 0;
         Integer scorePrecedent = null;
-        for (Ligne l : tri) {
-            // Classement dense : un nouveau score prend le rang suivant, les ex aequo gardent le même.
+        for (int i = 0; i < tri.size(); i++) {
+            Ligne l = tri.get(i);
+            // Les ex aequo gardent le même rang ; un nouveau score prend sa place dans la liste, ce qui saute autant
+            // de rangs qu'il y avait d'ex aequo avant lui (1, 2, 2, 4).
             if (scorePrecedent == null || l.score() != scorePrecedent) {
-                rang++;
+                rang = i + 1;
                 scorePrecedent = l.score();
             }
             rangs.put(l.idParticipant(), rang);
