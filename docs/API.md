@@ -341,6 +341,8 @@ l'UC4/UC5 (§3.3). Retirer ou déplacer une page de classement suit les mêmes r
 | `PUT` | `/api/questions/{idQuestion}` | Ens. | M | Remplacer une question ; `409` si verrouillée |
 | `GET` | `/api/questions/{idQuestion}/bareme` | Ens. | M | **Fait (UC13).** Barème et durée actuels, pour remplir le formulaire de E3 (détail ci-dessous) |
 | `PUT` | `/api/questions/{idQuestion}/bareme` | Ens. | M | **Fait (UC13).** Barème et durée de la question (détail ci-dessous) ; modifiable hors séance, même verrouillée |
+| `GET` | `/api/quiz/{idQuiz}/duree` | Ens. | M | **Fait (UC5).** Durée par défaut du quiz et durée effective de chaque question, pour remplir E3 (détail ci-dessous) |
+| `PUT` | `/api/quiz/{idQuiz}/duree` | Ens. | M | **Fait (UC5).** Durée par défaut du quiz (détail ci-dessous) ; modifiable hors séance |
 | `DELETE` | `/api/questions/{idQuestion}` | Ens. | M | **Fait (éditeur E3).** Archiver une question et retirer sa page de la dernière version → `204` (détail ci-dessous) |
 | `GET` | `/api/questions/{idQuestion}/contenu` | Ens. | M | **Fait (UC4).** Type, énoncé, réponses attendues et image actuels, pour remplir l'éditeur E3 (détail ci-dessous) |
 | `PUT` | `/api/questions/{idQuestion}/contenu` | Ens. | M | **Fait (UC4).** Choisir le type et saisir le contenu d'une question en une requête (détail ci-dessous) |
@@ -474,6 +476,59 @@ normalisé comme une réponse d'étudiant (espaces autour retirés, espaces mult
 `REQUETE_INVALIDE` si `modeMotif` ou `exemple` manque ou si l'exemple dépasse 1 000 caractères ; `422`
 `CONTENU_INVALIDE` motif vide ou de plus de 500 caractères, `MOTIF_INVALIDE` expression qui ne compile pas
 (`champs.motif`).
+
+**Fait (UC5) : `PUT /api/quiz/{idQuiz}/duree`**, définir la durée par défaut du quiz (écran E3, élément 8, bouton
+« Enregistrer »). Enseignant connecté, propriétaire du cours du quiz, jeton CSRF :
+
+```json
+{ "dureeParDefautSec": 30 }
+```
+
+| Champ | Contenu |
+|---|---|
+| `dureeParDefautSec` | Entier de 10 à 600, obligatoire : durée maximale de réponse des questions qui n'ont pas la leur *(mêmes bornes que la durée d'une question, à valider avec le client)* |
+
+La durée **propre** d'une question se règle avec son barème (`PUT /api/questions/{idQuestion}/bareme`, champ
+`dureeSec`, UC13) : une question qui a la sienne la garde. `200`, la durée enregistrée et la durée effective de
+chaque question non archivée du quiz (par identifiant), pour l'aperçu de E3 ; route idempotente (la même durée
+n'écrit rien) :
+
+```json
+{ "idQuiz": 7, "dureeParDefautSec": 30,
+  "questions": [ { "idQuestion": 12, "dureeSec": null, "dureeEffectiveSec": 30 },
+                 { "idQuestion": 13, "dureeSec": 45, "dureeEffectiveSec": 45 } ],
+  "modifiable": true }
+```
+
+`dureeSec` est la durée propre de la question (`null` : elle reprend celle du quiz), `dureeEffectiveSec` la durée
+appliquée en séance. `modifiable` vaut `false` quand une séance du quiz est lancée et pas terminée : un
+enregistrement recevrait `409`.
+
+**En séance.** Au lancement (UC7), la durée effective de chaque question jouée est copiée dans `seance_question`.
+L'échéance d'une question ouverte vaut son heure d'ouverture plus cette durée, sur l'horloge du serveur ; elle part
+dans `…/question` et `…/etat` pour le décompte de E5 et E8, la question se ferme seule à l'échéance et une réponse
+reçue après est refusée (`409 HORS_DELAI`, UC9). Changer la durée ensuite ne touche ni la séance en cours (refusé,
+`409`) ni les séances passées.
+
+**Fait (UC5) : `GET /api/quiz/{idQuiz}/duree`**, lire la durée actuelle pour remplir le formulaire de E3 à
+l'ouverture de l'éditeur. `200`, même réponse que le `PUT` ; un quiz en séance se lit (`modifiable: false`, le front
+grise « Enregistrer »). Lecture seule : ni verrou ni trace. Erreurs : `401` pas connecté, `400` identifiant qui
+n'est pas un nombre, `404` `QUIZ_INTROUVABLE` dans les mêmes cas que le `PUT`.
+
+| Cas (UC5) | Statut | `code` | `error` |
+|---|---|---|---|
+| Pas connecté | `401` | — | Vous devez être connecté. |
+| Durée absente ou `null` (`champs.dureeParDefautSec`) | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. |
+| JSON illisible ou valeur qui n'est pas un entier | `400` | — | La requête est mal formée. |
+| Quiz inexistant, archivé, d'un cours archivé ou d'un autre enseignant | `404` | `QUIZ_INTROUVABLE` | Quiz introuvable : rechargez l'éditeur. |
+| Une séance du quiz est lancée et pas terminée (`PREPAREE` ou `EN_COURS`) | `409` | `QUIZ_EN_SEANCE` | Ce quiz est en cours de séance : réessayez après sa clôture. |
+| Durée hors bornes (`champs.dureeParDefautSec`) | `422` | `DUREE_INVALIDE` | La durée va de 10 s à 10 min. |
+| Base en panne (durée inchangée) | `500` | `ERREUR_SERVEUR` | Message générique ; le front affiche « L'enregistrement a échoué, réessayez. » |
+
+La ligne du quiz est verrouillée pendant l'enregistrement (`SELECT … FOR UPDATE`), comme pour le barème et le
+lancement d'une séance : un enregistrement envoyé pendant un lancement attend sa fin, puis reçoit `409`. Ce n'est pas
+une action sensible : événement `duree_quiz_definie` dans les logs seulement (identifiant du quiz, durée, modifiée ou
+non, nombre de questions qui reprennent la durée du quiz).
 
 **Fait (éditeur E3) : `DELETE /api/questions/{idQuestion}`**, supprimer une question depuis l'éditeur (le front
 demande une confirmation avant l'appel). Enseignant connecté, propriétaire du cours de la question, jeton CSRF.

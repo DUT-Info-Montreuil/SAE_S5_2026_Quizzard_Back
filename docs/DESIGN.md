@@ -73,7 +73,9 @@ libellés et, pour les points à relier, les deux colonnes mélangées.
 - `decroissance_temps` : si vrai, les points baissent avec le temps de réponse, façon Kahoot.
 - `points_partiels` : si vrai, une réponse partiellement juste rapporte une part des points. Refusé pour une
   `REPONSE_LIBRE`, toujours notée en tout ou rien.
-- `duree_sec` : 10 à 600 secondes *(à valider)*, ou NULL pour la durée par défaut du quiz.
+- `duree_sec` : 10 à 600 secondes *(à valider)*, ou NULL pour la durée par défaut du quiz
+  (`quiz.duree_par_defaut_sec`, mêmes bornes, 20 s à la création, réglée par l'UC5 :
+  `PUT /api/quiz/{idQuiz}/duree`, objet de valeur `DureeQuiz`, agrégat `QuizAMinuter`).
 
 Le barème est paramétré par l'enseignant (UC13, `PUT /api/questions/{idQuestion}/bareme`) : objet de valeur `Bareme`
 de `features/quiz/domain`, dont la fabrique `Bareme.creer` contrôle les bornes ; la séance l'importe depuis ce
@@ -156,7 +158,8 @@ Règles :
 2. Un quiz ne peut être lancé que si toutes ses questions sont complètes ; ses questions sont alors verrouillées
    (`question.verrouillee`) : les modifier n'altère pas les séances passées.
 3. Le mode noté (`session_quiz.est_notee`) est copié du quiz au lancement et ne change plus.
-4. À l'ouverture d'une question : `position_courante` avance, `echeance_question = maintenant + durée`. Une tâche
+4. À l'ouverture d'une question : `position_courante` avance, `echeance_question = maintenant + durée`, durée
+   lue dans la copie figée `seance_question.duree_sec` (UC5 : le décompte fait foi côté serveur). Une tâche
    planifiée clôt la question à l'échéance.
 5. Une réponse est **refusée** (409) si la séance n'est pas `EN_COURS`, si la question n'est pas la question ouverte,
    si l'échéance est dépassée ou si le participant a déjà répondu. La contrainte unique en base est le dernier
