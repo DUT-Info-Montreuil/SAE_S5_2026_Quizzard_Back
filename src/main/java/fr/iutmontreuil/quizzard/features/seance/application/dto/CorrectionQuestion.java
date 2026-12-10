@@ -3,6 +3,7 @@ package fr.iutmontreuil.quizzard.features.seance.application.dto;
 import java.util.Comparator;
 import java.util.List;
 
+import fr.iutmontreuil.quizzard.features.seance.domain.ElementsARelier;
 import fr.iutmontreuil.quizzard.features.seance.domain.MotifDeSeance;
 import fr.iutmontreuil.quizzard.features.seance.domain.PaireDeSeance;
 import fr.iutmontreuil.quizzard.features.seance.domain.PropositionDeSeance;
@@ -29,8 +30,8 @@ public record CorrectionQuestion(
         List<ParProposition> repartition) {
 
     /**
-     * Association attendue : les deux côtés d'une paire portent son identifiant, comme dans la réponse d'un
-     * étudiant.
+     * Association attendue : l'identifiant de l'élément de gauche et celui de l'élément de droite, tels que la
+     * question les a montrés (leur place dans chaque colonne) et que l'étudiant les a reliés.
      */
     public record Association(Long gauche, Long droite, String libelleGauche, String libelleDroite) {
     }
@@ -38,14 +39,19 @@ public record CorrectionQuestion(
     public record ParProposition(Long idProposition, int nombre) {
     }
 
-    public static CorrectionQuestion de(QuestionDeSeance question, int position, RepartitionReponses reponses) {
+    /** @param graine graine secrète du mélange des colonnes à relier, la même que pour la question projetée */
+    public static CorrectionQuestion de(QuestionDeSeance question, int position, RepartitionReponses reponses,
+                                        long graine) {
         List<Long> bonnes = question.propositions().stream()
                 .filter(PropositionDeSeance::estCorrecte)
                 .map(PropositionDeSeance::idProposition)
                 .toList();
+        ElementsARelier elements = ElementsARelier.melanger(
+                question.paires().stream().map(PaireDeSeance::idPaire).toList(), graine);
         List<Association> paires = question.paires().stream()
-                .sorted(Comparator.comparing(PaireDeSeance::idPaire))
-                .map(p -> new Association(p.idPaire(), p.idPaire(), p.elementGauche(), p.elementDroit()))
+                .sorted(Comparator.comparingLong(p -> elements.idGauche(p.idPaire())))
+                .map(p -> new Association(elements.idGauche(p.idPaire()), elements.idDroite(p.idPaire()),
+                        p.elementGauche(), p.elementDroit()))
                 .toList();
         List<String> acceptees = question.motifs().stream()
                 .filter(m -> !m.expressionReguliere())

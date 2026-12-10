@@ -22,12 +22,26 @@ public record QuestionJson(
         List<Proposition> propositions,
         Boolean choixMultiple,
         List<Element> elementsGauche,
-        List<Element> elementsDroite) {
+        List<Element> elementsDroite,
+        Image image) {
 
-    public record Proposition(Long idProposition, String libelle) {
+    /**
+     * Dimensions d'une image : le front lit celle de la question sur
+     * {@code /api/public/sessions/{codeAcces}/questions/{idQuestion}/image}.
+     */
+    public record Image(int largeur, int hauteur) {
     }
 
-    /** Élément à relier, désigné par l'identifiant de sa paire. */
-    public record Element(Long id, String libelle) {
+    /** @param image image de la proposition, ou absente ; {@code libelle} est vide pour une image seule */
+    public record Proposition(Long idProposition, String libelle,
+                              @JsonInclude(JsonInclude.Include.NON_NULL) Image image) {
+    }
+
+    /**
+     * Élément à relier, désigné par l'identifiant de sa paire.
+     *
+     * @param image image de l'élément (ticket 145), ou absente ; {@code libelle} est vide pour une image seule
+     */
+    public record Element(Long id, String libelle, @JsonInclude(JsonInclude.Include.NON_NULL) Image image) {
     }
 }

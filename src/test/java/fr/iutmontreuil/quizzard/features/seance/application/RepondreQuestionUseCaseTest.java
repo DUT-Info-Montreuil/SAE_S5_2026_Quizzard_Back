@@ -16,13 +16,19 @@ import org.junit.jupiter.api.Test;
 
 import fr.iutmontreuil.quizzard.features.seance.application.dto.ReponseEnregistree;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.RepondreQuestionDto;
+import fr.iutmontreuil.quizzard.features.quiz.domain.Bareme;
 import fr.iutmontreuil.quizzard.features.seance.domain.DejaReponduException;
+import fr.iutmontreuil.quizzard.features.seance.domain.ElementsARelier;
 import fr.iutmontreuil.quizzard.features.seance.domain.EtatSession;
 import fr.iutmontreuil.quizzard.features.seance.domain.HorsDelaiException;
+import fr.iutmontreuil.quizzard.features.seance.domain.Lien;
+import fr.iutmontreuil.quizzard.features.seance.domain.Paire;
 import fr.iutmontreuil.quizzard.features.seance.domain.Participant;
 import fr.iutmontreuil.quizzard.features.seance.domain.ParticipantInvalideException;
 import fr.iutmontreuil.quizzard.features.seance.domain.QuestionCloseException;
+import fr.iutmontreuil.quizzard.features.seance.domain.QuestionPointsARelier;
 import fr.iutmontreuil.quizzard.features.seance.domain.ReponseInvalideException;
+import fr.iutmontreuil.quizzard.features.seance.domain.ReponseRelier;
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionQuiz;
 
 /** Chaque ligne du tableau des cas d'erreur de l'UC9, et le scénario nominal. */
@@ -42,7 +48,43 @@ class RepondreQuestionUseCaseTest {
         participants.ajouter(JETON, new Participant(ID_PARTICIPANT, ID_SESSION, 0));
         questions.parId.put(ID_QUESTION, Doublures.qcm());
         useCase = new RepondreQuestionUseCase(new IdentificationParticipant(sessions, participants), participants,
-                questions, reponses, diffuseur, journal, Doublures.HORLOGE);
+                questions, reponses, diffuseur, DoublesLancement.GRAINES, journal, Doublures.HORLOGE);
+    }
+
+    private static RepondreQuestionDto relier(Lien... liens) {
+        return new RepondreQuestionDto(CODE, JETON, ID_QUESTION, null, List.of(liens), null);
+    }
+
+    private void questionARelier() {
+        questions.parId.put(ID_QUESTION, new QuestionPointsARelier(ID_QUESTION, "Relie", 20,
+                new Bareme(1000, true, false), List.of(new Paire(61L, "80", "HTTP"), new Paire(62L, "53", "DNS"),
+                new Paire(63L, "22", "SSH"))));
+    }
+
+    @Test
+    void les_liens_designent_les_elements_par_leur_place_et_le_serveur_retrouve_les_paires() {
+        questionARelier();
+        ElementsARelier elements = ElementsARelier.melanger(List.of(61L, 62L, 63L), DoublesLancement.GRAINE);
+
+        useCase.executer(relier(List.of(61L, 62L, 63L).stream()
+                .map(p -> new Lien(elements.idGauche(p), elements.idDroite(p))).toArray(Lien[]::new)));
+
+        assertThat(reponses.enregistrees).singleElement().satisfies(r -> {
+            assertThat(r.pointsCalcules()).isEqualTo(875);
+            assertThat(((ReponseRelier) r).liens()).containsExactlyInAnyOrder(new Lien(61L, 61L), new Lien(62L, 62L),
+                    new Lien(63L, 63L));
+        });
+    }
+
+    @Test
+    void un_element_inconnu_dans_un_lien_est_refuse() {
+        questionARelier();
+
+        assertThatThrownBy(() -> useCase.executer(relier(new Lien(1L, 4L))))
+                .isInstanceOf(ReponseInvalideException.class);
+        assertThatThrownBy(() -> useCase.executer(relier(new Lien(61L, 61L))))
+                .isInstanceOf(ReponseInvalideException.class);
+        assertThat(reponses.enregistrees).isEmpty();
     }
 
     private static RepondreQuestionDto qcm(String jeton, Long idQuestion, Long... propositions) {

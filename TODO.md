@@ -24,8 +24,14 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
 - **UC4 « Choisir le type de question »** : `GET`/`PUT /api/questions/{idQuestion}/contenu`, `POST /api/images`,
   `GET /api/images/{idImage}`, `POST /api/motifs/test` ; copie d'une question verrouillée modifiée ; sans migration.
   Contrat dans [docs/API.md](docs/API.md) §3.3.
+- **Image sur les réponses** (ticket 145, migrations V5 et V6) : `idImage` par proposition de QCM, `idImageGauche` et
+  `idImageDroite` par paire « points à relier » dans le `PUT`, avec leurs images dans le `GET`/`PUT` ; image de chaque
+  proposition dans la répartition des résultats (UC17).
 - **Éditeur E3, pages insérées** : `GET /api/cours/{idCours}/versions/{idVersion}/pages`, `DELETE` et `PATCH`
   `/api/pages/{idPage}` (retirer, déplacer), `GET .../versions/{idVersion}/fichier` (PDF pour PDF.js).
+- **Éditeur E3, supprimer une question** : `DELETE /api/questions/{idQuestion}` archive la question (jamais
+  d'effacement) et retire sa page de la dernière version du cours ; sans migration. Contrat dans
+  [docs/API.md](docs/API.md) §3.3.
 - **UC17 « Consulter les résultats d'une séance »** (feature `resultat`) : `GET /api/cours/{idCours}/sessions`
   (historique des séances terminées) et `GET /api/sessions/{idSession}/resultats` (par question, par participant,
   synthèse, `nbReponsesAExaminer`) ; lecture seule, sans migration. Contrat dans [docs/API.md](docs/API.md) §3.7.
@@ -33,6 +39,10 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
   classement), `idClassement` et `nomClassement` dans la lecture et le déplacement des pages ; classement projeté
   `GET /api/sessions/{idSession}/classement` (feature `classement`, contrat commun UC11/UC12). Sans migration.
   Contrat dans [docs/API.md](docs/API.md) §3.2 et §3.6.
+- **UC10 « Créer un classement et le relier à des quiz »** (feature `classement`) : `GET`/`POST /api/classements`,
+  `GET /api/classements/quiz` (cases à cocher d'E4), `GET`/`PUT`/`DELETE /api/classements/{idClassement}` ;
+  classement simple ou cumulé calculé à la lecture sur les séances closes ; sans migration. Contrat dans
+  [docs/API.md](docs/API.md) §3.6.
 
 ## MUST
 
@@ -49,13 +59,12 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
   `ModeMotif`, `VerificateurMotif`), importé par `quiz`. À déplacer avec l'UC9 et l'UC16. De même,
   `Quiz.verifierPretALancer` (UC7) applique les mêmes règles de complétude que `ContenuQuestion.completude` mais sans
   l'appeler.
-- UC4 : servir l'image d'une question aux étudiants pendant la séance (projeté et téléphones).
 - Classement projeté (UC11, UC12) : diffuser `/topic/sessions/{codeAcces}/classement` après chaque clôture (même
   corps que `GET /api/sessions/{idSession}/classement`, moins de 2 s) et refuser cet abonnement aux jetons de
   participant.
-- UC10 « Créer un classement » : routes `/api/classements` (le dialogue d'insertion de l'UC11 lit
-  `GET /api/classements`). Le classement cumulé (`cumule = true`, somme des quiz reliés) viendra avec elle ; à
-  confirmer avec l'équipe front : comment E6 désigne le classement à cumuler (la page porte `idClassement`).
+- Classement cumulé projeté (UC11, UC12) : `GET /api/sessions/{idSession}/classement` renvoie toujours le classement
+  de la séance (`cumule = false`). À confirmer avec l'équipe front : comment E6 désigne le classement enregistré à
+  projeter (la page porte `idClassement`), puis lire les lignes de l'UC10 (`ClassementCumule`).
 - UC12 : `GET /api/public/sessions/{codeAcces}/classement/moi` (rang de l'étudiant).
 
 ## Essayer l'UC9 sans l'UC7 ni l'UC8 (profil `demo`)

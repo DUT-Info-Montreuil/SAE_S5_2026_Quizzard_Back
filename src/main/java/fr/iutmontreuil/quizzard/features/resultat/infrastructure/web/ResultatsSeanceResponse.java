@@ -31,7 +31,13 @@ record ResultatsSeanceResponse(Long idSession, String titreQuiz, OffsetDateTime 
                             Long tempsMoyenMs, List<RepartitionResponse> repartition) {
     }
 
-    record RepartitionResponse(String cle, String libelle, int nombre) {
+    /** @param image image de la proposition d'un QCM (ticket 145), absente sinon */
+    record RepartitionResponse(String cle, String libelle, int nombre,
+                               @JsonInclude(JsonInclude.Include.NON_NULL) ImageResponse image) {
+    }
+
+    /** @param url route de l'enseignant qui sert le fichier */
+    record ImageResponse(Long idImage, String url, int largeur, int hauteur) {
     }
 
     /** @param identite présente seulement pour un quiz noté */
@@ -54,7 +60,10 @@ record ResultatsSeanceResponse(Long idSession, String titreQuiz, OffsetDateTime 
                 res.questions().stream()
                         .map(q -> new QuestionResponse(q.idQuestion(), q.position(), q.enonce(), q.type(),
                                 q.tauxReussite(), q.tempsMoyenMs(), q.repartition().stream()
-                                .map(c -> new RepartitionResponse(c.cle(), c.libelle(), c.nombre()))
+                                .map(c -> new RepartitionResponse(c.cle(), c.libelle(), c.nombre(),
+                                        c.image() == null ? null : new ImageResponse(c.image().idImage(),
+                                                "/api/images/" + c.image().idImage(), c.image().largeur(),
+                                                c.image().hauteur())))
                                 .toList()))
                         .toList(),
                 res.participants().stream()

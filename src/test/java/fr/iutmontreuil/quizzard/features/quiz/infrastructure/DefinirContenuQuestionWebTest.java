@@ -114,6 +114,30 @@ class DefinirContenuQuestionWebTest {
     }
 
     @Test
+    void une_proposition_peut_avoir_une_image_qui_n_illustre_pas_une_autre_question() throws Exception {
+        definir(4000, "{\"type\": \"QCM\", \"enonce\": \"Q\", \"propositions\": ["
+                + "{\"libelle\": \"\", \"estCorrecte\": true, \"idImage\": 4000}, "
+                + "{\"libelle\": \"Lyon\", \"estCorrecte\": false}]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.propositions[0].libelle").value(""))
+                .andExpect(jsonPath("$.propositions[0].image.idImage").value(4000))
+                .andExpect(jsonPath("$.propositions[1].libelle").value("Lyon"))
+                .andExpect(jsonPath("$.propositions[1].image").doesNotExist())
+                .andExpect(jsonPath("$.propositions[0].image.url").value("/api/images/4000"))
+                .andExpect(jsonPath("$.image").doesNotExist());
+        assertThat(compter("SELECT count(*) FROM proposition WHERE id_image = :id", 4000)).isEqualTo(1);
+
+        // La même image ne peut pas illustrer la question elle-même, ni une autre question.
+        definir(4000, "{\"type\": \"QCM\", \"enonce\": \"Q\", \"idImage\": 4000, \"propositions\": ["
+                + "{\"libelle\": \"Paris\", \"estCorrecte\": true, \"idImage\": 4000}]}")
+                .andExpect(status().isUnprocessableContent());
+        definir(4006, "{\"type\": \"QCM\", \"enonce\": \"Q\", \"propositions\": ["
+                + "{\"libelle\": \"Paris\", \"estCorrecte\": true, \"idImage\": 4000}]}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("IMAGE_DEJA_RATTACHEE"));
+    }
+
+    @Test
     void un_brouillon_est_enregistre_et_la_reponse_dit_ce_qui_manque() throws Exception {
         definir(4000, "{\"type\": \"POINTS_A_RELIER\", \"enonce\": \"\", "
                 + "\"paires\": [{\"elementGauche\": \"TCP\", \"elementDroit\": \"Transport\"}]}")
@@ -220,6 +244,57 @@ class DefinirContenuQuestionWebTest {
         String chemin = jdbc.sql("SELECT chemin_stockage FROM image WHERE id_image = :id").param("id", idImageCopie)
                 .query(String.class).single();
         assertThat(chemin).startsWith("images/").endsWith(".png");
+        assertThat(stockage.resolve(chemin)).exists();
+    }
+
+    @Test
+    void un_element_a_relier_peut_avoir_une_image_qui_n_illustre_pas_une_autre_question() throws Exception {
+        definir(4000, "{\"type\": \"POINTS_A_RELIER\", \"enonce\": \"Reliez\", \"paires\": ["
+                + "{\"elementGauche\": \"\", \"elementDroit\": \"France\", \"idImageGauche\": 4000}, "
+                + "{\"elementGauche\": \"Rome\", \"elementDroit\": \"Italie\"}]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.complete").value(true))
+                .andExpect(jsonPath("$.paires[0].elementGauche").value(""))
+                .andExpect(jsonPath("$.paires[0].imageGauche.idImage").value(4000))
+                .andExpect(jsonPath("$.paires[0].imageGauche.url").value("/api/images/4000"))
+                .andExpect(jsonPath("$.paires[0].imageDroite").doesNotExist())
+                .andExpect(jsonPath("$.paires[1].imageGauche").doesNotExist());
+        assertThat(compter("SELECT count(*) FROM paire WHERE id_image_gauche = :id", 4000)).isEqualTo(1);
+
+        // Renvoyer le même contenu ne change rien ; l'image ne peut pas servir à une autre question.
+        definir(4000, "{\"type\": \"POINTS_A_RELIER\", \"enonce\": \"Reliez\", \"paires\": ["
+                + "{\"elementGauche\": \"\", \"elementDroit\": \"France\", \"idImageGauche\": 4000}, "
+                + "{\"elementGauche\": \"Rome\", \"elementDroit\": \"Italie\"}]}")
+                .andExpect(status().isOk());
+        definir(4006, "{\"type\": \"QCM\", \"enonce\": \"Q\", \"propositions\": ["
+                + "{\"libelle\": \"Paris\", \"estCorrecte\": true, \"idImage\": 4000}]}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("IMAGE_DEJA_RATTACHEE"));
+        definir(4000, "{\"type\": \"POINTS_A_RELIER\", \"enonce\": \"Reliez\", \"idImage\": 4000, \"paires\": ["
+                + "{\"elementGauche\": \"\", \"elementDroit\": \"France\", \"idImageGauche\": 4000}]}")
+                .andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void la_copie_d_une_question_jouee_copie_aussi_une_image_deplacee_d_une_proposition_vers_la_question()
+            throws Exception {
+        jdbc.sql("UPDATE proposition SET id_image = 4000 WHERE id_proposition = 4000").update();
+
+        String reponse = definir(4002, "{\"type\": \"QCM\", \"enonce\": \"Déjà jouée\", \"idImage\": 4000, "
+                + "\"propositions\": [{\"libelle\": \"Paris\", \"estCorrecte\": true}, "
+                + "{\"libelle\": \"Lyon\", \"estCorrecte\": false}]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.idQuestionRemplacee").value(4002))
+                .andExpect(jsonPath("$.propositions[0].image").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        long idImageCopie = ((Number) JsonPath.read(reponse, "$.image.idImage")).longValue();
+
+        // L'ancienne garde son image de proposition ; la copie a la sienne, avec son propre fichier.
+        assertThat(idImageCopie).isNotEqualTo(4000L);
+        assertThat(compter("SELECT count(*) FROM proposition WHERE id_image = :id AND id_question = 4002", 4000))
+                .isEqualTo(1);
+        String chemin = jdbc.sql("SELECT chemin_stockage FROM image WHERE id_image = :id").param("id", idImageCopie)
+                .query(String.class).single();
         assertThat(stockage.resolve(chemin)).exists();
     }
 
