@@ -1,7 +1,9 @@
 package fr.iutmontreuil.quizzard.features.seance.infrastructure.tempsreel;
 
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,8 +49,17 @@ class StompDiffuseurSeance implements DiffuseurSeance {
         this.format = format;
     }
 
-    /** {@code /topic/sessions/{codeAcces}/etat} : même forme que celle lue par le front de l'UC9. */
-    record EtatMessage(String etat, int position, Long idQuestion, OffsetDateTime echeance) {
+    /**
+     * {@code /topic/sessions/{codeAcces}/etat} : même forme que celle lue par le front de l'UC9, plus
+     * {@code prochainPassage} (UC14) : ouverture prévue de la question suivante en passage automatique, ou
+     * {@code null}.
+     */
+    record EtatMessage(String etat, int position, Long idQuestion, OffsetDateTime echeance,
+                       OffsetDateTime prochainPassage) {
+
+        EtatMessage(String etat, int position, Long idQuestion, OffsetDateTime echeance) {
+            this(etat, position, idQuestion, echeance, null);
+        }
     }
 
     /** {@code /user/queue/resultat} : résultat d'une question, pour un seul étudiant. */
@@ -56,8 +67,12 @@ class StompDiffuseurSeance implements DiffuseurSeance {
                            int nombreParticipants, int evolution, boolean repondu, List<String> bonneReponse) {
     }
 
-    /** {@code /topic/sessions/{codeAcces}/ecran} : écran à projeter maintenant. */
-    record EcranMessage(Long idQuestion, int position, String type, int rang, int delaiApresClotureSec) {
+    /**
+     * {@code /topic/sessions/{codeAcces}/ecran} : écran à projeter maintenant, avec ses paramètres réglés par
+     * l'enseignant (UC14 : {@code nbLignes}, {@code afficherPourcentages}).
+     */
+    record EcranMessage(Long idQuestion, int position, String type, int rang, int delaiApresClotureSec,
+                        Map<String, Object> parametres) {
     }
 
     @Override
@@ -83,9 +98,9 @@ class StompDiffuseurSeance implements DiffuseurSeance {
 
     @Override
     public void annoncerCorrection(String codeAcces, CorrectionQuestion correction,
-                                   List<ResultatPersonnel> resultats) {
+                                   List<ResultatPersonnel> resultats, LocalDateTime prochainPassage) {
         EtatMessage etat = new EtatMessage(EtatSession.EN_COURS.name(), correction.position(),
-                correction.idQuestion(), null);
+                correction.idQuestion(), null, format.date(prochainPassage));
         Object message = format.correction(correction);
         apresValidation(() -> {
             diffuser(codeAcces, "etat", etat);
@@ -97,7 +112,7 @@ class StompDiffuseurSeance implements DiffuseurSeance {
     @Override
     public void afficherEcran(String codeAcces, EcranAAfficher ecran) {
         EcranMessage message = new EcranMessage(ecran.idQuestion(), ecran.position(), ecran.ecran().type().name(),
-                ecran.ecran().rang(), ecran.ecran().delaiApresClotureSec());
+                ecran.ecran().rang(), ecran.ecran().delaiApresClotureSec(), ecran.ecran().parametres());
         apresValidation(() -> diffuser(codeAcces, "ecran", message));
     }
 

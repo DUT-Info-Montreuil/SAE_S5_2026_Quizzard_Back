@@ -51,6 +51,13 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
   `GET /api/classements/quiz` (cases à cocher d'E4), `GET`/`PUT`/`DELETE /api/classements/{idClassement}` ;
   classement simple ou cumulé calculé à la lecture sur les séances closes ; sans migration. Contrat dans
   [docs/API.md](docs/API.md) §3.6.
+- **UC14 « Configurer le déroulé du quiz »** : `GET`/`PUT /api/quiz/{idQuiz}/deroule` (mode noté, passage manuel ou
+  automatique, affichage du cours, écrans intermédiaires par question avec leurs paramètres) ; action sensible
+  `mode_quiz_modifie` ; écrans par défaut à la création d'une question (UC3). En séance : passage automatique compté
+  depuis la clôture, `prochainPassage` dans `/etat` et `GET /api/sessions/{idSession}`, `parametres` dans `…/ecran`.
+  Sans migration. Contrat dans [docs/API.md](docs/API.md) §3.3 et §3.4. Reste : le contenu des écrans dans
+  `…/ecran` (bonne réponse, répartition, lignes du classement) prévu par le dossier ; aujourd'hui E5 les compose avec
+  `…/correction` et `…/classement`. Côté front : appeler la route depuis E3, porter les écrans par question.
 
 ## MUST
 

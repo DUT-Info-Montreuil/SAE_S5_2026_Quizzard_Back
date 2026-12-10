@@ -1,5 +1,6 @@
 package fr.iutmontreuil.quizzard.features.seance.application.port;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import fr.iutmontreuil.quizzard.features.seance.application.dto.CorrectionQuestion;
@@ -25,8 +26,14 @@ public interface DiffuseurSeance {
     /** {@code question_demarree} : à tous, sans les bonnes réponses. */
     void annoncerQuestion(String codeAcces, QuestionProjetee question);
 
-    /** {@code question_close} : la correction à tous, et à chaque étudiant son résultat. */
-    void annoncerCorrection(String codeAcces, CorrectionQuestion correction, List<ResultatPersonnel> resultats);
+    /**
+     * {@code question_close} : la correction à tous, et à chaque étudiant son résultat.
+     *
+     * @param prochainPassage ouverture prévue de la question suivante en passage automatique (UC14), ou {@code null}
+     *                        en passage manuel
+     */
+    void annoncerCorrection(String codeAcces, CorrectionQuestion correction, List<ResultatPersonnel> resultats,
+                            LocalDateTime prochainPassage);
 
     /** {@code ecran_intermediaire} : à l'écran projeté. */
     void afficherEcran(String codeAcces, EcranAAfficher ecran);

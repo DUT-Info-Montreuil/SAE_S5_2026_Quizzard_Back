@@ -95,15 +95,27 @@ class QuizTest {
     }
 
     @Test
-    void le_passage_automatique_attend_le_dernier_ecran_puis_le_delai_regle() {
+    void le_passage_automatique_part_le_delai_regle_apres_la_cloture() {
         QuestionDeSeance avecEcrans = qcm(1, 3, new EcranIntermediaire(TypeEcran.CLASSEMENT, 1, 8),
                 new EcranIntermediaire(TypeEcran.BONNE_REPONSE, 0, 0));
+        QuestionDeSeance sansEcran = qcm(2, 5);
+
+        assertThat(quiz(false, true, 15, avecEcrans).attenteAvantSuivante(avecEcrans))
+                .isEqualTo(Duration.ofSeconds(15));
+        assertThat(quiz(false, true, 3, sansEcran).attenteAvantSuivante(sansEcran))
+                .isEqualTo(Duration.ofSeconds(3));
+        assertThat(avecEcrans.ecrans()).extracting(EcranIntermediaire::rang).containsExactly(0, 1);
+    }
+
+    @Test
+    void un_delai_trop_court_pour_le_dernier_ecran_est_allonge_et_sans_delai_on_attend_5_s_apres_lui() {
+        QuestionDeSeance avecEcrans = qcm(1, 3, new EcranIntermediaire(TypeEcran.CLASSEMENT, 1, 8));
 
         assertThat(quiz(false, true, 4, avecEcrans).attenteAvantSuivante(avecEcrans))
-                .isEqualTo(Duration.ofSeconds(12));
+                .as("réglage antérieur à l'UC14 : 3 s laissées au dernier écran")
+                .isEqualTo(Duration.ofSeconds(8 + Quiz.MARGE_DERNIER_ECRAN_SEC));
         assertThat(quiz(false, true, null, avecEcrans).attenteAvantSuivante(avecEcrans))
                 .isEqualTo(Duration.ofSeconds(8 + Quiz.DELAI_PASSAGE_PAR_DEFAUT_SEC));
-        assertThat(avecEcrans.ecrans()).extracting(EcranIntermediaire::rang).containsExactly(0, 1);
     }
 
     private static QuestionDeSeance question(TypeQuestion type, List<PropositionDeSeance> propositions,

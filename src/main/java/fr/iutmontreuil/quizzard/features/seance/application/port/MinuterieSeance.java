@@ -1,6 +1,7 @@
 package fr.iutmontreuil.quizzard.features.seance.application.port;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 import fr.iutmontreuil.quizzard.features.seance.domain.EcranIntermediaire;
 
@@ -19,4 +20,10 @@ public interface MinuterieSeance {
 
     /** Passage automatique à la question qui suit la position donnée. */
     void programmerQuestionSuivante(Long idSession, int position, LocalDateTime moment);
+
+    /**
+     * Passage automatique encore en attente après la question de cette position (UC14), pour le décompte de E5.
+     * Vide en passage manuel, une fois le passage fait, ou après un redémarrage du serveur (tâches en mémoire).
+     */
+    Optional<LocalDateTime> prochainPassage(Long idSession, int position);
 }

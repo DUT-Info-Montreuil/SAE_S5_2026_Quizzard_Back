@@ -335,7 +335,9 @@ l'UC4/UC5 (§3.3). Retirer ou déplacer une page de classement suit les mêmes r
 | `GET` | `/api/cours/{idCours}/quiz` | Ens. | M | **Fait (UC3, dialogue de choix de E3).** Quiz non archivés du cours, avec ou sans page : `[{idQuiz, titre}]`, par création ; `404` `COURS_INTROUVABLE` |
 | `POST` | `/api/cours/{idCours}/quiz` | Ens. | M | Créer un quiz `{titre, estNote, dureeParDefautSec, passageAutomatique, delaiPassageAutoSec, affichageCours}` → `201` |
 | `GET` | `/api/quiz/{idQuiz}` | Ens. | M | Quiz avec ses questions **et** les réponses attendues (vue éditeur E3) + indicateur « prêt à lancer » |
-| `PATCH` | `/api/quiz/{idQuiz}` | Ens. | M | Modifier le quiz (mode noté, durée, déroulé) ; `409` si une séance est en cours |
+| `PATCH` | `/api/quiz/{idQuiz}` | Ens. | M | Modifier le quiz (titre, durée) ; `409` si une séance est en cours. Le déroulé a sa route (UC14) |
+| `GET` | `/api/quiz/{idQuiz}/deroule` | Ens. | S | **Fait (UC14).** Déroulé du quiz et écrans de toutes ses questions, pour remplir E3 (détail ci-dessous) |
+| `PUT` | `/api/quiz/{idQuiz}/deroule` | Ens. | S | **Fait (UC14).** Mode noté, passage, affichage du cours et écrans intermédiaires, en une requête (détail ci-dessous) |
 | `DELETE` | `/api/quiz/{idQuiz}` | Ens. | M | Archiver le quiz → `204` |
 | `POST` | `/api/quiz/{idQuiz}/questions` | Ens. | M | Créer une question (voir exemple ci-dessous) → `201` |
 | `PUT` | `/api/questions/{idQuestion}` | Ens. | M | Remplacer une question ; `409` si verrouillée |
@@ -604,6 +606,70 @@ Le barème reste modifiable entre deux séances, même quand la question est ver
 réponses attendues le sont). La ligne du quiz est verrouillée pendant l'enregistrement (`SELECT … FOR UPDATE`), comme
 pendant le lancement d'une séance : un enregistrement envoyé pendant un lancement attend sa fin, puis reçoit `409`.
 
+**Fait (UC14) : `PUT /api/quiz/{idQuiz}/deroule`**, configurer le déroulé du quiz (écran E3, éléments 14 à 17,
+bouton « Enregistrer »). Enseignant connecté, propriétaire du cours du quiz, jeton CSRF. Les réglages du quiz et les
+écrans des questions modifiées partent en une requête, contrôlée puis enregistrée en tout ou rien :
+
+```json
+{ "estNote": false, "passageAutomatique": true, "delaiPassageAutoSec": 15, "affichageCours": "PROJETE_SEUL",
+  "ecransParQuestion": [
+    { "idQuestion": 12, "ecrans": [
+      { "typeEcran": "BONNE_REPONSE", "rang": 1, "delaiApresClotureSec": 0 },
+      { "typeEcran": "REPARTITION", "rang": 2, "delaiApresClotureSec": 3, "parametres": { "afficherPourcentages": true } },
+      { "typeEcran": "CLASSEMENT", "rang": 3, "delaiApresClotureSec": 8, "parametres": { "nbLignes": 5 } } ] } ] }
+```
+
+| Champ | Contenu *(bornes proposées par le dossier, à valider avec le client)* |
+|---|---|
+| `estNote` | Booléen, obligatoire ; un quiz noté impose la connexion LDAP des étudiants (UC15) |
+| `passageAutomatique` | Booléen, obligatoire ; manuel par défaut |
+| `delaiPassageAutoSec` | Entier de 3 à 60, obligatoire en automatique, absent ou `null` en manuel ; compté depuis la clôture de la question |
+| `affichageCours` | `PROJETE_SEUL` (défaut) ou `AUSSI_ETUDIANTS`, obligatoire (« Points à clarifier », point 8) |
+| `ecransParQuestion` | Facultatif, 50 questions au plus ; une question absente garde ses écrans, une liste `ecrans` vide les retire |
+| `ecrans` | 0 à 3 écrans `BONNE_REPONSE`, `REPARTITION`, `CLASSEMENT`, chacun au plus une fois ; rangs 1, 2, 3 sans trou ; délai après la clôture de 0 à 30 s, strictement croissant avec le rang |
+| `parametres` | Facultatif : `REPARTITION` `{afficherPourcentages}` (booléen, vrai par défaut) ; `CLASSEMENT` `{nbLignes}` (3 à 10, 5 par défaut) ; `BONNE_REPONSE` aucun ; toute autre clé est refusée. Les valeurs par défaut sont enregistrées |
+
+En passage automatique, le délai doit dépasser d'au moins 3 s le dernier écran de **chaque** question du quiz
+(envoyée ou non), pour que cet écran reste visible. Une question créée par l'UC3 reçoit les écrans de la maquette :
+« Bonne réponse » à la clôture et « Répartition » 3 s après.
+
+`200`, le déroulé enregistré et les écrans des questions envoyées ; route idempotente (des écrans inchangés ne sont
+pas réécrits) :
+
+```json
+{ "idQuiz": 7, "estNote": false, "passageAutomatique": true, "delaiPassageAutoSec": 15,
+  "affichageCours": "PROJETE_SEUL",
+  "ecransParQuestion": [ { "idQuestion": 12, "ecrans": [
+    { "typeEcran": "BONNE_REPONSE", "rang": 1, "delaiApresClotureSec": 0, "parametres": {} } ] } ],
+  "modeModifie": false, "modifiable": true }
+```
+
+`modeModifie` vaut `true` si le mode noté a changé : c'est une action sensible, `mode_quiz_modifie` est écrit dans
+`journal_evenement` (cible `idQuiz`, `ancienMode` et `nouveauMode` `NOTE`/`NON_NOTE`). Les autres réglages sont tracés
+dans les logs seulement (`deroule_parametre` : identifiants, passage, affichage, nombre d'écrans par question). Le
+mode est copié dans la séance à son lancement : le changer entre deux séances ne touche pas les séances passées.
+
+**Fait (UC14) : `GET /api/quiz/{idQuiz}/deroule`**, lire le déroulé et les écrans de **toutes** les questions non
+archivées du quiz (par identifiant) à l'ouverture de E3. `200`, même forme que le `PUT` (`modeModifie` faux) ; un
+quiz en séance se lit avec `modifiable: false` (E3 grise les éléments 14 à 17). Lecture seule, ni verrou ni trace.
+Erreurs : `401`, `400` identifiant qui n'est pas un nombre, `404` `QUIZ_INTROUVABLE`.
+
+| Cas (UC14) | Statut | `code` | `error` |
+|---|---|---|---|
+| Pas connecté | `401` | — | Vous devez être connecté. |
+| Champ obligatoire absent, élément de liste nul, plus de 50 questions (`champs.<chemin>`) | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. |
+| JSON illisible, valeur qui n'est pas un booléen ou un entier (`"estNote": "oui"`, `7.5`) | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. |
+| Quiz inexistant, archivé, d'un cours archivé ou d'un autre enseignant | `404` | `QUIZ_INTROUVABLE` | Quiz introuvable : rechargez l'éditeur. |
+| Question absente du quiz ou archivée | `404` | `QUESTION_INTROUVABLE` | Question introuvable : rechargez l'éditeur. |
+| Une séance du quiz est lancée et pas terminée (`PREPAREE` ou `EN_COURS`) | `409` | `QUIZ_EN_SEANCE` | Ce quiz est en cours de séance : réessayez après sa clôture. |
+| Délai de passage hors bornes, absent en automatique ou présent en manuel ; affichage inconnu (`champs.delaiPassageAutoSec`, `champs.affichageCours`) | `422` | `DEROULE_INVALIDE` | Le délai de passage va de 3 à 60 s. |
+| Écran en double, type inconnu, rang ou délai invalide, paramètres invalides, question en double (`champs['ecransParQuestion[0].ecrans[1].delaiApresClotureSec']`…) | `422` | `ECRANS_INVALIDES` | Écrans intermédiaires invalides : vérifiez l'ordre et les délais. |
+| Passage automatique trop court pour un dernier écran (`champs.delaiPassageAutoSec`) | `422` | `DEROULE_INCOHERENT` | Le passage automatique doit laisser 3 s au dernier écran (au moins 11 s). |
+| Base en panne (déroulé inchangé) | `500` | `ERREUR_SERVEUR` | Message générique ; le front affiche « L'enregistrement a échoué, réessayez. » |
+
+La ligne du quiz est verrouillée pendant l'enregistrement (`SELECT … FOR UPDATE`), comme pour le barème et le
+lancement d'une séance : un déroulé ne change jamais pendant qu'une séance démarre.
+
 ### 3.4 Séances, côté enseignant (`seance`) : UC7, UC14
 
 | Méthode | Route | Accès | Prio | Description |
@@ -655,6 +721,9 @@ l'enseignant propriétaire. Les `POST` du déroulement n'ont pas de corps et ren
 
 - `question` a la forme de `GET /api/public/sessions/{codeAcces}/etat` (UC9) : sans aucune réponse attendue.
 - `correction` (même forme que le message `…/correction` ci-dessous) n'est présente qu'une fois la question close.
+- `prochainPassage` (UC14) : en passage automatique, après la clôture, date d'ouverture de la question suivante, pour
+  le décompte de E5. Absent en manuel, pendant une question, et après un redémarrage du serveur (les tâches sont en
+  mémoire) : l'enseignant continue alors avec « Suivant ».
 - Séance terminée : `statut = CLOTUREE`, `dateCloture`, plus de `lienAcces` ni de `qrCode`.
 
 | Cas (UC7) | Statut | `code` | `error` |
@@ -675,17 +744,18 @@ l'enseignant propriétaire. Les `POST` du déroulement n'ont pas de corps et ren
 
 | Événement du dossier | Destination | Contenu |
 |---|---|---|
-| Ouverture, clôture, `session_terminee` | `…/etat` | `{etat, position, idQuestion, echeance}` ; `echeance` nulle quand la question est close ; `etat = CLOTUREE` à la fin |
+| Ouverture, clôture, `session_terminee` | `…/etat` | `{etat, position, idQuestion, echeance, prochainPassage}` ; `echeance` nulle quand la question est close ; `prochainPassage` (UC14) daté à la clôture en passage automatique, nul sinon ; `etat = CLOTUREE` à la fin |
 | `question_demarree` | `…/question` | La question, forme ci-dessus |
 | `question_close` | `…/correction` | `{idQuestion, position, type, bonnesPropositions, paires, reponsesAcceptees, total, repartition}` |
 | `question_close` | `/user/queue/resultat` | `{idQuestion, position, points, scoreTotal, rang, nombreParticipants, evolution, repondu, bonneReponse}` ; `position` : position de la question close (1 pour la première), la même que `GET …/classement/moi` |
-| `ecran_intermediaire` | `…/ecran` | `{idQuestion, position, type, rang, delaiApresClotureSec}`, envoyé à l'heure de l'écran |
+| `ecran_intermediaire` | `…/ecran` | `{idQuestion, position, type, rang, delaiApresClotureSec, parametres}`, envoyé à l'heure de l'écran ; `parametres` réglés par l'UC14 (`nbLignes`, `afficherPourcentages`) |
 
 `…` désigne `/topic/sessions/{codeAcces}`. Correction : `paires` = `[{gauche, droite, libelleGauche,
 libelleDroite}]`, où `gauche` et `droite` sont les `id` des éléments envoyés avec la question (une association par
 paire, dans l'ordre de la colonne de gauche) ; `reponsesAcceptees` = motifs simples seulement ; `repartition` =
 `[{idProposition, nombre}]`. Une question se ferme **seule** à son échéance (horloge du serveur, 250 ms de marge) ;
-avec le passage automatique, la suivante s'ouvre après le dernier écran puis le délai réglé (5 s sans réglage).
+avec le passage automatique (UC14), la suivante s'ouvre `delaiPassageAutoSec` après la clôture (au moins 3 s après le
+dernier écran ; sans délai réglé, 5 s après le dernier écran).
 
 ### 3.5 Séances, côté étudiant (`seance`) : UC8, UC9, UC12, UC15
 
@@ -1079,12 +1149,12 @@ La purge à échéance (3 mois, 12 mois, 6 mois) est une tâche planifiée, sans
 
 | Destination | Abonnés | Contenu | Quand |
 |---|---|---|---|
-| `/topic/sessions/{codeAcces}/etat` | Tous | `{etat, position, idQuestion, echeance}` | Changement d'état, ouverture d'une question |
+| `/topic/sessions/{codeAcces}/etat` | Tous | `{etat, position, idQuestion, echeance, prochainPassage}` | Changement d'état, ouverture et clôture d'une question |
 | `/topic/sessions/{codeAcces}/question` | Tous | Énoncé, propositions **sans** `estCorrecte`, durée, échéance | Ouverture d'une question |
 | `/topic/sessions/{codeAcces}/connectes` | Enseignant | `{nombre}` | Entrée ou départ d'un participant |
 | `/topic/sessions/{codeAcces}/repartition` | Enseignant | **Fait (UC9).** `{idQuestion, total, propositions: [{idProposition, nombre}]}` (`propositions` vide hors QCM) | Après chaque réponse validée (regroupé, au plus 1 envoi toutes les 300 ms) |
 | `/topic/sessions/{codeAcces}/correction` | Tous | Bonnes réponses, répartition finale | Clôture de la question |
-| `/topic/sessions/{codeAcces}/ecran` | Enseignant | Écran intermédiaire à afficher | Après la clôture, selon la configuration |
+| `/topic/sessions/{codeAcces}/ecran` | Enseignant | **Fait (UC7, UC14).** `{idQuestion, position, type, rang, delaiApresClotureSec, parametres}` | Après la clôture, selon la configuration de l'UC14 |
 | `/topic/sessions/{codeAcces}/classement` | Enseignant | **Fait (UC12).** Même corps que `GET /api/sessions/{idSession}/classement` (§3.6) : `{titre, position, cumule, nombreParticipants, lignes: [{rang, pseudonyme, scoreTotal, evolution}]}` ; abonnement refusé aux jetons de participant (`ABONNEMENT_REFUSE`) | Après la clôture de chaque question, séance en cours avec au moins un participant |
 | `/user/queue/reponses` | Un étudiant | `{requestId, idQuestion, horodatageServeur}` | Réponse envoyée par STOMP et enregistrée |
 | `/user/queue/erreurs` | Un étudiant | `{requestId, code, statut, error}` | Message STOMP refusé |

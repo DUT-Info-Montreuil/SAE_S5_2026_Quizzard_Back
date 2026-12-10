@@ -83,8 +83,8 @@ class DoublesLancement {
     }
 
     private VueEnseignant vue() {
-        return new VueEnseignant(suivi, jeton -> URL_FRONT + "/rejoindre/" + jeton.valeur(), qrCodes, images,
-                GRAINES, horloge);
+        return new VueEnseignant(suivi, jeton -> URL_FRONT + "/rejoindre/" + jeton.valeur(), qrCodes, minuterie,
+                images, GRAINES, horloge);
     }
 
     private FinDeQuestion finDeQuestion() {
@@ -265,6 +265,8 @@ class DoublesLancement {
         final List<ResultatPersonnel> resultats = new ArrayList<>();
         final List<EcranAAfficher> ecrans = new ArrayList<>();
         final List<Integer> fins = new ArrayList<>();
+        /** Prochain passage annoncé avec chaque correction ({@code null} en passage manuel). */
+        final List<LocalDateTime> prochainsPassages = new ArrayList<>();
         RuntimeException panne;
 
         @Override
@@ -283,10 +285,11 @@ class DoublesLancement {
 
         @Override
         public void annoncerCorrection(String codeAcces, CorrectionQuestion correction,
-                                       List<ResultatPersonnel> envoyes) {
+                                       List<ResultatPersonnel> envoyes, LocalDateTime prochainPassage) {
             appels.add("correction");
             corrections.add(correction);
             resultats.addAll(envoyes);
+            prochainsPassages.add(prochainPassage);
         }
 
         @Override
@@ -322,6 +325,15 @@ class DoublesLancement {
         @Override
         public void programmerQuestionSuivante(Long idSession, int position, LocalDateTime moment) {
             taches.add(new Tache("passage", idSession, position, moment));
+        }
+
+        @Override
+        public Optional<LocalDateTime> prochainPassage(Long idSession, int position) {
+            return taches.stream()
+                    .filter(t -> t.type().equals("passage") && t.idSession().equals(idSession)
+                            && t.position() == position)
+                    .map(Tache::moment)
+                    .reduce((premiere, derniere) -> derniere);
         }
     }
 

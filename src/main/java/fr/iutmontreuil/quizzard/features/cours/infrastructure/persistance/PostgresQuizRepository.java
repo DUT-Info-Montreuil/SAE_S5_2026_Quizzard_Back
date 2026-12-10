@@ -91,7 +91,24 @@ class PostgresQuizRepository implements QuizRepository {
                     .param("partiels", question.pointsPartiels())
                     .param("idQuiz", quiz.idQuiz())
                     .query(Long.class).single());
+            ajouterEcransParDefaut(question.idQuestion());
         }
         return quiz;
+    }
+
+    /**
+     * Écrans intermédiaires d'une question créée (UC14, maquette de E3) : la bonne réponse à la clôture, la
+     * répartition 3 s après, pourcentages affichés. L'enseignant les change ensuite avec
+     * {@code PUT /api/quiz/{idQuiz}/deroule}.
+     */
+    private void ajouterEcransParDefaut(Long idQuestion) {
+        jdbc.sql("""
+                        INSERT INTO ecran_intermediaire (type_ecran, rang, delai_apres_cloture_sec, parametres,
+                                                         id_question)
+                        VALUES ('BONNE_REPONSE', 1, 0, '{}'::jsonb, :idQuestion),
+                               ('REPARTITION', 2, 3, '{"afficherPourcentages": true}'::jsonb, :idQuestion)
+                        """)
+                .param("idQuestion", idQuestion)
+                .update();
     }
 }

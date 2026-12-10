@@ -22,6 +22,9 @@ import fr.iutmontreuil.quizzard.features.seance.domain.QuestionDeSeance;
 import fr.iutmontreuil.quizzard.features.seance.domain.Quiz;
 import fr.iutmontreuil.quizzard.features.seance.domain.TypeEcran;
 import fr.iutmontreuil.quizzard.features.seance.domain.TypeQuestion;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Lecture du quiz pour la séance, en SQL propre à la feature {@code seance} : les tables appartiennent aux features
@@ -42,10 +45,15 @@ class PostgresQuizDeSeanceRepository implements QuizDeSeanceRepository {
              WHERE q.id_quiz = :idQuiz
             """;
 
-    private final JdbcClient jdbc;
+    private static final TypeReference<Map<String, Object>> OBJET_JSON = new TypeReference<>() {
+    };
 
-    PostgresQuizDeSeanceRepository(JdbcClient jdbc) {
+    private final JdbcClient jdbc;
+    private final JsonMapper json;
+
+    PostgresQuizDeSeanceRepository(JdbcClient jdbc, JsonMapper json) {
         this.jdbc = jdbc;
+        this.json = json;
     }
 
     /** Ligne de la table {@code quiz}, avant la lecture de ses questions. */
@@ -169,10 +177,11 @@ class PostgresQuizDeSeanceRepository implements QuizDeSeanceRepository {
                  WHERE id_question IN (:ids) ORDER BY id_motif
                 """, ids, l -> new MotifDeSeance(l.getString("motif"), "REGEX".equals(l.getString("mode_motif"))));
         Map<Long, List<EcranIntermediaire>> ecrans = parQuestion("""
-                SELECT id_question, type_ecran, rang, delai_apres_cloture_sec FROM ecran_intermediaire
+                SELECT id_question, type_ecran, rang, delai_apres_cloture_sec, parametres::text AS parametres
+                  FROM ecran_intermediaire
                  WHERE id_question IN (:ids) ORDER BY rang, id_ecran
                 """, ids, l -> new EcranIntermediaire(TypeEcran.valueOf(l.getString("type_ecran")), l.getInt("rang"),
-                l.getInt("delai_apres_cloture_sec")));
+                l.getInt("delai_apres_cloture_sec"), parametres(l.getString("parametres"))));
 
         return pages.stream()
                 .map(p -> new QuestionDeSeance(p.idQuestion(), p.type(), p.enonce(), p.dureeSec(), p.pageAffichee(),
@@ -181,6 +190,19 @@ class PostgresQuizDeSeanceRepository implements QuizDeSeanceRepository {
                         motifs.getOrDefault(p.idQuestion(), List.of()),
                         ecrans.getOrDefault(p.idQuestion(), List.of())))
                 .toList();
+    }
+
+    /** Paramètres d'un écran (UC14) ; vides ou illisibles : aucun, l'écran garde ses valeurs par défaut. */
+    private Map<String, Object> parametres(String texte) {
+        if (texte == null) {
+            return Map.of();
+        }
+        try {
+            Map<String, Object> lus = json.readValue(texte, OBJET_JSON);
+            return lus == null ? Map.of() : lus;
+        } catch (JacksonException e) {
+            return Map.of();
+        }
     }
 
     /** Conversion d'une ligne de contenu d'une question. */

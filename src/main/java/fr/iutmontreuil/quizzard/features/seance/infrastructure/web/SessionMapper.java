@@ -35,7 +35,7 @@ class SessionMapper {
                 format.date(seance.dateCloture()), etat.connectes(), seance.aUneQuestionOuverte(),
                 format.question(etat.question()), etat.tempsRestantMs(),
                 etat.reponses() == null ? null : format.repartition(etat.question().idQuestion(), etat.reponses()),
-                format.correction(etat.correction()));
+                format.correction(etat.correction()), format.date(etat.prochainPassage()));
     }
 
     private static String base64(QrCode qrCode) {
