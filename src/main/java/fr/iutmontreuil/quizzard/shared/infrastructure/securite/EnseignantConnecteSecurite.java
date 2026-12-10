@@ -8,6 +8,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 import fr.iutmontreuil.quizzard.shared.application.port.EnseignantConnecte;
+import fr.iutmontreuil.quizzard.shared.domain.ExceptionAccesRefuse;
 import fr.iutmontreuil.quizzard.shared.domain.ExceptionNonAuthentifie;
 
 /**
@@ -37,13 +38,33 @@ class EnseignantConnecteSecurite implements EnseignantConnecte {
         }
     }
 
+    /** Compte connu mais sans le rôle enseignant (un administrateur) : 403, pas 404 (QUIZZARD-152). */
+    static class RoleNonAutoriseException extends ExceptionAccesRefuse {
+        RoleNonAutoriseException() {
+            super("Action non autorisée.");
+        }
+    }
+
+    private record CompteConnecte(Long idEnseignant, String role) {
+    }
+
+    /**
+     * Le rôle est relu en base à chaque appel : il fait foi même si la session porte un rôle périmé, et il est aussi
+     * vérifié avec {@code SECURITE_OUVERTE}, où la chaîne Spring Security laisse tout passer.
+     */
     @Override
     public Long idEnseignant() {
-        return jdbc.sql("SELECT id_enseignant FROM enseignant WHERE identifiant_ldap = :identifiant")
+        CompteConnecte compte = jdbc.sql("""
+                        SELECT id_enseignant, role FROM enseignant WHERE identifiant_ldap = :identifiant
+                        """)
                 .param("identifiant", identifiant())
-                .query(Long.class)
+                .query(CompteConnecte.class)
                 .optional()
                 .orElseThrow(EnseignantNonConnecteException::new);
+        if (!SecurityConfig.ROLE_ENSEIGNANT.equals(compte.role())) {
+            throw new RoleNonAutoriseException();
+        }
+        return compte.idEnseignant();
     }
 
     private String identifiant() {

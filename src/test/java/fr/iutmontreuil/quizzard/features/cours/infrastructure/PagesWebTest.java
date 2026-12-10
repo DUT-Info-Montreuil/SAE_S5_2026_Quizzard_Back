@@ -33,7 +33,7 @@ import fr.iutmontreuil.quizzard.TestcontainersConfiguration;
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 @Sql({"/cours/cours-a-modifier.sql", "/cours/pages-a-modifier.sql"})
-@WithMockUser(username = "enseignant.test")
+@WithMockUser(username = "enseignant.test", roles = "ENSEIGNANT")
 class PagesWebTest {
 
     @Autowired

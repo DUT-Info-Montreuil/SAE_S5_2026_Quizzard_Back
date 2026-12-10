@@ -39,7 +39,7 @@ import fr.iutmontreuil.quizzard.TestcontainersConfiguration;
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 @Sql("/classement/classements-a-gerer.sql")
-@WithMockUser(username = "enseignant.test")
+@WithMockUser(username = "enseignant.test", roles = "ENSEIGNANT")
 class ClassementWebTest {
 
     @Autowired

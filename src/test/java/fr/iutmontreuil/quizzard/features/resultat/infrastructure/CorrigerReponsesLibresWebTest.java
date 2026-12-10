@@ -40,7 +40,7 @@ import fr.iutmontreuil.quizzard.TestcontainersConfiguration;
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 @Sql("/resultat/reponses-a-corriger.sql")
-@WithMockUser(username = "enseignant.test")
+@WithMockUser(username = "enseignant.test", roles = "ENSEIGNANT")
 @ExtendWith(OutputCaptureExtension.class)
 class CorrigerReponsesLibresWebTest {
 
@@ -308,7 +308,7 @@ class CorrigerReponsesLibresWebTest {
     }
 
     @Test
-    @WithMockUser(username = "inconnu")
+    @WithMockUser(username = "inconnu", roles = "ENSEIGNANT")
     void un_utilisateur_qui_n_est_pas_un_enseignant_connu_est_refuse() throws Exception {
         corriger(4000, 4000, VALIDER_ANNUAIRE_REFUSER_LDAP).andExpect(status().isUnauthorized());
     }

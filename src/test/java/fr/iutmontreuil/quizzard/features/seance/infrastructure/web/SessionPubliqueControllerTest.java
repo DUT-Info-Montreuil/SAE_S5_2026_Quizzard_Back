@@ -271,10 +271,11 @@ class SessionPubliqueControllerTest {
     }
 
     @Test
-    void un_corps_illisible_donne_400_au_format_commun() throws Exception {
+    void un_corps_illisible_donne_400_requete_invalide_au_format_commun() throws Exception {
         rejoindre(seance.codeAcces(), "ceci n'est pas du json")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("La requête est mal formée."))
+                .andExpect(jsonPath("$.error").value("Certaines valeurs sont invalides."))
+                .andExpect(jsonPath("$.code").value("REQUETE_INVALIDE"))
                 .andExpect(jsonPath("$.request_id").isNotEmpty());
     }
 

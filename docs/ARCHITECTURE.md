@@ -215,7 +215,7 @@ Principes :
 | Session | Session HTTP côté serveur, cookie `HttpOnly`, `Secure`, `SameSite`, expiration après inactivité. |
 | CSRF | Actif pour les routes authentifiées (jeton lu par le front React). Désactivé seulement avec `SECURITE_OUVERTE=true`. |
 | Étudiants | Sans compte : jeton de participant propre à la session, invalidé à la clôture. Quiz noté : authentification LDAP, rôle étudiant exigé. Les routes `/api/public/**` sont ouvertes et exemptées de CSRF (ni cookie ni session) ; la poignée de main `/ws` est publique, et le contrôle du jeton à la connexion STOMP arrive avec l'UC9. |
-| Contrôle d'accès | Chaque cours, quiz, classement et séance n'est accessible qu'à son enseignant propriétaire (vérifié dans le cas d'usage, pas seulement dans le contrôleur). |
+| Contrôle d'accès | Rôle vérifié pour toutes les routes `/api` non publiques : `/api/admin/**` exige `ADMINISTRATEUR`, `/api/auth/**` tout compte connecté, les autres `ENSEIGNANT` ; un rôle non autorisé reçoit `403` (chaîne Spring Security, puis rôle relu en base par `EnseignantConnecte`, ce qui couvre aussi `SECURITE_OUVERTE`). Chaque cours, quiz, classement et séance n'est accessible qu'à son enseignant propriétaire (vérifié dans le cas d'usage, pas seulement dans le contrôleur). |
 | CORS | Seule l'origine `FRONT_URL` est autorisée, cookies compris. |
 | Abus | Limitation des tentatives de connexion et du nombre de connexions par appareil. |
 | Fichiers | Type et taille contrôlés, stockage hors de l'espace public, PDF servi seulement par une route protégée. |

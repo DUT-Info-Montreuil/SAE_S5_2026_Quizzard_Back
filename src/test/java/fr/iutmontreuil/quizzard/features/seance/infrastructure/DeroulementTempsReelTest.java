@@ -134,13 +134,13 @@ class DeroulementTempsReelTest {
 
     private String lancer() throws Exception {
         return mvc.perform(post("/api/quiz/{id}/sessions", quiz.idQuiz())
-                        .with(user(quiz.enseignant().identifiant())))
+                        .with(user(quiz.enseignant().identifiant()).roles("ENSEIGNANT")))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
     }
 
     private void commander(int idSession, String commande) throws Exception {
-        mvc.perform(post("/api/sessions/{id}/" + commande, idSession).with(user(quiz.enseignant().identifiant())))
+        mvc.perform(post("/api/sessions/{id}/" + commande, idSession).with(user(quiz.enseignant().identifiant()).roles("ENSEIGNANT")))
                 .andExpect(status().isOk());
     }
 }

@@ -34,7 +34,7 @@ import fr.iutmontreuil.quizzard.TestcontainersConfiguration;
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 @Sql("/resultat/resultats-seance.sql")
-@WithMockUser(username = "enseignant.test")
+@WithMockUser(username = "enseignant.test", roles = "ENSEIGNANT")
 @ExtendWith(OutputCaptureExtension.class)
 class ConsulterResultatsSeanceWebTest {
 

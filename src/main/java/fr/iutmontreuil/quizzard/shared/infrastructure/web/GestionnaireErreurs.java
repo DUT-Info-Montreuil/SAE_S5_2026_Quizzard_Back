@@ -23,8 +23,6 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.WebRequest;
-import org.springframework.web.method.HandlerMethod;
-import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import fr.iutmontreuil.quizzard.shared.domain.ExceptionAccesRefuse;
@@ -106,18 +104,15 @@ public class GestionnaireErreurs extends ResponseEntityExceptionHandler {
     }
 
     /**
-     * Corps illisible ou valeur du mauvais type : 400 sans code ({@link #handleExceptionInternal}), sauf sur une route
-     * marquée {@link CorpsIllisibleEnRequeteInvalide}, qui reçoit 400 REQUETE_INVALIDE comme un DTO invalide.
+     * Corps illisible ou valeur du mauvais type ({@code "oui"} pour un booléen, {@code 12.5} pour un entier, valeur
+     * d'énumération inconnue) : 400 REQUETE_INVALIDE « Certaines valeurs sont invalides. », comme un DTO invalide,
+     * sur toutes les routes (QUIZZARD-140). Jackson lève alors une erreur de désérialisation, que Spring enveloppe
+     * dans {@link HttpMessageNotReadableException}.
      */
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException e,
                                                                   HttpHeaders entetes, HttpStatusCode statut,
                                                                   WebRequest requete) {
-        if (!(requete.getAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE,
-                RequestAttributes.SCOPE_REQUEST) instanceof HandlerMethod methode)
-                || !methode.hasMethodAnnotation(CorpsIllisibleEnRequeteInvalide.class)) {
-            return super.handleHttpMessageNotReadable(e, entetes, statut, requete);
-        }
         ranger(requete, e, "corps illisible");
         return reponse(HttpStatus.BAD_REQUEST,
                 ReponseErreur.de("Certaines valeurs sont invalides.", null, CODE_REQUETE_INVALIDE));

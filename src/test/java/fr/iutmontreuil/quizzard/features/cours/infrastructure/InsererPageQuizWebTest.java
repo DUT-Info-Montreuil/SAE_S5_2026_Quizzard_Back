@@ -32,7 +32,7 @@ import fr.iutmontreuil.quizzard.TestcontainersConfiguration;
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 @Sql("/cours/cours-a-modifier.sql")
-@WithMockUser(username = "enseignant.test")
+@WithMockUser(username = "enseignant.test", roles = "ENSEIGNANT")
 class InsererPageQuizWebTest {
 
     @Autowired
@@ -183,7 +183,7 @@ class InsererPageQuizWebTest {
     }
 
     @Test
-    @WithMockUser(username = "inconnu")
+    @WithMockUser(username = "inconnu", roles = "ENSEIGNANT")
     void un_utilisateur_qui_n_est_pas_un_enseignant_connu_est_refuse() throws Exception {
         inserer(2000, "{\"idVersion\": 2001, \"numeroPage\": 1, \"ordre\": 0}")
                 .andExpect(status().isUnauthorized());

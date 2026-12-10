@@ -169,7 +169,7 @@ class LancementWebTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("Vous devez être connecté."));
         mvc.perform(post("/api/quiz/{id}/sessions", quiz.idQuiz())
-                        .with(user(quiz.enseignant().identifiant())))
+                        .with(user(quiz.enseignant().identifiant()).roles("ENSEIGNANT")))
                 .andExpect(status().isForbidden());
 
         assertThat(nombreDeSeances(quiz)).isZero();
@@ -226,13 +226,13 @@ class LancementWebTest {
                 .andExpect(jsonPath("$.error").value("Une session est déjà ouverte pour le cours « Réseaux ». "
                         + "La reprendre ou la terminer ?"));
 
-        mvc.perform(get("/api/sessions/ouverte").with(user(quiz.enseignant().identifiant())))
+        mvc.perform(get("/api/sessions/ouverte").with(user(quiz.enseignant().identifiant()).roles("ENSEIGNANT")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.idSession").value(idSession));
         assertThat(nombreDeSeances(quiz)).isEqualTo(1);
 
         mvc.perform(post("/api/sessions/{id}/cloture", idSession).with(csrf())
-                .with(user(quiz.enseignant().identifiant()))).andExpect(status().isOk());
+                .with(user(quiz.enseignant().identifiant()).roles("ENSEIGNANT"))).andExpect(status().isOk());
         lancer(quiz).andExpect(status().isCreated());
     }
 
@@ -280,7 +280,7 @@ class LancementWebTest {
 
     @Test
     void un_identifiant_de_quiz_mal_forme_repond_400() throws Exception {
-        mvc.perform(post("/api/quiz/abc/sessions").with(csrf()).with(user(quiz.enseignant().identifiant())))
+        mvc.perform(post("/api/quiz/abc/sessions").with(csrf()).with(user(quiz.enseignant().identifiant()).roles("ENSEIGNANT")))
                 .andExpect(status().isBadRequest());
     }
 
@@ -293,7 +293,7 @@ class LancementWebTest {
     }
 
     private static MockHttpServletRequestBuilder requete(Enseignant enseignant, Long idQuiz) {
-        return post("/api/quiz/{id}/sessions", idQuiz).with(csrf()).with(user(enseignant.identifiant()));
+        return post("/api/quiz/{id}/sessions", idQuiz).with(csrf()).with(user(enseignant.identifiant()).roles("ENSEIGNANT"));
     }
 
     private int nombreDeSeances(QuizDeTest cible) {

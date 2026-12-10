@@ -173,19 +173,19 @@ class DeroulementWebTest {
         int id = lancer();
         Enseignant autre = fixtures.creerEnseignant();
 
-        mvc.perform(get("/api/sessions/{id}", id).with(user(autre.identifiant())))
+        mvc.perform(get("/api/sessions/{id}", id).with(user(autre.identifiant()).roles("ENSEIGNANT")))
                 .andExpect(status().isForbidden());
         for (String commande : new String[] {"questions/suivante", "questions/courante/cloture", "cloture"}) {
-            mvc.perform(post("/api/sessions/{id}/" + commande, id).with(csrf()).with(user(autre.identifiant())))
+            mvc.perform(post("/api/sessions/{id}/" + commande, id).with(csrf()).with(user(autre.identifiant()).roles("ENSEIGNANT")))
                     .andExpect(status().isForbidden());
         }
         mvc.perform(get("/api/sessions/{id}", id)).andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/sessions/{id}/cloture", id).with(user(quiz.enseignant().identifiant())))
+        mvc.perform(post("/api/sessions/{id}/cloture", id).with(user(quiz.enseignant().identifiant()).roles("ENSEIGNANT")))
                 .andExpect(status().isForbidden());
-        mvc.perform(get("/api/sessions/ouverte").with(user(autre.identifiant())))
+        mvc.perform(get("/api/sessions/ouverte").with(user(autre.identifiant()).roles("ENSEIGNANT")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").value("Aucune séance n'est ouverte."));
-        mvc.perform(get("/api/sessions/{id}", 987_654).with(user(autre.identifiant())))
+        mvc.perform(get("/api/sessions/{id}", 987_654).with(user(autre.identifiant()).roles("ENSEIGNANT")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("SEANCE_INTROUVABLE"));
         assertThat(ligne(id)).containsEntry("etat", "PREPAREE");
@@ -252,19 +252,19 @@ class DeroulementWebTest {
 
     private int lancer() throws Exception {
         String corps = mvc.perform(post("/api/quiz/{id}/sessions", quiz.idQuiz()).with(csrf())
-                        .with(user(quiz.enseignant().identifiant())))
+                        .with(user(quiz.enseignant().identifiant()).roles("ENSEIGNANT")))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.read(corps, "$.idSession");
     }
 
     private ResultActions consulter(int idSession) throws Exception {
-        return mvc.perform(get("/api/sessions/{id}", idSession).with(user(quiz.enseignant().identifiant())));
+        return mvc.perform(get("/api/sessions/{id}", idSession).with(user(quiz.enseignant().identifiant()).roles("ENSEIGNANT")));
     }
 
     private ResultActions commander(int idSession, String commande) throws Exception {
         return mvc.perform(post("/api/sessions/{id}/" + commande, idSession).with(csrf())
-                .with(user(quiz.enseignant().identifiant())));
+                .with(user(quiz.enseignant().identifiant()).roles("ENSEIGNANT")));
     }
 
     private Map<String, Object> ligne(int idSession) {

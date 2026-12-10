@@ -144,7 +144,7 @@ class ImportCoursWebTest {
         mvc.perform(requete("Réseaux", PdfDeTest.pages(1)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("Vous devez être connecté."));
-        mvc.perform(requete("Réseaux", PdfDeTest.pages(1)).with(user(enseignant.identifiant())))
+        mvc.perform(requete("Réseaux", PdfDeTest.pages(1)).with(user(enseignant.identifiant()).roles("ENSEIGNANT")))
                 .andExpect(status().isForbidden());
 
         rienNAEteCree();
@@ -153,13 +153,13 @@ class ImportCoursWebTest {
     @Test
     void une_requete_sans_fichier_ou_mal_formee_est_refusee() throws Exception {
         mvc.perform(multipart("/api/cours").param("titre", "Réseaux")
-                        .with(csrf()).with(user(enseignant.identifiant())))
+                        .with(csrf()).with(user(enseignant.identifiant()).roles("ENSEIGNANT")))
                 .andExpect(status().isBadRequest());
         mvc.perform(post("/api/cours").contentType(MediaType.APPLICATION_JSON).content("{}")
-                        .with(csrf()).with(user(enseignant.identifiant())))
+                        .with(csrf()).with(user(enseignant.identifiant()).roles("ENSEIGNANT")))
                 .andExpect(status().isUnsupportedMediaType());
         mvc.perform(requete("Réseaux", PdfDeTest.pages(1)).param("confirmerDoublon", "peut-être")
-                        .with(csrf()).with(user(enseignant.identifiant())))
+                        .with(csrf()).with(user(enseignant.identifiant()).roles("ENSEIGNANT")))
                 .andExpect(status().isBadRequest());
 
         rienNAEteCree();
@@ -232,7 +232,7 @@ class ImportCoursWebTest {
         assertThat(fichiersStockes()).hasSize(1);
 
         mvc.perform(requete("Autre titre", pdf).param("confirmerDoublon", "true")
-                        .with(csrf()).with(user(enseignant.identifiant())))
+                        .with(csrf()).with(user(enseignant.identifiant()).roles("ENSEIGNANT")))
                 .andExpect(status().isCreated());
         assertThat(fixtures.nombreDeCours(enseignant)).isEqualTo(2);
         assertThat(fichiersStockes()).hasSize(2);
@@ -275,7 +275,7 @@ class ImportCoursWebTest {
         if (titre != null) {
             requete.param("titre", titre);
         }
-        return mvc.perform(requete.with(csrf()).with(user(auteur.identifiant())));
+        return mvc.perform(requete.with(csrf()).with(user(auteur.identifiant()).roles("ENSEIGNANT")));
     }
 
     private static MockMultipartHttpServletRequestBuilder requete(String titre, byte[] contenu) {
