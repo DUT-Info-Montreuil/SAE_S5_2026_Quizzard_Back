@@ -213,14 +213,16 @@ Règles :
 
 | Mode | Étapes | Règles |
 |---|---|---|
-| Non noté | Lien ou QR code → pseudonyme → entrer | Pseudonyme 2 à 20 caractères, unique dans la séance (un autre est proposé en cas de doublon) ; aucun compte. |
+| Non noté | Lien ou QR code → pseudonyme → entrer | Pseudonyme de 2 à 20 lettres ou chiffres (au moins une lettre), unique dans la séance (un autre est proposé en cas de doublon) ; aucun compte. |
 | Noté | Lien ou QR code → identifiant + mot de passe IUT → entrer | Rôle étudiant exigé ; un pseudonyme d'affichage est proposé ; une nouvelle connexion du même compte remplace la précédente. |
 | Noté, annuaire indisponible | L'enseignant autorise l'entrée « identité non vérifiée » | Nom et identifiant saisis, `identite_verifiee = false`, signalés dans les résultats et l'export. |
 
-- Pseudonyme : nettoyé avant tout contrôle (normalisation Unicode NFC, suites d'espaces réduites à une, espaces de
-  début et de fin retirés), puis 2 à 20 caractères sans caractère de contrôle. L'unicité se compare à l'identique,
-  comme la contrainte `uq_participant_pseudonyme` : `Alice` et `alice` sont deux pseudonymes **(à valider)**. Le
-  pseudonyme proposé ajoute 2, 3, 4… à la fin (`Alice2`) en restant à 20 caractères.
+- Pseudonyme : nettoyé avant tout contrôle (normalisation Unicode NFC, espaces de début et de fin retirés), puis 2 à
+  20 caractères, uniquement des lettres (accents compris, `\p{L}`) et des chiffres, dont au moins une lettre : ni
+  espace, ni tiret, ni ponctuation, ni emoji (ticket 82, même règle dans le front). L'unicité se compare à
+  l'identique, comme la contrainte `uq_participant_pseudonyme` : `Alice` et `alice` sont deux pseudonymes
+  **(à valider)**. Le pseudonyme proposé ajoute 2, 3, 4… à la fin (`Alice2`) en restant à 20 caractères ; si la
+  racine raccourcie ne garde plus de lettre, elle est prise à la fin du pseudonyme.
 - Jeton de participant : 32 octets tirés par `SecureRandom`, encodés en Base64url (43 caractères) ; seule son
   empreinte SHA-256 (64 caractères hexadécimaux minuscules) est stockée dans `participant.jeton_reconnexion`.
 - Entrée tout ou rien : le participant est enregistré dans une transaction, l'écriture est forcée, et le nombre de

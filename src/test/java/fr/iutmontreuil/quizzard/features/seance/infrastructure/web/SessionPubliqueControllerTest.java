@@ -46,7 +46,8 @@ import fr.iutmontreuil.quizzard.features.seance.domain.JetonParticipant;
 @ExtendWith(OutputCaptureExtension.class)
 class SessionPubliqueControllerTest {
 
-    private static final String MESSAGE_PSEUDONYME = "Ton pseudonyme doit faire de 2 à 20 caractères.";
+    private static final String MESSAGE_PSEUDONYME =
+            "Ton pseudonyme doit faire de 2 à 20 lettres ou chiffres, sans espace ni caractère spécial.";
 
     @Autowired
     MockMvc mvc;
@@ -263,11 +264,24 @@ class SessionPubliqueControllerTest {
         assertThat(nombreDeParticipants()).isZero();
     }
 
-    @Test
-    void un_pseudonyme_avec_un_caractere_de_controle_donne_422() throws Exception {
-        rejoindre(seance.codeAcces(), "{\"pseudonyme\":\"Al\\u0000ice\"}")
-                .andExpect(status().isUnprocessableContent())
+    @ParameterizedTest
+    @ValueSource(strings = {"12345", "Le petit", "Jean-Paul", "Al_ice", "Alice!", "Al\\u0000ice", "😀😀"})
+    void un_pseudonyme_sans_lettre_ou_avec_un_caractere_non_permis_donne_400_requete_invalide(String pseudonyme)
+            throws Exception {
+        rejoindreAvec(pseudonyme)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("REQUETE_INVALIDE"))
                 .andExpect(jsonPath("$.champs.pseudonyme").value(MESSAGE_PSEUDONYME));
+
+        assertThat(nombreDeParticipants()).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Zoé", "Léa2", "  Alice  ", "R2D2"})
+    void un_pseudonyme_de_lettres_et_de_chiffres_est_accepte(String pseudonyme) throws Exception {
+        rejoindreAvec(pseudonyme)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.pseudonyme").value(pseudonyme.strip()));
     }
 
     @Test

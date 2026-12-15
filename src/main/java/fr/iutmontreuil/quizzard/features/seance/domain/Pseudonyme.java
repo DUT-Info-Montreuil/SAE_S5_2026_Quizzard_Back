@@ -2,13 +2,15 @@ package fr.iutmontreuil.quizzard.features.seance.domain;
 
 import java.text.Normalizer;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Pseudonyme d'un participant (objet de valeur). Un pseudonyme existant est toujours valide : il est nettoyé,
- * fait de 2 à 20 caractères et ne contient aucun caractère de contrôle.
+ * fait de 2 à 20 caractères, ne contient que des lettres (accents compris) et des chiffres, et au moins une lettre.
+ * « 12345 », « Le petit » et « Jean-Paul » sont donc refusés.
  * <p>
- * Nettoyage ({@link #de(String)}), dans cet ordre : normalisation Unicode NFC, suites d'espaces réduites à un seul,
- * espaces de début et de fin retirés. La longueur compte des caractères Unicode (un emoji vaut 1), comme
+ * Nettoyage ({@link #de(String)}), dans cet ordre : normalisation Unicode NFC, espaces de début et de fin retirés.
+ * Une espace à l'intérieur reste et fait refuser le pseudonyme. La longueur compte des caractères Unicode, comme
  * {@code VARCHAR(20)} dans PostgreSQL. L'unicité se compare à l'identique : « Alice » et « alice » sont deux
  * pseudonymes (règle à valider avec le client, docs/DESIGN.md §4).
  * <p>
@@ -20,8 +22,12 @@ public record Pseudonyme(String valeur) {
     public static final int LONGUEUR_MIN = 2;
     public static final int LONGUEUR_MAX = 20;
 
+    /** Lettres de toutes les langues (et leurs accents combinants) et chiffres ; rien d'autre. */
+    private static final Pattern CARACTERES_PERMIS = Pattern.compile("[\\p{L}\\p{M}\\p{Nd}]++");
+    private static final Pattern UNE_LETTRE = Pattern.compile("\\p{L}");
+
     public Pseudonyme {
-        if (valeur == null || !nettoyer(valeur).equals(valeur) || longueurInvalide(valeur) || contientControle(valeur)) {
+        if (valeur == null || !nettoyer(valeur).equals(valeur) || longueurInvalide(valeur) || !composeBien(valeur)) {
             throw new PseudonymeInvalideException();
         }
     }
@@ -29,8 +35,8 @@ public record Pseudonyme(String valeur) {
     /**
      * Nettoie le texte saisi puis vérifie qu'il forme un pseudonyme valide.
      *
-     * @throws PseudonymeInvalideException si le texte est absent, contient un caractère de contrôle ou ne fait
-     *                                     pas 2 à 20 caractères une fois nettoyé
+     * @throws PseudonymeInvalideException si le texte est absent, ne fait pas 2 à 20 caractères une fois nettoyé,
+     *                                     contient autre chose que des lettres et des chiffres, ou aucune lettre
      */
     public static Pseudonyme de(String texte) {
         if (texte == null) {
@@ -41,7 +47,8 @@ public record Pseudonyme(String valeur) {
 
     /**
      * Premier pseudonyme libre obtenu en ajoutant 2, 3, 4… à la fin de celui-ci, en raccourcissant la racine
-     * pour rester à 20 caractères : « Alice » donne « Alice2 ».
+     * pour rester à 20 caractères : « Alice » donne « Alice2 ». Si le raccourcissement retire toutes les lettres
+     * (lettre seulement en fin de pseudonyme), la racine est prise à la fin du pseudonyme plutôt qu'au début.
      *
      * @param pris les pseudonymes déjà utilisés dans la séance (300 au plus)
      */
@@ -50,7 +57,10 @@ public record Pseudonyme(String valeur) {
         for (int rang = 2; ; rang++) {
             String suffixe = Integer.toString(rang);
             int longueurRacine = Math.min(longueur, LONGUEUR_MAX - suffixe.length());
-            String racine = valeur.substring(0, valeur.offsetByCodePoints(0, longueurRacine)).stripTrailing();
+            String racine = valeur.substring(0, valeur.offsetByCodePoints(0, longueurRacine));
+            if (!UNE_LETTRE.matcher(racine).find()) {
+                racine = valeur.substring(valeur.offsetByCodePoints(valeur.length(), -longueurRacine));
+            }
             String candidat = racine + suffixe;
             if (!pris.contains(candidat)) {
                 return new Pseudonyme(candidat);
@@ -59,9 +69,21 @@ public record Pseudonyme(String valeur) {
     }
 
     private static String nettoyer(String texte) {
-        return Normalizer.normalize(texte, Normalizer.Form.NFC)
-                .replaceAll("\\p{Zs}+", " ")
-                .strip();
+        String normalise = Normalizer.normalize(texte, Normalizer.Form.NFC);
+        int debut = 0;
+        int fin = normalise.length();
+        while (debut < fin && estEspace(normalise.codePointAt(debut))) {
+            debut += Character.charCount(normalise.codePointAt(debut));
+        }
+        while (fin > debut && estEspace(normalise.codePointBefore(fin))) {
+            fin -= Character.charCount(normalise.codePointBefore(fin));
+        }
+        return normalise.substring(debut, fin);
+    }
+
+    /** Espace ordinaire, insécable ou autre séparateur d'espace, tabulation, retour à la ligne. */
+    private static boolean estEspace(int point) {
+        return Character.isWhitespace(point) || Character.getType(point) == Character.SPACE_SEPARATOR;
     }
 
     private static boolean longueurInvalide(String texte) {
@@ -69,8 +91,8 @@ public record Pseudonyme(String valeur) {
         return longueur < LONGUEUR_MIN || longueur > LONGUEUR_MAX;
     }
 
-    private static boolean contientControle(String texte) {
-        return texte.codePoints().anyMatch(point -> Character.getType(point) == Character.CONTROL);
+    private static boolean composeBien(String texte) {
+        return CARACTERES_PERMIS.matcher(texte).matches() && UNE_LETTRE.matcher(texte).find();
     }
 
     @Override
