@@ -10,7 +10,7 @@
     </parent>
     <groupId>fr.iutmontreuil</groupId>
     <artifactId>SAE_S5_2026_Quizzard_Back</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>1.0.0</version>
     <name>SAE_S5_2026_Quizzard_Back</name>
     <description>SAE_S5_2026_Quizzard_Back</description>
     <url/>
@@ -79,6 +79,13 @@
             <groupId>com.twelvemonkeys.imageio</groupId>
             <artifactId>imageio-webp</artifactId>
             <version>3.12.0</version>
+        </dependency>
+
+        <!-- Documentation Swagger/OpenAPI générée depuis le code (docs/API.md §5) ; Swagger UI servie par l'application. -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>3.2.0</version>
         </dependency>
 
         <dependency>
