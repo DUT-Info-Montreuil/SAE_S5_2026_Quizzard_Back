@@ -1,0 +1,65 @@
+# Sonde de disponibilité de la réf dev, exécutée depuis l'extérieur (serveurs de GitHub), toutes les 15 minutes.
+# Vérifie : la réf répond, le back est « UP » (donc la base aussi), le certificat HTTPS n'expire pas dans
+# moins de 14 jours. En cas d'échec : e-mail de GitHub (à la personne qui a modifié ce fichier en dernier)
+# + message sur Discord si le secret DISCORD_WEBHOOK existe.
+#
+# Secret à créer : REF_DOMAIN (ex. quizzard-ref.exemple.fr). Facultatif : DISCORD_WEBHOOK.
+# Limites : GitHub peut retarder une exécution planifiée de quelques minutes, et désactive les workflows
+# planifiés d'un dépôt public après 60 jours sans activité (les réactiver dans l'onglet Actions).
+name: Sonde réf dev
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      REF_DOMAIN: ${{ secrets.REF_DOMAIN }}
+    steps:
+      - name: Santé de l'application
+        run: |
+          # 3 essais espacés de 20 s : on ne lève pas d'alerte pour une coupure de quelques secondes
+          # (un déploiement redémarre le back)
+          for essai in 1 2 3; do
+            if REPONSE=$(curl -fsS --max-time 15 "https://${REF_DOMAIN}/actuator/health") \
+               && echo "$REPONSE" | grep -q '"UP"'; then
+              echo "OK : $REPONSE"
+              exit 0
+            fi
+            echo "Essai $essai en échec : ${REPONSE:-pas de réponse}"
+            sleep 20
+          done
+          echo "::error::La réf dev ne répond pas UP sur /actuator/health"
+          exit 1
+
+      - name: Validité du certificat HTTPS
+        run: |
+          FIN=$(echo | openssl s_client -servername "$REF_DOMAIN" -connect "${REF_DOMAIN}:443" 2> /dev/null \
+                | openssl x509 -noout -enddate | cut -d= -f2)
+          JOURS=$(( ( $(date -d "$FIN" +%s) - $(date +%s) ) / 86400 ))
+          echo "Certificat valide encore ${JOURS} jours (jusqu'au ${FIN})"
+          if (( JOURS < 14 )); then
+            echo "::error::Certificat HTTPS proche de l'expiration (${JOURS} jours) : vérifier les logs de Caddy"
+            exit 1
+          fi
+
+      - name: Alerte Discord
+        if: failure()
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          LIEN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [[ -z "$DISCORD_WEBHOOK" ]]; then
+            echo "Pas de DISCORD_WEBHOOK : seul l'e-mail de GitHub est envoyé"
+            exit 0
+          fi
+          curl -fsS -H "Content-Type: application/json" \
+            -d "{\"content\": \"🔴 Réf dev Quizzard en panne (https://${REF_DOMAIN}). Détail : ${LIEN}\"}" \
+            "$DISCORD_WEBHOOK"

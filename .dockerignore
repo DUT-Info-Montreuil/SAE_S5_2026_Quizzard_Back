@@ -1,0 +1,7 @@
+.git
+.idea
+target
+stockage
+.env
+deploy
+docs

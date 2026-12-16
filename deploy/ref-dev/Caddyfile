@@ -1,0 +1,21 @@
+# Entrée publique de la réf dev : HTTPS automatique (Let's Encrypt) + mot de passe commun à l'équipe.
+# Les valeurs viennent du .env (REF_DOMAIN, REF_AUTH_USER, REF_AUTH_HASH).
+{$REF_DOMAIN} {
+	encode zstd gzip
+
+	# Sonde de santé, seule route sans mot de passe : la sonde externe (workflow sonde-ref.yml) doit pouvoir
+	# l'appeler. Sans authentification, Spring Boot n'y renvoie que {"status":"UP"} ou "DOWN", aucun détail.
+	handle /actuator/health {
+		reverse_proxy front:80
+	}
+
+	# Tout le reste est protégé : c'est un environnement de test, pas un service public.
+	# Le navigateur demande le mot de passe une fois, puis le renvoie aussi pour /api et /ws.
+	handle {
+		basic_auth {
+			{$REF_AUTH_USER} {$REF_AUTH_HASH}
+		}
+		# Caddy gère WebSocket (/ws) sans configuration particulière
+		reverse_proxy front:80
+	}
+}

@@ -1,0 +1,90 @@
+# Environnement de référence DEV de Quizzard (cours S05.R5.08 « Gestion du versionning »).
+# Installé sur le VPS dans /opt/quizzard-ref/ ; piloté uniquement par deploy.sh.
+# Le front et le back sont deux composants livrés séparément (deux dépôts) : chacun a sa version.
+#
+# Seul Caddy est exposé (80/443) : certificat HTTPS automatique + mot de passe d'accès à toute la réf.
+# front, back et postgres ne publient aucun port : injoignables depuis Internet.
+
+name: quizzard-ref
+
+# Rotation des logs : 5 fichiers de 10 Mo au plus par conteneur (50 Mo).
+# Sans ça, Docker garde tout et un test de charge peut remplir le disque du VPS.
+x-logs: &logs
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+services:
+  caddy:
+    <<: *logs
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      REF_DOMAIN: ${REF_DOMAIN}
+      REF_AUTH_USER: ${REF_AUTH_USER}
+      REF_AUTH_HASH: ${REF_AUTH_HASH}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-donnees:/data
+      - caddy-config:/config
+    depends_on:
+      - front
+
+  postgres:
+    <<: *logs
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      # PostgreSQL 18 : le volume se monte sur /var/lib/postgresql (comme le compose.yaml du dépôt)
+      - donnees:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  back:
+    <<: *logs
+    image: ghcr.io/dut-info-montreuil/quizzard-back:${BACK_VERSION}
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${DB_NAME}
+      SPRING_DATASOURCE_USERNAME: ${DB_USER}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      # Pas de spring-boot-docker-compose dans un conteneur : la base est fournie par ce fichier
+      SPRING_DOCKER_COMPOSE_ENABLED: "false"
+      # Origine EXACTE du navigateur : sert au CORS et au contrôle d'origine de /ws
+      FRONT_URL: https://${REF_DOMAIN}
+      STOCKAGE_DOSSIER: /data/stockage
+      SECURITE_OUVERTE: ${SECURITE_OUVERTE:-false}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
+      APP_VERSION: ${BACK_VERSION}
+    volumes:
+      - stockage:/data/stockage
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  front:
+    <<: *logs
+    image: ghcr.io/dut-info-montreuil/quizzard-front:${FRONT_VERSION}
+    restart: unless-stopped
+    # nginx sert le React et relaie /api, /ws et /actuator/health vers le back
+    depends_on:
+      - back
+
+volumes:
+  donnees:
+  stockage:
+  caddy-donnees:
+  caddy-config:
