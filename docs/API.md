@@ -5,8 +5,8 @@ Contrat entre le back-end Spring Boot et le front React : routes REST et canal t
 > **État actuel** : le socle (`GET /actuator/health`, format d'erreur, sécurité, CORS) et l'UC8 « Rejoindre un
 > quiz » (§2). Les autres routes ci-dessous sont la **cible** proposée pour les features ; elles sont marquées par
 > leur cas d'utilisation (UC) et leur priorité. Toute route ajoutée, renommée ou supprimée doit être reportée ici
-> dans la même pull request, et annoncée à l'équipe front. La documentation Swagger/OpenAPI générée depuis le code (exigée à la soutenance 2)
-> deviendra la référence détaillée des schémas ; ce fichier garde la vue d'ensemble.
+> dans la même pull request, et annoncée à l'équipe front. La documentation Swagger/OpenAPI générée depuis le code (§5)
+> est la référence détaillée des schémas ; ce fichier garde la vue d'ensemble.
 
 ---
 
@@ -1181,5 +1181,14 @@ REST), pour ne pas dépendre de l'horloge du téléphone.
 
 ## 5. Documentation interactive
 
-À ajouter : `springdoc-openapi`, Swagger UI sur `/swagger-ui.html` et le schéma sur
-`/v3/api-docs`, accessibles en développement et protégés en production.
+Générée depuis les contrôleurs par `springdoc-openapi` (configuration : `shared/infrastructure/config/OpenApiConfig`) :
+
+| Élément | Adresse |
+|---|---|
+| Swagger UI | `http://localhost:8080/swagger-ui.html` |
+| Schéma OpenAPI (JSON) | `http://localhost:8080/v3/api-docs` |
+
+- Swagger UI est servie par l'application (aucun CDN).
+- **Accès** : réservé à un compte connecté (401 sinon). En développement, `SECURITE_OUVERTE=true` l'ouvre comme
+  le reste de l'API.
+- Le canal temps réel (`/ws`, STOMP) n'est pas décrit par OpenAPI : la référence reste le §4.
