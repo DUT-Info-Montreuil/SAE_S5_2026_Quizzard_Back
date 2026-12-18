@@ -90,14 +90,15 @@ suffit pas à choisir le message (plusieurs causes de 409, par exemple). Sans co
 |---|---|---|---|
 | `GET` | `/actuator/health` | Public | Santé de l'application (sonde du reverse proxy et de Docker) |
 | `GET` | `/api/public/sessions/{codeAcces}` | Public | UC8. Ouverture du lien ou du QR code (écran E7) : `200` `{titreCours, titreQuiz, estNotee, etat}` avec `etat` = `PREPAREE` ou `EN_COURS` ; `404` code inconnu ; `409` séance close. Si `estNotee` est vrai, le front propose la connexion avec le compte IUT |
-| `POST` | `/api/public/sessions/{codeAcces}/participants` | Public | UC8. Entrer dans la séance avec un pseudonyme `{pseudonyme}` (écran E7). `201` `{idParticipant, jeton, pseudonyme}` avec `Cache-Control: no-store` ; `400` corps illisible, ou pseudonyme absent ou hors taille (`REQUETE_INVALIDE`, `champs.pseudonyme`) ; `404` code inconnu ; `409` séance close, quiz noté (« connecte-toi avec ton compte IUT ») ou pseudonyme pris (champ `suggestion`) ; `422` pseudonyme refusé après nettoyage (`champs.pseudonyme`) |
+| `POST` | `/api/public/sessions/{codeAcces}/participants` | Public | UC8. Entrer dans la séance avec un pseudonyme `{pseudonyme}` (écran E7). `201` `{idParticipant, jeton, pseudonyme}` avec `Cache-Control: no-store` ; `400` corps illisible, ou pseudonyme absent, hors taille, sans lettre ou avec un caractère autre qu'une lettre ou un chiffre (`REQUETE_INVALIDE`, `champs.pseudonyme`) ; `404` code inconnu ; `409` séance close, quiz noté (« connecte-toi avec ton compte IUT ») ou pseudonyme pris (champ `suggestion`) ; `422` pseudonyme refusé après nettoyage (`champs.pseudonyme`) |
 
 #### Rejoindre un quiz (UC8)
 
-- **Pseudonyme** : nettoyé par le serveur (espaces de début et de fin retirés, suites d'espaces réduites à une,
-  normalisation Unicode NFC), puis 2 à 20 caractères, sans caractère de contrôle. Le pseudonyme **retenu** est celui
-  de la réponse (`Alice` pour `"  Alice  "`). L'unicité est vérifiée dans la séance, à l'identique :
-  `Alice` et `alice` sont deux pseudonymes *(à valider avec le client)*.
+- **Pseudonyme** : nettoyé par le serveur (espaces de début et de fin retirés, normalisation Unicode NFC), puis
+  2 à 20 lettres (accents compris) ou chiffres, avec au moins une lettre : `12345`, `Le petit` et `Jean-Paul` sont
+  refusés (message « Ton pseudonyme doit faire de 2 à 20 lettres ou chiffres, sans espace ni caractère spécial. »).
+  Le pseudonyme **retenu** est celui de la réponse (`Alice` pour `"  Alice  "`). L'unicité est vérifiée dans la
+  séance, à l'identique : `Alice` et `alice` sont deux pseudonymes *(à valider avec le client)*.
 - **Suggestion** : en cas de doublon, le serveur ajoute 2, 3, 4… à la fin (`Alice2`), en raccourcissant pour rester
   à 20 caractères. Si deux étudiants envoient le même pseudonyme au même instant, le second reçoit le même `409`
   sans `suggestion` : le front redemande un pseudonyme.

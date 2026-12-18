@@ -18,13 +18,8 @@ class PseudonymeTest {
     }
 
     @Test
-    void les_espaces_multiples_sont_reduits_a_un_seul() {
-        assertThat(Pseudonyme.de("Jean   Pierre").valeur()).isEqualTo("Jean Pierre");
-    }
-
-    @Test
-    void une_espace_insecable_compte_comme_une_espace() {
-        assertThat(Pseudonyme.de("  Alice  Bob  ").valeur()).isEqualTo("Alice Bob");
+    void une_espace_insecable_ou_une_tabulation_au_bord_est_retiree() {
+        assertThat(Pseudonyme.de(" \tAlice ").valeur()).isEqualTo("Alice");
     }
 
     @Test
@@ -41,8 +36,21 @@ class PseudonymeTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"Alice", "Zoé", "Léa2", "R2D2", "2Pac", "Ünal", "Çağla", "Ольга", "李雷"})
+    void les_lettres_accentuees_ou_non_et_les_chiffres_sont_acceptes(String texte) {
+        assertThat(Pseudonyme.de(texte).valeur()).isEqualTo(texte);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"12345", "42", "Le petit", "Jean-Paul", "Jean Pierre", "Al_ice", "Alice!", "O'Neil",
+            "Al.ice", "😀😀", "Alice😀"})
+    void un_pseudonyme_sans_lettre_ou_avec_une_espace_ou_un_caractere_special_est_refuse(String texte) {
+        assertThatThrownBy(() -> Pseudonyme.de(texte)).isInstanceOf(PseudonymeInvalideException.class);
+    }
+
+    @ParameterizedTest
     @NullAndEmptySource
-    @ValueSource(strings = {" ", "   ", "A", " A ", "  "})
+    @ValueSource(strings = {" ", "   ", "A", " A ", "  "})
     void un_pseudonyme_absent_vide_ou_trop_court_est_refuse(String texte) {
         assertThatThrownBy(() -> Pseudonyme.de(texte)).isInstanceOf(PseudonymeInvalideException.class);
     }
@@ -60,10 +68,11 @@ class PseudonymeTest {
 
     @Test
     void la_longueur_compte_des_caracteres_unicode_et_non_des_unites_utf16() {
-        String vingtEmojis = "😀".repeat(20);
+        // « 𝐀 » (U+1D400) est une lettre hors du plan de base : 2 unités UTF-16, 1 caractère.
+        String vingtLettres = "𝐀".repeat(20);
 
-        assertThat(Pseudonyme.de(vingtEmojis).valeur()).isEqualTo(vingtEmojis);
-        assertThatThrownBy(() -> Pseudonyme.de(vingtEmojis + "😀"))
+        assertThat(Pseudonyme.de(vingtLettres).valeur()).isEqualTo(vingtLettres);
+        assertThatThrownBy(() -> Pseudonyme.de(vingtLettres + "𝐀"))
                 .isInstanceOf(PseudonymeInvalideException.class);
     }
 
@@ -75,15 +84,15 @@ class PseudonymeTest {
 
     @Test
     void le_message_de_refus_ne_recopie_pas_le_pseudonyme() {
-        assertThatThrownBy(() -> Pseudonyme.de("x"))
-                .hasMessage("Ton pseudonyme doit faire de 2 à 20 caractères.")
+        assertThatThrownBy(() -> Pseudonyme.de("Le petit"))
+                .hasMessage("Ton pseudonyme doit faire de 2 à 20 lettres ou chiffres, sans espace ni caractère spécial.")
                 .satisfies(e -> assertThat(((PseudonymeInvalideException) e).champ()).isEqualTo("pseudonyme"));
     }
 
     @Test
     void un_pseudonyme_non_nettoye_ne_peut_pas_etre_construit_directement() {
         assertThatThrownBy(() -> new Pseudonyme(" Alice")).isInstanceOf(PseudonymeInvalideException.class);
-        assertThatThrownBy(() -> new Pseudonyme("Al  ice")).isInstanceOf(PseudonymeInvalideException.class);
+        assertThatThrownBy(() -> new Pseudonyme("Zoé")).isInstanceOf(PseudonymeInvalideException.class);
         assertThatThrownBy(() -> new Pseudonyme(null)).isInstanceOf(PseudonymeInvalideException.class);
     }
 
@@ -124,11 +133,11 @@ class PseudonymeTest {
     }
 
     @Test
-    void la_proposition_ne_laisse_pas_d_espace_avant_le_suffixe() {
-        // 20 caractères dont une espace en 19e position : raccourcie à 19, la racine finirait par une espace.
-        Pseudonyme pseudo = Pseudonyme.de("ABCDEFGHIJKLMNOPQR S");
+    void la_proposition_garde_une_lettre_quand_la_seule_lettre_est_en_dernier() {
+        // Raccourcie à 19 par le début, la racine ne garderait que des chiffres : elle est prise à la fin.
+        Pseudonyme pseudo = Pseudonyme.de("1234567890123456789A");
 
-        assertThat(pseudo.proposerAlternative(Set.of(pseudo.valeur())).valeur()).isEqualTo("ABCDEFGHIJKLMNOPQR2");
+        assertThat(pseudo.proposerAlternative(Set.of(pseudo.valeur())).valeur()).isEqualTo("234567890123456789A2");
     }
 
     @Test

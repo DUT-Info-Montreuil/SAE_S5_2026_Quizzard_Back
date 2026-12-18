@@ -74,9 +74,9 @@ class RejoindreSessionUseCaseTest {
 
     @Test
     void le_pseudonyme_retenu_est_le_pseudonyme_nettoye() {
-        ParticipantRejoint resultat = rejoindre("  Jean   Pierre ");
+        ParticipantRejoint resultat = rejoindre("  Zoé ");
 
-        assertThat(resultat.pseudonyme()).isEqualTo("Jean Pierre");
+        assertThat(resultat.pseudonyme()).isEqualTo("Zoé");
     }
 
     @Test
