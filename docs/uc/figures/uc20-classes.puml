@@ -1,0 +1,69 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam packageStyle rectangle
+set separator none
+skinparam classAttributeIconSize 0
+package "infrastructure.web" {
+  class SuppressionController
+}
+package "application" {
+  class SupprimerContenuUseCase {
+    +executer(TypeContenu, Long) : ResultatSuppression
+  }
+  class SupprimerOrphelinUseCase {
+    +executer(String) : ResultatSuppression
+  }
+  class RetirerContenu {
+    <<transactionnel>>
+    +retirer(TypeContenu, Long) : Retrait
+  }
+  interface RetraitRepository {
+    +trouverEtVerrouiller(TypeContenu, Long)
+    +archiver(ContenuASupprimer)
+    +supprimer(ContenuASupprimer)
+    +enregistrerAvis(AvisEnseignant)
+  }
+  interface FichiersStockage {
+    +supprimer(String chemin) : long
+  }
+}
+package "domain" {
+  class ContenuASupprimer {
+    type : TypeContenu
+    id : Long
+    nombreSeances : int
+    seanceOuverte : boolean
+    seulQuizDUnClassement : boolean
+    chemins : List<String>
+    +decider() : Action
+  }
+  enum Action {
+    ARCHIVE
+    SUPPRIME
+  }
+  class ResultatSuppression {
+    resultat : Action
+    espaceLibere : long
+    nombreSeancesConservees : int
+  }
+  class AvisEnseignant {
+    idEnseignant : Long
+    type : TypeAvis
+    titreContenu : String
+  }
+}
+SuppressionController --> SupprimerContenuUseCase
+SuppressionController --> SupprimerOrphelinUseCase
+SupprimerContenuUseCase --> RetirerContenu
+SupprimerContenuUseCase --> FichiersStockage
+SupprimerOrphelinUseCase --> FichiersStockage
+RetirerContenu --> RetraitRepository
+RetirerContenu ..> ContenuASupprimer
+RetirerContenu ..> AvisEnseignant
+ContenuASupprimer ..> Action
+SupprimerContenuUseCase ..> ResultatSuppression
+@enduml

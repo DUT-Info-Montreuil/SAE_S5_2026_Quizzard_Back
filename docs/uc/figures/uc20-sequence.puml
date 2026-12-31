@@ -1,0 +1,48 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+hide footbox
+actor Administrateur as A
+participant "Navigateur\n(React)" as N
+participant "Suppression\nController" as C
+participant "SupprimerContenu\nUseCase" as U
+participant "RetirerContenu\n(transaction)" as T
+participant "Retrait\nRepository" as R
+participant "Fichiers\nStockage" as F
+participant "Journal\nEvenements" as J
+A -> N : confirme la suppression
+N -> C : DELETE /api/admin/cours/12 (CSRF)
+C -> U : executer(COURS, 12)
+U -> T : retirer(COURS, 12)
+activate T
+T -> R : trouverEtVerrouiller()
+R --> T : ContenuASupprimer
+alt #FFECEC contenu inconnu
+  T --> N : 404 COURS_INTROUVABLE
+else séance ouverte, ou seul quiz d'un classement
+  T --> N : 409 QUIZ_EN_SEANCE ou DERNIER_QUIZ_CLASSEMENT
+else #White a des séances
+  T -> R : archiver()
+  T -> J : actionSensible("contenu_archive")
+else #White aucune séance
+  T -> R : supprimer()
+  T -> J : actionSensible("contenu_supprime")
+end
+T -> R : enregistrerAvis()
+T --> U : chemins des fichiers, séances conservées
+deactivate T
+note over U, T : transaction validée
+loop chaque fichier
+  U -> F : supprimer(chemin)
+  F --> U : octets libérés, 0 si échec
+end
+U -> J : actionSensible("fichiers_supprimes")
+U --> C : ResultatSuppression
+C --> N : 200 {resultat, espaceLibere, nombreSeancesConservees}
+N --> A : espace libéré, historique conservé
+@enduml

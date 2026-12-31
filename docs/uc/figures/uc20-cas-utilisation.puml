@@ -1,0 +1,24 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+left to right direction
+actor Administrateur as A
+actor Enseignant as E
+rectangle Quizzard {
+  usecase "Suivre l'espace\nde stockage (UC19)" as U19
+  usecase "Supprimer des contenus volumineux\nou orphelins (UC20)" as U20
+  usecase "Lire un avis de l'administrateur" as AV
+  usecase "S'authentifier (UC1)" as U1
+}
+A --> U19
+A --> U20
+E --> AV
+U20 ..> U19 : <<extend>>
+U20 ..> U1 : <<include>>
+AV ..> U1 : <<include>>
+@enduml
