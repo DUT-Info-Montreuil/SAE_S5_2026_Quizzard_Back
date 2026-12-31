@@ -7,11 +7,26 @@ skinparam backgroundColor white
 skinparam packageStyle rectangle
 set separator none
 skinparam classAttributeIconSize 0
-package "infrastructure.web" {
-  class StockageController
+package "Infrastructure" #EEEEEE {
+  class StockageController {
+    -suivreStockage : SuivreStockageUseCase
+    +occupation() : OccupationResponse
+    +contenus() : List<ContenuResponse>
+    +orphelins() : List<FichierOrphelinResponse>
+    +journal() : List<ActionResponse>
+  }
+  class DisqueParcoursStockage
+  class PostgresContenusRepository
+  class PostgresJournalAdministration
 }
-package "application" {
+package "Application" #DDEBFA {
   class SuivreStockageUseCase {
+    -parcours : ParcoursStockage
+    -contenus : ContenusRepository
+    -actions : JournalAdministration
+    -journal : JournalEvenements
+    -seuil : SeuilAlerte
+    -horloge : Clock
     +occupation() : OccupationStockage
     +contenus() : List<Contenu>
     +orphelins() : List<FichierOrphelin>
@@ -28,46 +43,64 @@ package "application" {
     +tailleHistorique() : long
   }
   interface JournalAdministration {
-    +dernieres(int nombre) : List<ActionAdministration>
+    +dernieres(nombre : int) : List<ActionAdministration>
+  }
+  interface "JournalEvenements (shared)" as JE {
+    +actionSensible(nom, champs) : void
   }
 }
-package "domain" {
-  class OccupationStockage {
-    totalOctets : long
-    utiliseOctets : long
-    historiqueSeancesOctets : long
-    orphelinsOctets : long
-    seuil : SeuilAlerte
+package "Domaine" #FFF6D6 {
+  class OccupationStockage <<record>> {
+    -totalOctets : long
+    -utiliseOctets : long
+    -historiqueSeancesOctets : long
+    -orphelinsOctets : long
+    -seuil : SeuilAlerte
     +alerte() : boolean
   }
-  class SeuilAlerte {
-    pourcentage : int
+  class SeuilAlerte <<record>> {
+    -pourcentage : int
   }
   class RegleOrphelins {
-    +orphelins(...) : List<FichierOrphelin>
+    +{static} orphelins(fichiers, connus, images, maintenant) : List<FichierOrphelin>
   }
-  class FichierOrphelin {
-    idFichier : String
-    nom : String
-    tailleOctets : long
-    date : Instant
+  class FichierOrphelin <<record>> {
+    -idFichier : String
+    -nom : String
+    -tailleOctets : long
+    -date : Instant
   }
-  class Contenu {
-    type : TypeContenu
-    id : Long
-    titre : String
-    tailleOctets : long
-    nombreSeances : int
-    archive : boolean
+  class Contenu <<record>> {
+    -type : TypeContenu
+    -id : Long
+    -titre : String
+    -numeroVersion : Integer
+    -enseignant : String
+    -tailleOctets : long
+    -nombreSeances : int
+    -dateDerniereSeance : Instant
+    -archive : boolean
+  }
+  class ActionAdministration <<record>> {
+    -date : Instant
+    -action : TypeAction
+    -nom : String
+    -espaceLibere : Long
+    -nombreSeances : Integer
   }
 }
-StockageController --> SuivreStockageUseCase
-SuivreStockageUseCase --> ParcoursStockage
-SuivreStockageUseCase --> ContenusRepository
-SuivreStockageUseCase --> JournalAdministration
+StockageController ..> SuivreStockageUseCase
+SuivreStockageUseCase ..> ParcoursStockage
+SuivreStockageUseCase ..> ContenusRepository
+SuivreStockageUseCase ..> JournalAdministration
+SuivreStockageUseCase ..> JE
 SuivreStockageUseCase ..> RegleOrphelins
 SuivreStockageUseCase ..> OccupationStockage
+DisqueParcoursStockage ..|> ParcoursStockage
+PostgresContenusRepository ..|> ContenusRepository
+PostgresJournalAdministration ..|> JournalAdministration
 ContenusRepository ..> Contenu
+JournalAdministration ..> ActionAdministration
 OccupationStockage *-- SeuilAlerte
 RegleOrphelins ..> FichierOrphelin
 @enduml

@@ -8,12 +8,24 @@ skinparam packageStyle rectangle
 skinparam classAttributeIconSize 0
 left to right direction
 actor Administrateur as A
-rectangle Quizzard {
-  usecase "Suivre l'espace\nde stockage (UC19)" as U19
-  usecase "Supprimer des contenus volumineux\nou orphelins (UC20)" as U20
+rectangle "Outil de quiz dynamique IUT" {
+  usecase U19 as "UC19 - Suivre l'espace de stockage
+--
+points d'extension :
+contenu à supprimer
+seuil atteint"
+  usecase "Consulter l'occupation" as I1
+  usecase "Consulter les contenus\net les fichiers orphelins" as I2
+  usecase "Consulter le journal" as I3
+  usecase "Supprimer des contenus (UC20)" as U20
+  usecase "Afficher l'alerte" as AL
   usecase "S'authentifier (UC1)" as U1
 }
 A --> U19
-U20 ..> U19 : <<extend>>
+U19 ..> I1 : <<include>>
+U19 ..> I2 : <<include>>
+U19 ..> I3 : <<include>>
 U19 ..> U1 : <<include>>
+U20 ..> U19 : <<extend>>
+AL ..> U19 : <<extend>>
 @enduml
