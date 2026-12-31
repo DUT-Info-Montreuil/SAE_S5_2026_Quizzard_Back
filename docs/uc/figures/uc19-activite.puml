@@ -1,0 +1,50 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+|Administrateur|
+start
+:Ouvrir E12 « Administration »;
+|Serveur (Spring Boot)|
+if (Connecté ?) then (non)
+  :401;
+  |Navigateur (React)|
+  :Revenir à E1;
+  stop
+else (oui)
+endif
+|Serveur (Spring Boot)|
+if (Rôle administrateur ?) then (non)
+  :403;
+  |Navigateur (React)|
+  :Ouvrir E2;
+  stop
+else (oui)
+endif
+|Serveur (Spring Boot)|
+:Lire l'occupation du volume,
+de l'historique et des orphelins;
+:Journaliser la consultation;
+:Calculer taille et séances
+de chaque cours et quiz;
+:Comparer le disque et la base
+pour trouver les orphelins;
+:Lire les 50 dernières actions;
+|Navigateur (React)|
+if (Occupation >= seuil ?) then (oui)
+  :Afficher la jauge en alerte;
+else (non)
+  :Afficher la jauge;
+endif
+:Afficher contenus, orphelins et journal;
+|Administrateur|
+if (Contenu à supprimer ?) then (oui)
+  :Lancer l'UC20;
+else (non)
+endif
+stop
+@enduml
