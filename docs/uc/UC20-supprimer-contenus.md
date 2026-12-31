@@ -106,39 +106,16 @@ DisqueFichiersStockage, PostgresRetraitRepository, PostgresAvisRepository et Pos
 
 ## 4. Spécifications techniques
 
-### Routes
+Les trois `DELETE` reprennent le contrat déjà utilisé par le front. Les deux routes d'avis sont proposées ici. Aucune
+route ne reçoit de corps.
 
-| Méthode et route | Accès | Réponse |
-|------------------------------------------|----------------|--------------------------|
-| `DELETE /api/admin/cours/{idCours}` | Administrateur | 200, résultat |
-| `DELETE /api/admin/quiz/{idQuiz}` | Administrateur | 200, résultat |
-| `DELETE /api/admin/fichiers/orphelins/{idFichier}` | Administrateur | 200, résultat |
-| `GET /api/avis` | Enseignant | 200, avis non lus |
-| `POST /api/avis/{idAvis}/lecture` | Enseignant | 204 |
-
-Les trois `DELETE` reprennent le contrat déjà utilisé par le front. Les deux routes d'avis sont proposées ici. Les
-`DELETE` et le `POST` exigent le jeton CSRF.
-
-### Contrat de la route `DELETE /api/admin/cours/{idCours}`
+### Contrat des routes `DELETE /api/admin/cours/{idCours}` et `DELETE /api/admin/quiz/{idQuiz}`
 
 | Rubrique | Contenu |
 |--------------------|------------------------------------------------------------|
-| Route | SuppressionController.supprimerCours, qui appelle SupprimerContenuUseCase |
+| Route | SuppressionController.supprimerCours et supprimerQuiz, qui appellent SupprimerContenuUseCase |
 | Accès | Administrateur ; rôle et jeton CSRF vérifiés par Spring Security avant le contrôleur |
-| Requête | `idCours` dans le chemin, aucun corps |
 | Réponse | 200, ResultatResponse : `resultat` (`ARCHIVE` ou `SUPPRIME`), `espaceLibere` en octets, `nombreSeancesConservees` |
-| Erreurs | Corps au format commun (`error`, `request_id`) : tableau « Cas d'erreur » |
-| Appelée par | E12-5, après confirmation ; jamais renvoyée automatiquement |
-
-### Contrat de la route `DELETE /api/admin/quiz/{idQuiz}`
-
-| Rubrique | Contenu |
-|--------------------|------------------------------------------------------------|
-| Route | SuppressionController.supprimerQuiz, qui appelle SupprimerContenuUseCase |
-| Accès | Administrateur ; rôle et jeton CSRF vérifiés par Spring Security avant le contrôleur |
-| Requête | `idQuiz` dans le chemin, aucun corps |
-| Réponse | 200, ResultatResponse : `resultat` (`ARCHIVE` ou `SUPPRIME`), `espaceLibere` en octets, `nombreSeancesConservees` |
-| Erreurs | Corps au format commun (`error`, `request_id`) : tableau « Cas d'erreur » |
 | Appelée par | E12-5, après confirmation ; jamais renvoyée automatiquement |
 
 ### Contrat de la route `DELETE /api/admin/fichiers/orphelins/{idFichier}`
@@ -147,9 +124,7 @@ Les trois `DELETE` reprennent le contrat déjà utilisé par le front. Les deux 
 |--------------------|------------------------------------------------------------|
 | Route | SuppressionController.supprimerOrphelin, qui appelle SupprimerOrphelinUseCase |
 | Accès | Administrateur ; rôle et jeton CSRF vérifiés par Spring Security avant le contrôleur |
-| Requête | `idFichier` donné par `GET /api/admin/fichiers/orphelins`, aucun corps |
 | Réponse | 200, ResultatResponse : `resultat` toujours `SUPPRIME`, `espaceLibere` en octets, `nombreSeancesConservees` toujours 0 |
-| Erreurs | Corps au format commun (`error`, `request_id`) : tableau « Cas d'erreur » |
 | Appelée par | E12-5, après confirmation ; jamais renvoyée automatiquement |
 
 ### Contrat de la route `GET /api/avis`
@@ -158,9 +133,7 @@ Les trois `DELETE` reprennent le contrat déjà utilisé par le front. Les deux 
 |--------------------|------------------------------------------------------------|
 | Route | AvisController.lister, qui appelle LireAvisUseCase.lister |
 | Accès | Enseignant ; identifiant lu dans la session, jamais dans la requête |
-| Requête | Aucun paramètre |
 | Réponse | 200, liste de AvisResponse, du plus récent au plus ancien : `idAvis`, `type`, `titre`, `date` |
-| Erreurs | Corps au format commun (`error`, `request_id`) : tableau « Cas d'erreur » |
 | Appelée par | E2, à l'ouverture |
 
 ### Contrat de la route `POST /api/avis/{idAvis}/lecture`
@@ -169,9 +142,7 @@ Les trois `DELETE` reprennent le contrat déjà utilisé par le front. Les deux 
 |--------------------|------------------------------------------------------------|
 | Route | AvisController.marquerLu, qui appelle LireAvisUseCase.marquerLu |
 | Accès | Enseignant ; identifiant lu dans la session, jamais dans la requête ; jeton CSRF |
-| Requête | `idAvis` dans le chemin, aucun corps |
 | Réponse | 204 ; un avis déjà lu répond aussi 204 |
-| Erreurs | Corps au format commun (`error`, `request_id`) : tableau « Cas d'erreur » |
 | Appelée par | Bandeau de E2, bouton « J'ai compris » |
 
 ### Exemples de réponses
@@ -263,8 +234,8 @@ Le titre est copié : un contenu supprimé n'a plus de ligne où le relire.
 | FichiersStockage | application/port | Supprime un fichier du dossier de stockage et renvoie sa taille |
 | AvisRepository | application/port | Avis non lus, marquage |
 
-Chaque fiche décrit une méthode du cas d'usage, du domaine ou d'une interface dont dépend le cas d'usage. Les signatures
-sont en Java. Les exceptions sont celles du tableau « Cas d'erreur ».
+Les fiches ci-dessous décrivent les méthodes qui portent une règle. Les autres sont des lectures ou des écritures
+simples : le tableau ci-dessus et le diagramme de classes suffisent.
 
 ### Interface de la méthode executer (SupprimerContenuUseCase)
 
@@ -403,22 +374,6 @@ Optional<String> supprimerImageLibre(Long idImage)
 long supprimer(String chemin)
 ```
 
-### Interface de la méthode lister (LireAvisUseCase)
-
-| Rubrique | Contenu |
-|--------------------|------------------------------------------------------------|
-| Rôle | Renvoie les avis non lus de l'enseignant connecté. |
-| Classe ou interface | LireAvisUseCase : classe du cas d'usage, couche application |
-| Données renvoyées | `List<AvisEnseignant>`, du plus récent au plus ancien |
-| Paramètres d'entrée | Long idEnseignant |
-| Exceptions levées | Aucune |
-| API qui expose le service | `GET /api/avis` |
-
-```java
-@Transactional(readOnly = true)
-public List<AvisEnseignant> lister(Long idEnseignant)
-```
-
 ### Interface de la méthode marquerLu (LireAvisUseCase)
 
 | Rubrique | Contenu |
@@ -433,67 +388,6 @@ public List<AvisEnseignant> lister(Long idEnseignant)
 ```java
 @Transactional
 public void marquerLu(Long idAvis, Long idEnseignant)
-```
-
-### Interface de la méthode enregistrer (AvisRepository)
-
-| Rubrique | Contenu |
-|--------------------|------------------------------------------------------------|
-| Rôle | Enregistre l'avis destiné à l'enseignant propriétaire. |
-| Classe ou interface | AvisRepository : interface de la couche application, implémentée par PostgresAvisRepository |
-| Données renvoyées | Aucune (void) |
-| Paramètres d'entrée | AvisEnseignant avis |
-| Exceptions levées | Aucune |
-| API qui expose le service | Aucune : méthode interne, appelée par RetirerContenu.retirer |
-
-```java
-void enregistrer(AvisEnseignant avis)
-```
-
-### Interface de la méthode nonLus (AvisRepository)
-
-| Rubrique | Contenu |
-|--------------------|------------------------------------------------------------|
-| Rôle | Lit les avis dont `date_lecture` est NULL. |
-| Classe ou interface | AvisRepository : interface de la couche application, implémentée par PostgresAvisRepository |
-| Données renvoyées | `List<AvisEnseignant>` |
-| Paramètres d'entrée | Long idEnseignant |
-| Exceptions levées | Aucune |
-| API qui expose le service | Aucune : méthode interne, appelée par LireAvisUseCase.lister |
-
-```java
-List<AvisEnseignant> nonLus(Long idEnseignant)
-```
-
-### Interface de la méthode marquerLu (AvisRepository)
-
-| Rubrique | Contenu |
-|--------------------|------------------------------------------------------------|
-| Rôle | Renseigne `date_lecture` si elle est vide. |
-| Classe ou interface | AvisRepository : interface de la couche application, implémentée par PostgresAvisRepository |
-| Données renvoyées | boolean : faux si aucun avis de cet enseignant n'a cet identifiant |
-| Paramètres d'entrée | Long idAvis, Long idEnseignant, LocalDateTime maintenant |
-| Exceptions levées | Aucune |
-| API qui expose le service | Aucune : méthode interne, appelée par LireAvisUseCase.marquerLu |
-
-```java
-boolean marquerLu(
-    Long idAvis, Long idEnseignant, LocalDateTime maintenant)
-```
-
-### Interface de la méthode actionSensible (JournalEvenements)
-
-| Rubrique | Contenu |
-|--------------------|------------------------------------------------------------|
-| Rôle | Écrit les actions du tableau « Journal » dans les logs et dans `journal_evenement`. |
-| Classe ou interface | JournalEvenements : interface partagée (shared), existe déjà |
-| Données renvoyées | Aucune (void) |
-| Paramètres d'entrée | String nom, `Map<String, Object>` champs : identifiants et nombres seulement |
-| Exceptions levées | IllegalArgumentException si le nom dépasse 30 caractères |
-| API qui expose le service | Aucune : méthode interne, appelée par RetirerContenu, SupprimerContenuUseCase et SupprimerOrphelinUseCase |
-
-```java
-void actionSensible(String nom, Map<String, Object> champs)
 ```
 
 ### Tests attendus
