@@ -96,24 +96,15 @@ interface. Les quatre objets `Response` du contrôleur portent les champs JSON d
 
 ## 4. Spécifications techniques
 
-### Routes
-
-| Méthode et route | Réponse 200 | Origine du format |
-|--------------------------------|----------------------------|--------------------------|
-| `GET /api/admin/stockage` | Occupation et alerte | Proposé ici |
-| `GET /api/admin/contenus` | Liste des cours et des quiz | Contrat déjà utilisé par le front |
-| `GET /api/admin/fichiers/orphelins` | Liste des fichiers orphelins | Contrat déjà utilisé par le front |
-| `GET /api/admin/journal` | 50 dernières actions | Proposé ici |
+Les routes `contenus` et `fichiers/orphelins` reprennent le contrat déjà utilisé par le front. `stockage` et `journal`
+sont proposées ici. Toutes sont réservées à l'administrateur, sans paramètre.
 
 ### Contrat de la route `GET /api/admin/stockage`
 
 | Rubrique | Contenu |
 |--------------------|------------------------------------------------------------|
 | Route | StockageController.occupation, qui appelle SuivreStockageUseCase.occupation |
-| Accès | Administrateur ; rôle vérifié par Spring Security avant le contrôleur |
-| Requête | Aucun paramètre |
 | Réponse | 200, OccupationResponse : `totalOctets`, `utiliseOctets`, `historiqueSeancesOctets`, `orphelinsOctets`, `seuilAlertePourcent`, `alerte` |
-| Erreurs | Corps au format commun (`error`, `request_id`) : tableau « Cas d'erreur » |
 | Effet | Écrit `stockage_consulte` dans le journal |
 | Appelée par | E12, à l'ouverture seulement |
 
@@ -122,10 +113,7 @@ interface. Les quatre objets `Response` du contrôleur portent les champs JSON d
 | Rubrique | Contenu |
 |--------------------|------------------------------------------------------------|
 | Route | StockageController.contenus, qui appelle SuivreStockageUseCase.contenus |
-| Accès | Administrateur ; rôle vérifié par Spring Security avant le contrôleur |
-| Requête | Aucun paramètre |
 | Réponse | 200, liste de ContenuResponse : `type`, `id`, `titre`, `numeroVersion` (nul pour un quiz), `enseignant`, `taille`, `nombreSeances`, `dateDerniereSeance` (nulle sans séance), `archive` |
-| Erreurs | Corps au format commun (`error`, `request_id`) : tableau « Cas d'erreur » |
 | Appelée par | E12, à l'ouverture et après chaque suppression |
 
 ### Contrat de la route `GET /api/admin/fichiers/orphelins`
@@ -133,10 +121,7 @@ interface. Les quatre objets `Response` du contrôleur portent les champs JSON d
 | Rubrique | Contenu |
 |--------------------|------------------------------------------------------------|
 | Route | StockageController.orphelins, qui appelle SuivreStockageUseCase.orphelins |
-| Accès | Administrateur ; rôle vérifié par Spring Security avant le contrôleur |
-| Requête | Aucun paramètre |
 | Réponse | 200, liste de FichierOrphelinResponse : `idFichier`, `nom`, `taille`, `date` |
-| Erreurs | Corps au format commun (`error`, `request_id`) : tableau « Cas d'erreur » |
 | Appelée par | E12, à l'ouverture et après chaque suppression |
 
 ### Contrat de la route `GET /api/admin/journal`
@@ -144,10 +129,7 @@ interface. Les quatre objets `Response` du contrôleur portent les champs JSON d
 | Rubrique | Contenu |
 |--------------------|------------------------------------------------------------|
 | Route | StockageController.journal, qui appelle SuivreStockageUseCase.journal |
-| Accès | Administrateur ; rôle vérifié par Spring Security avant le contrôleur |
-| Requête | Aucun paramètre |
 | Réponse | 200, 50 ActionResponse au plus, de la plus récente à la plus ancienne : `date`, `action` (`CONSULTATION`, `ARCHIVAGE`, `SUPPRESSION`, `SUPPRESSION_FICHIERS`), `nom`, `espaceLibere`, `nombreSeances` |
-| Erreurs | Corps au format commun (`error`, `request_id`) : tableau « Cas d'erreur » |
 | Appelée par | E12, à l'ouverture et après chaque suppression |
 
 ### Exemples de réponses
@@ -241,8 +223,8 @@ utiles existent.
 Les adaptateurs sont dans `administration/infrastructure`. Ils lisent les tables en SQL propre à la feature, comme le
 fait déjà `seance`, sans importer l'infrastructure de `cours` ou de `quiz`.
 
-Chaque fiche décrit une méthode du cas d'usage, du domaine ou d'une interface dont dépend le cas d'usage. Les signatures
-sont en Java. Les exceptions sont celles du tableau « Cas d'erreur ».
+Les fiches ci-dessous décrivent les méthodes qui portent une règle. Les autres sont des lectures ou des écritures
+simples : le tableau ci-dessus et le diagramme de classes suffisent.
 
 ### Interface de la méthode occupation (SuivreStockageUseCase)
 
@@ -292,37 +274,6 @@ public List<Contenu> contenus()
 public List<FichierOrphelin> orphelins()
 ```
 
-### Interface de la méthode journal (SuivreStockageUseCase)
-
-| Rubrique | Contenu |
-|--------------------|------------------------------------------------------------|
-| Rôle | Renvoie les 50 dernières actions d'administration. |
-| Classe ou interface | SuivreStockageUseCase : classe du cas d'usage, couche application |
-| Données renvoyées | `List<ActionAdministration>` |
-| Paramètres d'entrée | Aucun |
-| Exceptions levées | Aucune |
-| API qui expose le service | `GET /api/admin/journal` |
-
-```java
-@Transactional(readOnly = true)
-public List<ActionAdministration> journal()
-```
-
-### Interface de la méthode alerte (OccupationStockage)
-
-| Rubrique | Contenu |
-|--------------------|------------------------------------------------------------|
-| Rôle | Dit si l'espace utilisé atteint le seuil : utilisé × 100 ≥ total × seuil. |
-| Classe ou interface | OccupationStockage : objet du domaine, sans Spring ni base |
-| Données renvoyées | boolean |
-| Paramètres d'entrée | Aucun |
-| Exceptions levées | Aucune |
-| API qui expose le service | Aucune : méthode interne, appelée par StockageController pour remplir `alerte` |
-
-```java
-public boolean alerte()
-```
-
 ### Interface de la méthode orphelins (RegleOrphelins)
 
 | Rubrique | Contenu |
@@ -338,21 +289,6 @@ public boolean alerte()
 public static List<FichierOrphelin> orphelins(
     List<FichierDisque> fichiers, Set<String> connus,
     List<ImageLibre> images, Instant maintenant)
-```
-
-### Interface de la méthode volume (ParcoursStockage)
-
-| Rubrique | Contenu |
-|--------------------|------------------------------------------------------------|
-| Rôle | Lit la taille totale et l'espace utilisé du disque qui porte le dossier de stockage. |
-| Classe ou interface | ParcoursStockage : interface de la couche application, implémentée par DisqueParcoursStockage |
-| Données renvoyées | Volume : total et utilisé, en octets |
-| Paramètres d'entrée | Aucun |
-| Exceptions levées | StockageFichierException |
-| API qui expose le service | Aucune : méthode interne, appelée par SuivreStockageUseCase.occupation |
-
-```java
-Volume volume()
 ```
 
 ### Interface de la méthode fichiers (ParcoursStockage)
@@ -385,21 +321,6 @@ List<FichierDisque> fichiers()
 List<Contenu> listerContenus()
 ```
 
-### Interface de la méthode cheminsConnus (ContenusRepository)
-
-| Rubrique | Contenu |
-|--------------------|------------------------------------------------------------|
-| Rôle | Lit tous les `chemin_stockage` non NULL de `version_cours` et de `image`. |
-| Classe ou interface | ContenusRepository : interface de la couche application, implémentée par PostgresContenusRepository |
-| Données renvoyées | `Set<String>` : chemins relatifs |
-| Paramètres d'entrée | Aucun |
-| Exceptions levées | Aucune |
-| API qui expose le service | Aucune : méthode interne, appelée par SuivreStockageUseCase.orphelins et occupation |
-
-```java
-Set<String> cheminsConnus()
-```
-
 ### Interface de la méthode imagesSansQuestion (ContenusRepository)
 
 | Rubrique | Contenu |
@@ -413,51 +334,6 @@ Set<String> cheminsConnus()
 
 ```java
 List<ImageLibre> imagesSansQuestion()
-```
-
-### Interface de la méthode tailleHistorique (ContenusRepository)
-
-| Rubrique | Contenu |
-|--------------------|------------------------------------------------------------|
-| Rôle | Additionne la place des sept tables de l'historique des séances (partie « Calculs »). |
-| Classe ou interface | ContenusRepository : interface de la couche application, implémentée par PostgresContenusRepository |
-| Données renvoyées | long : octets |
-| Paramètres d'entrée | Aucun |
-| Exceptions levées | Aucune |
-| API qui expose le service | Aucune : méthode interne, appelée par SuivreStockageUseCase.occupation |
-
-```java
-long tailleHistorique()
-```
-
-### Interface de la méthode dernieres (JournalAdministration)
-
-| Rubrique | Contenu |
-|--------------------|------------------------------------------------------------|
-| Rôle | Lit les dernières actions d'administration dans `journal_evenement` et retrouve le titre des contenus qui existent encore. |
-| Classe ou interface | JournalAdministration : interface de la couche application, implémentée par PostgresJournalAdministration |
-| Données renvoyées | `List<ActionAdministration>`, de la plus récente à la plus ancienne |
-| Paramètres d'entrée | int nombre : 50 |
-| Exceptions levées | Aucune |
-| API qui expose le service | Aucune : méthode interne, appelée par SuivreStockageUseCase.journal |
-
-```java
-List<ActionAdministration> dernieres(int nombre)
-```
-
-### Interface de la méthode actionSensible (JournalEvenements)
-
-| Rubrique | Contenu |
-|--------------------|------------------------------------------------------------|
-| Rôle | Écrit `stockage_consulte` dans les logs et dans `journal_evenement`. L'acteur et l'adresse IP tronquée sont ajoutés par l'implémentation. |
-| Classe ou interface | JournalEvenements : interface partagée (shared), existe déjà |
-| Données renvoyées | Aucune (void) |
-| Paramètres d'entrée | String nom, `Map<String, Object>` champs : vide ici |
-| Exceptions levées | IllegalArgumentException si le nom dépasse 30 caractères |
-| API qui expose le service | Aucune : méthode interne, appelée par SuivreStockageUseCase.occupation |
-
-```java
-void actionSensible(String nom, Map<String, Object> champs)
 ```
 
 ### Tests attendus
