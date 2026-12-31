@@ -1,0 +1,36 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+left to right direction
+actor Administrateur as A
+actor Enseignant as E
+rectangle "Outil de quiz dynamique IUT" {
+  usecase U20 as "UC20 - Supprimer des contenus
+volumineux ou orphelins
+--
+points d'extension :
+contenu avec séances
+contenu sans séance
+fichier orphelin"
+  usecase "Lire l'impact et confirmer" as I1
+  usecase "Journaliser l'action" as I2
+  usecase "Archiver et retirer les fichiers" as X1
+  usecase "Supprimer entièrement" as X2
+  usecase "Supprimer le fichier" as X3
+  usecase "Suivre l'espace de stockage (UC19)" as U19
+  usecase "Lire un avis de l'administrateur" as AV
+}
+A --> U20
+E --> AV
+U20 ..> I1 : <<include>>
+U20 ..> I2 : <<include>>
+U20 ..> U19 : <<extend>>
+X1 ..> U20 : <<extend>>
+X2 ..> U20 : <<extend>>
+X3 ..> U20 : <<extend>>
+@enduml

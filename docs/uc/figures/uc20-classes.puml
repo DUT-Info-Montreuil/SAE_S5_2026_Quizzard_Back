@@ -1,0 +1,114 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam packageStyle rectangle
+set separator none
+skinparam classAttributeIconSize 0
+package "Infrastructure" #EEEEEE {
+  class SuppressionController {
+    +supprimerCours(idCours) : ResultatResponse
+    +supprimerQuiz(idQuiz) : ResultatResponse
+    +supprimerOrphelin(idFichier) : ResultatResponse
+  }
+  class AvisController {
+    +lister() : List<AvisResponse>
+    +marquerLu(idAvis) : void
+  }
+}
+package "Application" #DDEBFA {
+  class SupprimerContenuUseCase {
+    -retirerContenu : RetirerContenu
+    -fichiers : FichiersStockage
+    -journal : JournalEvenements
+    +executer(type, id) : ResultatSuppression
+  }
+  class SupprimerOrphelinUseCase {
+    -suivreStockage : SuivreStockageUseCase
+    -contenus : RetraitRepository
+    -fichiers : FichiersStockage
+    -journal : JournalEvenements
+    +executer(idFichier) : ResultatSuppression
+  }
+  class RetirerContenu <<@Transactional>> {
+    -contenus : RetraitRepository
+    -avis : AvisRepository
+    -journal : JournalEvenements
+    -horloge : Clock
+    +retirer(type, id) : Retrait
+  }
+  class LireAvisUseCase {
+    -avis : AvisRepository
+    +lister(idEnseignant) : List<AvisEnseignant>
+    +marquerLu(idAvis, idEnseignant) : void
+  }
+  interface FichiersStockage {
+    +supprimer(chemin) : long
+  }
+  interface RetraitRepository {
+    +trouverEtVerrouiller(type, id) : Optional<ContenuASupprimer>
+    +archiver(contenu, maintenant) : void
+    +supprimer(contenu) : void
+    +supprimerImageLibre(idImage) : Optional<String>
+  }
+  interface AvisRepository {
+    +enregistrer(avis) : void
+    +nonLus(idEnseignant) : List<AvisEnseignant>
+    +marquerLu(idAvis, idEnseignant, maintenant) : boolean
+  }
+}
+package "Domaine" #FFF6D6 {
+  class ContenuASupprimer <<record>> {
+    -type : TypeContenu
+    -id : Long
+    -titre : String
+    -idEnseignant : Long
+    -nombreSeances : int
+    -seanceOuverte : boolean
+    -videraitUnClassement : boolean
+    -chemins : List<String>
+    +decider() : Action
+  }
+  class ResultatSuppression <<record>> {
+    -resultat : Action
+    -espaceLibere : long
+    -nombreSeancesConservees : int
+  }
+  class AvisEnseignant <<record>> {
+    -idAvis : Long
+    -idEnseignant : Long
+    -type : TypeAvis
+    -titreContenu : String
+    -dateCreation : Instant
+  }
+  enum Action {
+    ARCHIVE
+    SUPPRIME
+  }
+  class "Exceptions métier" as EX <<exceptions>> {
+    CoursIntrouvableException
+    QuizIntrouvableException
+    FichierIntrouvableException
+    AvisIntrouvableException
+    ContenuEnSeanceException
+    DernierQuizClassementException
+  }
+}
+SuppressionController ..> SupprimerContenuUseCase
+SuppressionController ..> SupprimerOrphelinUseCase
+AvisController ..> LireAvisUseCase
+SupprimerContenuUseCase ..> RetirerContenu
+SupprimerContenuUseCase ..> FichiersStockage
+SupprimerOrphelinUseCase ..> FichiersStockage
+SupprimerOrphelinUseCase ..> RetraitRepository
+RetirerContenu ..> RetraitRepository
+RetirerContenu ..> AvisRepository
+LireAvisUseCase ..> AvisRepository
+RetraitRepository ..> ContenuASupprimer
+AvisRepository ..> AvisEnseignant
+SupprimerContenuUseCase ..> ResultatSuppression
+ContenuASupprimer ..> Action
+ContenuASupprimer ..> EX
+@enduml

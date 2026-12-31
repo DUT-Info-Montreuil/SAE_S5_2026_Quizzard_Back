@@ -1,0 +1,46 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+|Administrateur|
+start
+:Cliquer sur « Supprimer » (E12-5);
+|Navigateur (React)|
+:Afficher l'impact : espace libéré
+et séances conservées;
+|Administrateur|
+if (Confirmer ?) then (non)
+  stop
+else (oui)
+endif
+|Navigateur (React)|
+:Envoyer DELETE une seule fois;
+|Serveur (Spring Boot)|
+if (Administrateur, contenu trouvé,
+retrait permis ?) then (non)
+  :401, 403, 404 ou 409;
+  |Navigateur (React)|
+  :Afficher le message;
+  stop
+else (oui)
+endif
+|Serveur (Spring Boot)|
+if (Le contenu a des séances ?) then (oui)
+  :Archiver le contenu
+  et vider les chemins des fichiers;
+else (non)
+  :Supprimer les lignes du contenu;
+endif
+:Enregistrer l'avis de l'enseignant
+et l'action, puis valider la transaction;
+:Supprimer les fichiers du disque;
+:Journaliser l'espace libéré;
+|Navigateur (React)|
+:Afficher l'espace libéré
+et relire les listes;
+stop
+@enduml
