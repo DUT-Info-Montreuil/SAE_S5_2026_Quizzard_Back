@@ -15,6 +15,10 @@ Afin de libérer l'espace de stockage sans jamais toucher à l'historique des qu
 
 **Objets métier :** ContenuASupprimer, Action, ResultatSuppression, FichierOrphelin, AvisEnseignant.
 
+**Informations nécessaires :** le contenu ou le fichier choisi dans E12, et la confirmation de l'administrateur.
+
+**Résultat attendu :** la place est libérée, le contenu est archivé ou supprimé, et l'historique des séances est intact.
+
 **Écran :** E12 « Administration », élément 5 « Supprimer » et sa fenêtre de confirmation ; bandeau sur E2.
 
 **Hors périmètre :** la suppression d'une séance ou d'un participant (RGPD), la purge à échéance, la restauration
@@ -66,21 +70,39 @@ Afin de libérer l'espace de stockage sans jamais toucher à l'historique des qu
 
 ## 3. Diagrammes
 
+Le cas est décrit par cinq diagrammes : le cas d'utilisation, les étapes fonctionnelles, deux séquences (contenu, puis
+fichier orphelin) et les classes du back.
+
 ### Cas d'utilisation
 
 ![Figure 1 : cas d'utilisation de l'UC20](figures/uc20-cas-utilisation.png)
+
+L'UC20 a trois points d'extension, un par type de contenu : avec séances, sans séance, ou fichier orphelin.
 
 ### Étapes fonctionnelles
 
 ![Figure 2 : étapes fonctionnelles de l'UC20](figures/uc20-activite.png)
 
-### Séquence
+Le navigateur annonce l'impact avec les valeurs de la liste. La décision finale revient au serveur.
+
+### Séquence : cours ou quiz
 
 ![Figure 3 : séquence de la suppression d'un cours](figures/uc20-sequence.png)
 
+La transaction se termine avant la suppression des fichiers (règle 10).
+
+### Séquence : fichier orphelin
+
+![Figure 4 : séquence de la suppression d'un fichier orphelin](figures/uc20-sequence-orphelin.png)
+
+La liste des orphelins est recalculée : un fichier redevenu utile depuis l'affichage n'est pas supprimé.
+
 ### Classes
 
-![Figure 4 : classes de l'UC20](figures/uc20-classes.png)
+![Figure 5 : classes de l'UC20](figures/uc20-classes.png)
+
+Gris : infrastructure. Bleu : application. Jaune : domaine. Les implémentations des interfaces ne sont pas dessinées :
+DisqueFichiersStockage, PostgresRetraitRepository, PostgresAvisRepository et PostgresJournalEvenements (shared).
 
 ## 4. Spécifications techniques
 
@@ -96,6 +118,63 @@ Afin de libérer l'espace de stockage sans jamais toucher à l'historique des qu
 
 Les trois `DELETE` reprennent le contrat déjà utilisé par le front. Les deux routes d'avis sont proposées ici. Les
 `DELETE` et le `POST` exigent le jeton CSRF.
+
+### Contrat de la route `DELETE /api/admin/cours/{idCours}`
+
+| Rubrique | Contenu |
+|--------------------|------------------------------------------------------------|
+| Route | SuppressionController.supprimerCours, qui appelle SupprimerContenuUseCase |
+| Accès | Administrateur ; rôle et jeton CSRF vérifiés par Spring Security avant le contrôleur |
+| Requête | `idCours` dans le chemin, aucun corps |
+| Réponse | 200, ResultatResponse : `resultat` (`ARCHIVE` ou `SUPPRIME`), `espaceLibere` en octets, `nombreSeancesConservees` |
+| Erreurs | Corps au format commun (`error`, `request_id`) : tableau « Cas d'erreur » |
+| Appelée par | E12-5, après confirmation ; jamais renvoyée automatiquement |
+
+### Contrat de la route `DELETE /api/admin/quiz/{idQuiz}`
+
+| Rubrique | Contenu |
+|--------------------|------------------------------------------------------------|
+| Route | SuppressionController.supprimerQuiz, qui appelle SupprimerContenuUseCase |
+| Accès | Administrateur ; rôle et jeton CSRF vérifiés par Spring Security avant le contrôleur |
+| Requête | `idQuiz` dans le chemin, aucun corps |
+| Réponse | 200, ResultatResponse : `resultat` (`ARCHIVE` ou `SUPPRIME`), `espaceLibere` en octets, `nombreSeancesConservees` |
+| Erreurs | Corps au format commun (`error`, `request_id`) : tableau « Cas d'erreur » |
+| Appelée par | E12-5, après confirmation ; jamais renvoyée automatiquement |
+
+### Contrat de la route `DELETE /api/admin/fichiers/orphelins/{idFichier}`
+
+| Rubrique | Contenu |
+|--------------------|------------------------------------------------------------|
+| Route | SuppressionController.supprimerOrphelin, qui appelle SupprimerOrphelinUseCase |
+| Accès | Administrateur ; rôle et jeton CSRF vérifiés par Spring Security avant le contrôleur |
+| Requête | `idFichier` donné par `GET /api/admin/fichiers/orphelins`, aucun corps |
+| Réponse | 200, ResultatResponse : `resultat` toujours `SUPPRIME`, `espaceLibere` en octets, `nombreSeancesConservees` toujours 0 |
+| Erreurs | Corps au format commun (`error`, `request_id`) : tableau « Cas d'erreur » |
+| Appelée par | E12-5, après confirmation ; jamais renvoyée automatiquement |
+
+### Contrat de la route `GET /api/avis`
+
+| Rubrique | Contenu |
+|--------------------|------------------------------------------------------------|
+| Route | AvisController.lister, qui appelle LireAvisUseCase.lister |
+| Accès | Enseignant ; identifiant lu dans la session, jamais dans la requête |
+| Requête | Aucun paramètre |
+| Réponse | 200, liste de AvisResponse, du plus récent au plus ancien : `idAvis`, `type`, `titre`, `date` |
+| Erreurs | Corps au format commun (`error`, `request_id`) : tableau « Cas d'erreur » |
+| Appelée par | E2, à l'ouverture |
+
+### Contrat de la route `POST /api/avis/{idAvis}/lecture`
+
+| Rubrique | Contenu |
+|--------------------|------------------------------------------------------------|
+| Route | AvisController.marquerLu, qui appelle LireAvisUseCase.marquerLu |
+| Accès | Enseignant ; identifiant lu dans la session, jamais dans la requête ; jeton CSRF |
+| Requête | `idAvis` dans le chemin, aucun corps |
+| Réponse | 204 ; un avis déjà lu répond aussi 204 |
+| Erreurs | Corps au format commun (`error`, `request_id`) : tableau « Cas d'erreur » |
+| Appelée par | Bandeau de E2, bouton « J'ai compris » |
+
+### Exemples de réponses
 
 Résultat d'une suppression, avec `ARCHIVE` ou `SUPPRIME` :
 
@@ -183,6 +262,239 @@ Le titre est copié : un contenu supprimé n'a plus de ligne où le relire.
 | RetraitRepository | application/port | Lecture verrouillée et écritures en base |
 | FichiersStockage | application/port | Supprime un fichier du dossier de stockage et renvoie sa taille |
 | AvisRepository | application/port | Avis non lus, marquage |
+
+Chaque fiche décrit une méthode du cas d'usage, du domaine ou d'une interface dont dépend le cas d'usage. Les signatures
+sont en Java. Les exceptions sont celles du tableau « Cas d'erreur ».
+
+### Interface de la méthode executer (SupprimerContenuUseCase)
+
+| Rubrique | Contenu |
+|--------------------|------------------------------------------------------------|
+| Rôle | Fait retirer le contenu en base, supprime ensuite ses fichiers un par un, puis journalise l'espace libéré. |
+| Classe ou interface | SupprimerContenuUseCase : classe du cas d'usage, couche application, sans transaction propre |
+| Données renvoyées | ResultatSuppression |
+| Paramètres d'entrée | TypeContenu type, Long id |
+| Exceptions levées | CoursIntrouvableException ou QuizIntrouvableException (404), ContenuEnSeanceException et DernierQuizClassementException (409) |
+| API qui expose le service | `DELETE /api/admin/cours/{idCours}` et `DELETE /api/admin/quiz/{idQuiz}` |
+
+```java
+public ResultatSuppression executer(TypeContenu type, Long id)
+```
+
+### Interface de la méthode executer (SupprimerOrphelinUseCase)
+
+| Rubrique | Contenu |
+|--------------------|------------------------------------------------------------|
+| Rôle | Recalcule les orphelins, cherche le fichier demandé, supprime la ligne `image` s'il y en a une, puis le fichier, et journalise. |
+| Classe ou interface | SupprimerOrphelinUseCase : classe du cas d'usage, couche application |
+| Données renvoyées | ResultatSuppression : `SUPPRIME`, espace libéré, 0 séance |
+| Paramètres d'entrée | String idFichier |
+| Exceptions levées | FichierIntrouvableException (404) |
+| API qui expose le service | `DELETE /api/admin/fichiers/orphelins/{idFichier}` |
+
+```java
+public ResultatSuppression executer(String idFichier)
+```
+
+### Interface de la méthode retirer (RetirerContenu)
+
+| Rubrique | Contenu |
+|--------------------|------------------------------------------------------------|
+| Rôle | Verrouille le contenu, décide, archive ou supprime les lignes, enregistre l'avis et journalise, dans une seule transaction. |
+| Classe ou interface | RetirerContenu : classe de la couche application, à part pour que la transaction se termine avant la suppression des fichiers |
+| Données renvoyées | Retrait : action faite, chemins des fichiers, nombre de séances conservées |
+| Paramètres d'entrée | TypeContenu type, Long id |
+| Exceptions levées | CoursIntrouvableException ou QuizIntrouvableException (404), ContenuEnSeanceException et DernierQuizClassementException (409) |
+| API qui expose le service | Aucune : méthode interne, appelée par SupprimerContenuUseCase.executer |
+
+```java
+@Transactional
+public Retrait retirer(TypeContenu type, Long id)
+```
+
+### Interface de la méthode decider (ContenuASupprimer)
+
+| Rubrique | Contenu |
+|--------------------|------------------------------------------------------------|
+| Rôle | Applique les règles 2, 3, 6 et 7 : refuse si une séance est ouverte, archive s'il y a des séances, sinon supprime, sauf si un classement perdait son dernier quiz. |
+| Classe ou interface | ContenuASupprimer : objet du domaine, sans Spring ni base |
+| Données renvoyées | Action : `ARCHIVE` ou `SUPPRIME` |
+| Paramètres d'entrée | Aucun |
+| Exceptions levées | ContenuEnSeanceException, DernierQuizClassementException |
+| API qui expose le service | Aucune : méthode interne, appelée par RetirerContenu.retirer |
+
+```java
+public Action decider()
+```
+
+### Interface de la méthode trouverEtVerrouiller (RetraitRepository)
+
+| Rubrique | Contenu |
+|--------------------|------------------------------------------------------------|
+| Rôle | Verrouille le cours puis ses quiz, et lit ensuite les séances, les classements et les chemins des fichiers. |
+| Classe ou interface | RetraitRepository : interface de la couche application, implémentée par PostgresRetraitRepository |
+| Données renvoyées | `Optional<ContenuASupprimer>`, vide si le contenu n'existe pas |
+| Paramètres d'entrée | TypeContenu type, Long id |
+| Exceptions levées | Aucune |
+| API qui expose le service | Aucune : méthode interne, appelée par RetirerContenu.retirer |
+
+```java
+Optional<ContenuASupprimer> trouverEtVerrouiller(
+    TypeContenu type, Long id)
+```
+
+### Interface de la méthode archiver (RetraitRepository)
+
+| Rubrique | Contenu |
+|--------------------|------------------------------------------------------------|
+| Rôle | Fait les écritures de la ligne « Archiver » du tableau « Écritures en base ». Les séances ne sont pas touchées. |
+| Classe ou interface | RetraitRepository : interface de la couche application, implémentée par PostgresRetraitRepository |
+| Données renvoyées | Aucune (void) |
+| Paramètres d'entrée | ContenuASupprimer contenu, LocalDateTime maintenant |
+| Exceptions levées | Aucune |
+| API qui expose le service | Aucune : méthode interne, appelée par RetirerContenu.retirer |
+
+```java
+void archiver(ContenuASupprimer contenu, LocalDateTime maintenant)
+```
+
+### Interface de la méthode supprimer (RetraitRepository)
+
+| Rubrique | Contenu |
+|--------------------|------------------------------------------------------------|
+| Rôle | Supprime les lignes du contenu dans l'ordre du tableau « Écritures en base ». |
+| Classe ou interface | RetraitRepository : interface de la couche application, implémentée par PostgresRetraitRepository |
+| Données renvoyées | Aucune (void) |
+| Paramètres d'entrée | ContenuASupprimer contenu |
+| Exceptions levées | Aucune |
+| API qui expose le service | Aucune : méthode interne, appelée par RetirerContenu.retirer |
+
+```java
+void supprimer(ContenuASupprimer contenu)
+```
+
+### Interface de la méthode supprimerImageLibre (RetraitRepository)
+
+| Rubrique | Contenu |
+|--------------------|------------------------------------------------------------|
+| Rôle | Supprime la ligne d'une image si elle est toujours sans question et inutilisée, en une seule requête. |
+| Classe ou interface | RetraitRepository : interface de la couche application, implémentée par PostgresRetraitRepository |
+| Données renvoyées | `Optional<String>` : chemin du fichier, vide si l'image a été rattachée entre-temps |
+| Paramètres d'entrée | Long idImage |
+| Exceptions levées | Aucune |
+| API qui expose le service | Aucune : méthode interne, appelée par SupprimerOrphelinUseCase.executer ; vide devient FichierIntrouvableException |
+
+```java
+Optional<String> supprimerImageLibre(Long idImage)
+```
+
+### Interface de la méthode supprimer (FichiersStockage)
+
+| Rubrique | Contenu |
+|--------------------|------------------------------------------------------------|
+| Rôle | Supprime un fichier du dossier de stockage. Refuse un chemin qui en sort. Un échec est écrit dans les logs, sans exception. |
+| Classe ou interface | FichiersStockage : interface de la couche application, implémentée par DisqueFichiersStockage |
+| Données renvoyées | long : taille du fichier supprimé, 0 s'il était absent ou n'a pas pu être supprimé |
+| Paramètres d'entrée | String chemin, relatif au dossier de stockage |
+| Exceptions levées | IllegalArgumentException si le chemin sort du dossier : erreur de programmation |
+| API qui expose le service | Aucune : méthode interne, appelée par SupprimerContenuUseCase et SupprimerOrphelinUseCase |
+
+```java
+long supprimer(String chemin)
+```
+
+### Interface de la méthode lister (LireAvisUseCase)
+
+| Rubrique | Contenu |
+|--------------------|------------------------------------------------------------|
+| Rôle | Renvoie les avis non lus de l'enseignant connecté. |
+| Classe ou interface | LireAvisUseCase : classe du cas d'usage, couche application |
+| Données renvoyées | `List<AvisEnseignant>`, du plus récent au plus ancien |
+| Paramètres d'entrée | Long idEnseignant |
+| Exceptions levées | Aucune |
+| API qui expose le service | `GET /api/avis` |
+
+```java
+@Transactional(readOnly = true)
+public List<AvisEnseignant> lister(Long idEnseignant)
+```
+
+### Interface de la méthode marquerLu (LireAvisUseCase)
+
+| Rubrique | Contenu |
+|--------------------|------------------------------------------------------------|
+| Rôle | Marque un avis comme lu, s'il appartient à l'enseignant connecté. |
+| Classe ou interface | LireAvisUseCase : classe du cas d'usage, couche application |
+| Données renvoyées | Aucune (void) |
+| Paramètres d'entrée | Long idAvis, Long idEnseignant |
+| Exceptions levées | AvisIntrouvableException (404) si l'avis n'existe pas ou appartient à un autre |
+| API qui expose le service | `POST /api/avis/{idAvis}/lecture` |
+
+```java
+@Transactional
+public void marquerLu(Long idAvis, Long idEnseignant)
+```
+
+### Interface de la méthode enregistrer (AvisRepository)
+
+| Rubrique | Contenu |
+|--------------------|------------------------------------------------------------|
+| Rôle | Enregistre l'avis destiné à l'enseignant propriétaire. |
+| Classe ou interface | AvisRepository : interface de la couche application, implémentée par PostgresAvisRepository |
+| Données renvoyées | Aucune (void) |
+| Paramètres d'entrée | AvisEnseignant avis |
+| Exceptions levées | Aucune |
+| API qui expose le service | Aucune : méthode interne, appelée par RetirerContenu.retirer |
+
+```java
+void enregistrer(AvisEnseignant avis)
+```
+
+### Interface de la méthode nonLus (AvisRepository)
+
+| Rubrique | Contenu |
+|--------------------|------------------------------------------------------------|
+| Rôle | Lit les avis dont `date_lecture` est NULL. |
+| Classe ou interface | AvisRepository : interface de la couche application, implémentée par PostgresAvisRepository |
+| Données renvoyées | `List<AvisEnseignant>` |
+| Paramètres d'entrée | Long idEnseignant |
+| Exceptions levées | Aucune |
+| API qui expose le service | Aucune : méthode interne, appelée par LireAvisUseCase.lister |
+
+```java
+List<AvisEnseignant> nonLus(Long idEnseignant)
+```
+
+### Interface de la méthode marquerLu (AvisRepository)
+
+| Rubrique | Contenu |
+|--------------------|------------------------------------------------------------|
+| Rôle | Renseigne `date_lecture` si elle est vide. |
+| Classe ou interface | AvisRepository : interface de la couche application, implémentée par PostgresAvisRepository |
+| Données renvoyées | boolean : faux si aucun avis de cet enseignant n'a cet identifiant |
+| Paramètres d'entrée | Long idAvis, Long idEnseignant, LocalDateTime maintenant |
+| Exceptions levées | Aucune |
+| API qui expose le service | Aucune : méthode interne, appelée par LireAvisUseCase.marquerLu |
+
+```java
+boolean marquerLu(
+    Long idAvis, Long idEnseignant, LocalDateTime maintenant)
+```
+
+### Interface de la méthode actionSensible (JournalEvenements)
+
+| Rubrique | Contenu |
+|--------------------|------------------------------------------------------------|
+| Rôle | Écrit les actions du tableau « Journal » dans les logs et dans `journal_evenement`. |
+| Classe ou interface | JournalEvenements : interface partagée (shared), existe déjà |
+| Données renvoyées | Aucune (void) |
+| Paramètres d'entrée | String nom, `Map<String, Object>` champs : identifiants et nombres seulement |
+| Exceptions levées | IllegalArgumentException si le nom dépasse 30 caractères |
+| API qui expose le service | Aucune : méthode interne, appelée par RetirerContenu, SupprimerContenuUseCase et SupprimerOrphelinUseCase |
+
+```java
+void actionSensible(String nom, Map<String, Object> champs)
+```
 
 ### Tests attendus
 

@@ -1,0 +1,38 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+hide footbox
+actor Administrateur as A
+participant "Navigateur\n(React)" as N
+participant "Suppression\nController" as C
+participant "SupprimerOrphelin\nUseCase" as U
+participant "SuivreStockage\nUseCase" as S
+participant "Retrait\nRepository" as R
+participant "Fichiers\nStockage" as F
+participant "Journal\nEvenements" as J
+A -> N : confirme la suppression
+N -> C : DELETE /api/admin/fichiers/orphelins/{idFichier}
+C -> U : executer(idFichier)
+U -> S : orphelins()
+S --> U : liste à jour
+alt #FFECEC absent de la liste
+  U --> N : 404 FICHIER_INTROUVABLE
+else #White fichier du disque
+  U -> F : supprimer(chemin)
+  F --> U : octets libérés
+else #White image sans question
+  U -> R : supprimerImageLibre(idImage)
+  R --> U : chemin du fichier
+  U -> F : supprimer(chemin)
+  F --> U : octets libérés
+end
+U -> J : actionSensible("orphelin_supprime")
+U --> C : ResultatSuppression
+C --> N : 200 {SUPPRIME, espaceLibere, 0}
+N --> A : espace libéré
+@enduml

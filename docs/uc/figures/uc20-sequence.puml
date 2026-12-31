@@ -13,6 +13,7 @@ participant "Suppression\nController" as C
 participant "SupprimerContenu\nUseCase" as U
 participant "RetirerContenu\n(transaction)" as T
 participant "Retrait\nRepository" as R
+participant "Avis\nRepository" as V
 participant "Fichiers\nStockage" as F
 participant "Journal\nEvenements" as J
 A -> N : confirme la suppression
@@ -33,7 +34,7 @@ else #White aucune séance
   T -> R : supprimer()
   T -> J : actionSensible("contenu_supprime")
 end
-T -> R : enregistrerAvis()
+T -> V : enregistrer(avis)
 T --> U : chemins des fichiers, séances conservées
 deactivate T
 note over U, T : transaction validée

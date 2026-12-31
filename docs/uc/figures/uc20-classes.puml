@@ -7,63 +7,108 @@ skinparam backgroundColor white
 skinparam packageStyle rectangle
 set separator none
 skinparam classAttributeIconSize 0
-package "infrastructure.web" {
-  class SuppressionController
+package "Infrastructure" #EEEEEE {
+  class SuppressionController {
+    +supprimerCours(idCours) : ResultatResponse
+    +supprimerQuiz(idQuiz) : ResultatResponse
+    +supprimerOrphelin(idFichier) : ResultatResponse
+  }
+  class AvisController {
+    +lister() : List<AvisResponse>
+    +marquerLu(idAvis) : void
+  }
 }
-package "application" {
+package "Application" #DDEBFA {
   class SupprimerContenuUseCase {
-    +executer(TypeContenu, Long) : ResultatSuppression
+    -retirerContenu : RetirerContenu
+    -fichiers : FichiersStockage
+    -journal : JournalEvenements
+    +executer(type, id) : ResultatSuppression
   }
   class SupprimerOrphelinUseCase {
-    +executer(String) : ResultatSuppression
+    -suivreStockage : SuivreStockageUseCase
+    -contenus : RetraitRepository
+    -fichiers : FichiersStockage
+    -journal : JournalEvenements
+    +executer(idFichier) : ResultatSuppression
   }
-  class RetirerContenu {
-    <<transactionnel>>
-    +retirer(TypeContenu, Long) : Retrait
+  class RetirerContenu <<@Transactional>> {
+    -contenus : RetraitRepository
+    -avis : AvisRepository
+    -journal : JournalEvenements
+    -horloge : Clock
+    +retirer(type, id) : Retrait
   }
-  interface RetraitRepository {
-    +trouverEtVerrouiller(TypeContenu, Long)
-    +archiver(ContenuASupprimer)
-    +supprimer(ContenuASupprimer)
-    +enregistrerAvis(AvisEnseignant)
+  class LireAvisUseCase {
+    -avis : AvisRepository
+    +lister(idEnseignant) : List<AvisEnseignant>
+    +marquerLu(idAvis, idEnseignant) : void
   }
   interface FichiersStockage {
-    +supprimer(String chemin) : long
+    +supprimer(chemin) : long
+  }
+  interface RetraitRepository {
+    +trouverEtVerrouiller(type, id) : Optional<ContenuASupprimer>
+    +archiver(contenu, maintenant) : void
+    +supprimer(contenu) : void
+    +supprimerImageLibre(idImage) : Optional<String>
+  }
+  interface AvisRepository {
+    +enregistrer(avis) : void
+    +nonLus(idEnseignant) : List<AvisEnseignant>
+    +marquerLu(idAvis, idEnseignant, maintenant) : boolean
   }
 }
-package "domain" {
-  class ContenuASupprimer {
-    type : TypeContenu
-    id : Long
-    nombreSeances : int
-    seanceOuverte : boolean
-    seulQuizDUnClassement : boolean
-    chemins : List<String>
+package "Domaine" #FFF6D6 {
+  class ContenuASupprimer <<record>> {
+    -type : TypeContenu
+    -id : Long
+    -titre : String
+    -idEnseignant : Long
+    -nombreSeances : int
+    -seanceOuverte : boolean
+    -videraitUnClassement : boolean
+    -chemins : List<String>
     +decider() : Action
+  }
+  class ResultatSuppression <<record>> {
+    -resultat : Action
+    -espaceLibere : long
+    -nombreSeancesConservees : int
+  }
+  class AvisEnseignant <<record>> {
+    -idAvis : Long
+    -idEnseignant : Long
+    -type : TypeAvis
+    -titreContenu : String
+    -dateCreation : Instant
   }
   enum Action {
     ARCHIVE
     SUPPRIME
   }
-  class ResultatSuppression {
-    resultat : Action
-    espaceLibere : long
-    nombreSeancesConservees : int
-  }
-  class AvisEnseignant {
-    idEnseignant : Long
-    type : TypeAvis
-    titreContenu : String
+  class "Exceptions métier" as EX <<exceptions>> {
+    CoursIntrouvableException
+    QuizIntrouvableException
+    FichierIntrouvableException
+    AvisIntrouvableException
+    ContenuEnSeanceException
+    DernierQuizClassementException
   }
 }
-SuppressionController --> SupprimerContenuUseCase
-SuppressionController --> SupprimerOrphelinUseCase
-SupprimerContenuUseCase --> RetirerContenu
-SupprimerContenuUseCase --> FichiersStockage
-SupprimerOrphelinUseCase --> FichiersStockage
-RetirerContenu --> RetraitRepository
-RetirerContenu ..> ContenuASupprimer
-RetirerContenu ..> AvisEnseignant
-ContenuASupprimer ..> Action
+SuppressionController ..> SupprimerContenuUseCase
+SuppressionController ..> SupprimerOrphelinUseCase
+AvisController ..> LireAvisUseCase
+SupprimerContenuUseCase ..> RetirerContenu
+SupprimerContenuUseCase ..> FichiersStockage
+SupprimerOrphelinUseCase ..> FichiersStockage
+SupprimerOrphelinUseCase ..> RetraitRepository
+RetirerContenu ..> RetraitRepository
+RetirerContenu ..> AvisRepository
+LireAvisUseCase ..> AvisRepository
+RetraitRepository ..> ContenuASupprimer
+AvisRepository ..> AvisEnseignant
 SupprimerContenuUseCase ..> ResultatSuppression
+ContenuASupprimer ..> Action
+ContenuASupprimer ..> EX
 @enduml
