@@ -1,0 +1,206 @@
+# Cas d'utilisation : Suivre l'espace de stockage (UC19)
+
+> Auteur : Sergio Teixeira Goncalves. Dossier de conception QUIZZARD-215, story QUIZZARD-26.
+> Sources : maquette de l'écran E12 (cahier des charges, figure 40), extraits du cahier (§3.5) repris dans la fiche
+> UC20 du front, code et schéma du back au 18/12/2026. La fiche UC19 du cahier (§3.5.1) est à relire : elle n'est pas
+> dans les dépôts. **(proposé)** : choix de ce dossier. **(à valider)** : attend une réponse du client.
+
+## 1. Définition
+
+En tant qu'administrateur de l'application,\
+Je souhaite voir l'espace occupé, les contenus les plus volumineux et les fichiers orphelins,\
+Afin de libérer de la place avant que le serveur soit plein.
+
+**Acteur :** administrateur.
+
+**Objets métier :** OccupationStockage, SeuilAlerte, Contenu, FichierOrphelin, ActionAdministration.
+
+**Écran :** E12 « Administration », éléments 2, 3, 4 et 6.
+
+**Hors périmètre :** la suppression (UC20, élément 5), la connexion et la déconnexion (UC1, élément 1), la purge
+automatique des séances.
+
+### Règles
+
+1. Seul le rôle `ADMINISTRATEUR` accède à E12 et à `/api/admin/**`. Ce contrôle existe déjà (QUIZZARD-152).
+2. L'administrateur voit des titres, des tailles, des dates et le nom de l'enseignant. Il ne voit jamais une réponse,
+   un score, un pseudonyme ni l'identité d'un étudiant.
+3. **Occupation :** espace utilisé et espace total du disque qui porte `STOCKAGE_DOSSIER`. La maquette affiche aussi
+   la part de l'historique des séances et celle des fichiers orphelins.
+4. **Alerte :** affichée quand l'espace utilisé atteint le seuil. La maquette montre 80 %, valeur par défaut
+   réglable.
+5. **Taille d'un quiz :** ses images encore présentes (questions, propositions, éléments à relier).
+6. **Taille d'un cours :** les PDF encore présents de toutes ses versions, plus les images de ses quiz **(proposé)**.
+   C'est l'espace que sa suppression libère. Un quiz est donc compté dans sa ligne et dans celle de son cours :
+   l'écran n'additionne pas les lignes.
+7. **Séances conservées :** nombre de séances clôturées du contenu, et date de la dernière.
+8. **Fichier orphelin :** l'un des trois cas ci-dessous.
+   - fichier du disque qu'aucune ligne `version_cours` ou `image` ne désigne ;
+   - fichier resté dans `temporaire/` après un import interrompu ;
+   - image sans question, qu'aucune proposition ni paire n'utilise.
+9. **Délai de 24 h (proposé) :** un fichier ou une image de moins de 24 h n'est jamais orphelin. Une image envoyée
+   dans l'éditeur reste sans question jusqu'à l'enregistrement : sans ce délai, l'administrateur pourrait supprimer
+   l'image d'un enseignant en train d'écrire sa question.
+10. Les contenus et les orphelins sont triés du plus volumineux au plus léger. Le tableau des contenus peut être trié
+    autrement dans le navigateur.
+11. **Journal :** les 50 dernières actions d'administration **(proposé)**, en lecture seule. L'ouverture de E12 y
+    figure aussi (« Consultation » sur la maquette).
+
+## 2. Cas d'erreur
+
+| Cas | Origine | HTTP | Code | Message |
+|-------------------|---------------------|--------|--------------|------------------------------|
+| Session absente ou expirée | Spring Security | 401 | — | « Vous devez être connecté. » Le front revient à E1. |
+| Compte enseignant | Spring Security | 403 | — | « Action non autorisée. » Le front ouvre E2. |
+| Dossier de stockage illisible | StockageFichierException | 500 | `ERREUR_SERVEUR` | « Une erreur est survenue. Réessayez dans un instant. » |
+| Base de données en panne | Accès aux données | 500 | `ERREUR_SERVEUR` | Même message. |
+
+Ces réponses existent déjà dans `GestionnaireErreurs` : aucune nouvelle exception. Chaque bloc de E12 a sa propre
+route. Si l'une échoue, les autres s'affichent et le bloc en erreur propose « Réessayer ».
+
+## 3. Diagrammes
+
+### Cas d'utilisation
+
+![Figure 1 : cas d'utilisation de l'UC19](figures/uc19-cas-utilisation.png)
+
+### Étapes fonctionnelles
+
+![Figure 2 : étapes fonctionnelles de l'UC19](figures/uc19-activite.png)
+
+### Séquence
+
+![Figure 3 : séquence de l'UC19](figures/uc19-sequence.png)
+
+### Classes
+
+![Figure 4 : classes de l'UC19](figures/uc19-classes.png)
+
+## 4. Spécifications techniques
+
+### Routes
+
+| Méthode et route | Réponse 200 | Origine du format |
+|--------------------------------|----------------------------|--------------------------|
+| `GET /api/admin/stockage` | Occupation et alerte | Proposé ici |
+| `GET /api/admin/contenus` | Liste des cours et des quiz | Contrat déjà utilisé par le front |
+| `GET /api/admin/fichiers/orphelins` | Liste des fichiers orphelins | Contrat déjà utilisé par le front |
+| `GET /api/admin/journal` | 50 dernières actions | Proposé ici |
+
+Tailles en octets, dates en ISO 8601.
+
+`GET /api/admin/stockage` :
+
+```json
+{ "totalOctets": 536870912000, "utiliseOctets": 323196289024,
+  "historiqueSeancesOctets": 12884901888, "orphelinsOctets": 437256192,
+  "seuilAlertePourcent": 80, "alerte": false }
+```
+
+`GET /api/admin/contenus` :
+
+```json
+[ { "type": "COURS", "id": 12, "titre": "CM 2 Réseaux", "numeroVersion": 4,
+    "enseignant": "J. Martin", "taille": 1932735283, "nombreSeances": 6,
+    "dateDerniereSeance": "2026-09-12T10:15:00+02:00", "archive": false },
+  { "type": "QUIZ", "id": 31, "titre": "Quiz révision S3", "numeroVersion": null,
+    "enseignant": "J. Martin", "taille": 220200960, "nombreSeances": 2,
+    "dateDerniereSeance": "2026-06-19T09:00:00+02:00", "archive": true } ]
+```
+
+`GET /api/admin/fichiers/orphelins` :
+
+```json
+[ { "idFichier": "f-dGVtcG9yYWlyZS9pbXBvcnQtNDgyOTEzLnBkZg", "nom": "import-482913.pdf",
+    "taille": 432013312, "date": "2026-09-14T08:30:00+02:00" } ]
+```
+
+`GET /api/admin/journal` :
+
+```json
+[ { "date": "2026-10-09T14:02:00+02:00", "action": "SUPPRESSION_FICHIERS",
+    "nom": "Quiz révision S3", "espaceLibere": 220200960, "nombreSeances": null },
+  { "date": "2026-10-09T14:01:00+02:00", "action": "ARCHIVAGE",
+    "nom": "Quiz révision S3", "espaceLibere": null, "nombreSeances": 2 },
+  { "date": "2026-09-25T17:15:00+02:00", "action": "CONSULTATION",
+    "nom": null, "espaceLibere": null, "nombreSeances": null } ]
+```
+
+- `idFichier` est opaque pour le front : `f-` suivi du chemin relatif en Base64url, ou `i-` suivi de l'identifiant
+  d'une image sans question.
+- `nom` d'un orphelin est son nom sur le disque, tiré au hasard. Le nom d'origine donné par l'enseignant n'est pas
+  affiché.
+
+### Calculs
+
+| Donnée | Calcul |
+|------------------------|------------------------------------------------------------|
+| Total et utilisé | `FileStore` du dossier de stockage : `getTotalSpace()`, puis total moins `getUsableSpace()` |
+| Historique des séances | Somme de `pg_total_relation_size` pour `session_quiz`, `seance_question`, `participant`, `correction`, `reponse`, `reponse_choix`, `reponse_lien` |
+| Taille d'un contenu | Somme de `taille_octets` des lignes dont `chemin_stockage` n'est pas NULL |
+| Orphelins | Fichiers du disque moins les chemins connus en base, puis images sans question, puis délai de 24 h |
+
+Si PostgreSQL est sur un autre disque que les fichiers, la part de l'historique n'est pas incluse dans l'espace
+utilisé : à vérifier sur le serveur de l'IUT **(à valider)**.
+
+### Journal
+
+- L'ouverture de E12 écrit `stockage_consulte` avec `JournalEvenements.actionSensible`, dans
+  `GET /api/admin/stockage` seulement. Le front relit cette route à l'ouverture, pas après une suppression, pour ne
+  pas créer de fausse consultation.
+- `actionSensible` écrit aussi dans les logs : on n'y met que des identifiants. Le titre affiché est relu dans `cours`
+  ou `quiz`. Si le contenu a été supprimé, la ligne affiche « Cours n° 12 » ou « Quiz n° 31 ».
+
+### Configuration et base
+
+| Propriété | Variable | Défaut |
+|--------------------------------|---------------------------|----------|
+| `quizzard.stockage.dossier` (existe) | `STOCKAGE_DOSSIER` | `stockage` |
+| `quizzard.stockage.seuil-alerte` (à créer) | `STOCKAGE_SEUIL_ALERTE` | `80` |
+
+Le seuil est un entier de 1 à 100 ; une autre valeur empêche le démarrage. **Aucune migration :** toutes les colonnes
+utiles existent.
+
+## 5. Services fonctionnels
+
+| Classe | Couche | Rôle |
+|--------------------------|----------------------|----------------------------------------|
+| StockageController | infrastructure/web | Les quatre routes, sans règle métier |
+| SuivreStockageUseCase | application | Une méthode par bloc de E12, journal de la consultation |
+| OccupationStockage, SeuilAlerte | domain | Calcul de l'alerte |
+| RegleOrphelins | domain | Règles 8 et 9, sans accès au disque ni à la base |
+| ParcoursStockage | application/port | Taille du disque et liste des fichiers |
+| ContenusRepository | application/port | Contenus, chemins connus, images sans question, taille de l'historique |
+| JournalAdministration | application/port | Dernières actions d'administration |
+
+Les adaptateurs sont dans `administration/infrastructure`. Ils lisent les tables en SQL propre à la feature, comme le
+fait déjà `seance`, sans importer l'infrastructure de `cours` ou de `quiz`.
+
+### Tests attendus
+
+- Domaine : alerte juste sous le seuil, au seuil et au-dessus ; chacun des trois cas d'orphelin ; image de 23 h et de
+  25 h ; image sans question mais utilisée par une proposition.
+- Contrôleur : 200 pour l'administrateur, 401 sans session, 403 pour un enseignant.
+- Base (Testcontainers) : cours à deux versions dont une sans fichier ; quiz avec images de réponses ; contenu sans
+  séance ; aucune donnée d'étudiant dans les réponses.
+
+## 6. Écran E12
+
+| N° | Élément | Contenu | État du front |
+|------|--------------------|------------------------------------------|----------------------|
+| 2 | Occupation du serveur | Jauge avec repère du seuil ; espace utilisé, seuil, historique, orphelins | À faire |
+| 3 | Contenus | Enseignant, titre et type, taille, séances, dernière séance, étiquette « Archivé » | Fait, tri au choix à faire |
+| 4 | Fichiers orphelins | Nom, date, taille | Fait |
+| 6 | Journal des actions | Date, action, contenu, espace libéré ou séances conservées | À faire |
+
+Au-delà du seuil, la jauge change de couleur et affiche « Espace presque plein : 85 % utilisés. » **(proposé)**.
+Listes vides : « Aucun cours ni quiz. », « Aucun fichier orphelin. », « Aucune action. » **(proposé)**.
+
+## 7. Points à valider
+
+| N° | Question | Proposition |
+|------|------------------------------------------|----------------------------------------|
+| 1 | Où l'administrateur règle-t-il le seuil ? | Variable d'environnement, pas d'écran |
+| 2 | Quel délai avant de déclarer un fichier orphelin ? | 24 h |
+| 3 | Les anciennes versions d'un cours ont-elles leur propre ligne ? | Non, elles comptent dans la taille du cours |
+| 4 | PostgreSQL et les fichiers sont-ils sur le même disque ? | À demander à l'exploitant |

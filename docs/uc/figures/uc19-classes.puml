@@ -1,0 +1,73 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam packageStyle rectangle
+set separator none
+skinparam classAttributeIconSize 0
+package "infrastructure.web" {
+  class StockageController
+}
+package "application" {
+  class SuivreStockageUseCase {
+    +occupation() : OccupationStockage
+    +contenus() : List<Contenu>
+    +orphelins() : List<FichierOrphelin>
+    +journal() : List<ActionAdministration>
+  }
+  interface ParcoursStockage {
+    +volume() : Volume
+    +fichiers() : List<FichierDisque>
+  }
+  interface ContenusRepository {
+    +listerContenus() : List<Contenu>
+    +cheminsConnus() : Set<String>
+    +imagesSansQuestion() : List<ImageLibre>
+    +tailleHistorique() : long
+  }
+  interface JournalAdministration {
+    +dernieres(int nombre) : List<ActionAdministration>
+  }
+}
+package "domain" {
+  class OccupationStockage {
+    totalOctets : long
+    utiliseOctets : long
+    historiqueSeancesOctets : long
+    orphelinsOctets : long
+    seuil : SeuilAlerte
+    +alerte() : boolean
+  }
+  class SeuilAlerte {
+    pourcentage : int
+  }
+  class RegleOrphelins {
+    +orphelins(...) : List<FichierOrphelin>
+  }
+  class FichierOrphelin {
+    idFichier : String
+    nom : String
+    tailleOctets : long
+    date : Instant
+  }
+  class Contenu {
+    type : TypeContenu
+    id : Long
+    titre : String
+    tailleOctets : long
+    nombreSeances : int
+    archive : boolean
+  }
+}
+StockageController --> SuivreStockageUseCase
+SuivreStockageUseCase --> ParcoursStockage
+SuivreStockageUseCase --> ContenusRepository
+SuivreStockageUseCase --> JournalAdministration
+SuivreStockageUseCase ..> RegleOrphelins
+SuivreStockageUseCase ..> OccupationStockage
+ContenusRepository ..> Contenu
+OccupationStockage *-- SeuilAlerte
+RegleOrphelins ..> FichierOrphelin
+@enduml

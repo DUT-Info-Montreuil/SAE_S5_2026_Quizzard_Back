@@ -1,0 +1,50 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+hide footbox
+actor Administrateur as A
+participant "Navigateur\n(React)" as N
+participant "Spring\nSecurity" as SEC
+participant "Stockage\nController" as C
+participant "SuivreStockage\nUseCase" as U
+participant "Parcours\nStockage" as F
+participant "Contenus\nRepository" as R
+participant "Journal\nEvenements" as J
+A -> N : ouvre /administration
+N -> SEC : GET /api/admin/stockage
+alt #FFECEC pas connecté ou pas administrateur
+  SEC --> N : 401 ou 403
+else #White administrateur
+  SEC -> C : occupation()
+  C -> U : occupation()
+  U -> F : volume() et fichiers()
+  F --> U : total, utilisé, fichiers
+  U -> R : cheminsConnus(), tailleHistorique()
+  R --> U : chemins, octets
+  U -> U : calculer orphelins et alerte
+  U -> J : actionSensible("stockage_consulte")
+  U --> C : OccupationStockage
+  C --> N : 200 occupation
+end
+par
+  N -> C : GET /api/admin/contenus
+  C -> U : contenus()
+  U -> R : listerContenus()
+  R --> U : contenus
+  U --> N : 200 contenus
+else
+  N -> C : GET /api/admin/fichiers/orphelins
+  C -> U : orphelins()
+  U --> N : 200 fichiers orphelins
+else
+  N -> C : GET /api/admin/journal
+  C -> U : journal()
+  U --> N : 200 actions
+end
+N --> A : jauge, tableaux et journal
+@enduml
