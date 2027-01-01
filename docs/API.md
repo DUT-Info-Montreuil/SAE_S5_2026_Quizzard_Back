@@ -20,6 +20,7 @@ Contrat entre le back-end Spring Boot et le front React : routes REST et canal t
 | Dates | ISO 8601 (`2026-11-12T14:05:00`), heure du serveur |
 | Identifiants | Entiers (`id*`) ; les séances sont aussi désignées par leur `codeAcces` dans les routes publiques |
 | Pagination | Inutile aux volumes prévus ; si besoin plus tard : `?page=0&taille=50` |
+| Nom de fichier | En-tête `Content-Disposition` de l'export CSV (§3.7), exposé au front par CORS |
 | Traçabilité | Chaque réponse porte l'en-tête `X-Request-Id`, exposé au front par CORS |
 | Heure du serveur | En-tête `Date` de chaque réponse, exposé au front par CORS (calage du décompte, §4) |
 
@@ -1000,7 +1001,7 @@ de l'UC12 et du reste de l'API (`nombreParticipants`, `scoreTotal`). C'est aussi
 | `GET` | `/api/sessions/{idSession}/questions/{idQuestion}/reponses-libres` | Ens. | S | **Fait (UC16).** Énoncé, motifs et groupes de réponses identiques avec leur statut (E11) |
 | `POST` | `/api/sessions/{idSession}/questions/{idQuestion}/motifs/test` | Ens. | S | **Fait (UC16).** Tester un motif sur les groupes à examiner, sans écriture |
 | `PUT` | `/api/sessions/{idSession}/questions/{idQuestion}/corrections` | Ens. | S | **Fait (UC16).** « Enregistrer et recalculer » : décisions, points finaux, scores |
-| `GET` | `/api/sessions/{idSession}/export.csv` | Ens. | S | Export CSV (`text/csv`), journalisé |
+| `GET` | `/api/sessions/{idSession}/export.csv` | Ens. | S | **Fait (UC18).** Fichier CSV des résultats (`text/csv`), journalisé (E10, « Exporter en CSV ») |
 
 La route « ajouter un motif et l'appliquer » et la route `POST /api/sessions/{idSession}/recalcul` prévues au départ
 sont remplacées par le test d'un motif et par le recalcul fait dans la même requête que les décisions (dossier de
@@ -1066,6 +1067,27 @@ le mode de la séance, figé au lancement. Les filtres (date, noté, étudiant) 
   `null` quand il n'y a rien à moyenner, le front masque alors la carte.
 - `nbReponsesAExaminer` : réponses libres pas encore corrigées ; un quiz noté ne doit pas servir à l'évaluation tant
   qu'il en reste.
+
+**Fait (UC18) : exporter les résultats en CSV** (bouton « Exporter en CSV » de E10). Enseignant connecté, propriétaire
+de la séance ; cours ou quiz archivé accepté. Pas de corps, pas de jeton CSRF. Mêmes cas d'erreur que
+`GET …/resultats` (400, 401, 403, 404 `SEANCE_INTROUVABLE`, 409 `SEANCE_NON_TERMINEE`, 500 `ERREUR_SERVEUR`), avec le
+corps JSON commun et jamais de fichier ; pour un 500, le front affiche « L'export a échoué, réessayez. ».
+
+`GET /api/sessions/{idSession}/export.csv` → `200`, `Content-Type: text/csv;charset=UTF-8`, `Cache-Control: no-store`,
+`Content-Disposition: attachment; filename="resultats-quiz-1-2026-10-06.csv"` :
+
+```text
+Rang;Nom;Prénom;Identifiant;Identité vérifiée;Pseudo;Q1 - Quel port pour HTTP ?;Q2 - Expliquez le polymorphisme;Total
+1;Martin;Camille;cmartin;oui;Capybara;1000;900;1900
+2;Leroy;Sarah;sleroy;non;NullPointer;760;0;760
+```
+
+- Tous les participants de la séance, dans l'ordre de `participants` ; mêmes rangs, points et totaux que
+  `GET …/resultats`. Le filtre « Étudiant… » de E10 ne s'applique pas. Sans participant : l'en-tête seul.
+- Quiz non noté : colonnes `Rang;Pseudo;Q1 - …;Total`, sans aucune identité.
+- Nom du fichier : `resultats-{titre du quiz}-{date de clôture}.csv`, terminé par `-provisoire` pour un quiz noté qui a
+  encore des réponses à examiner. Format détaillé (encodage, guillemets, formules) : DESIGN.md §8.
+- Action sensible `resultats_exportes`. Le fichier n'est envoyé qu'une fois la trace écrite.
 
 **Fait (UC16) : corriger les réponses libres** (écran E11, ouvert depuis les résultats de la séance). Enseignant
 connecté, propriétaire de la séance ; jeton CSRF pour `POST` et `PUT`. Les trois routes renvoient

@@ -194,7 +194,7 @@ Principes :
   (au mieux) en quiz non noté.
 - La correction des réponses libres se fait **après** la séance ; une décision s'applique à toutes les réponses qui
   ont le même texte normalisé (`correction`), puis les scores et les classements sont recalculés.
-- L'export CSV est une action sensible journalisée.
+- L'export CSV (UC18) relit la séance avec le calcul de l'UC17 et n'est envoyé qu'une fois journalisé (action sensible).
 
 ---
 

@@ -347,8 +347,26 @@ La règle exacte de repérage (taille du repère, tolérance) est à confirmer p
   qui la remplace dans les pages, sans réordonner les séances passées (QUIZZARD-138).
 - Par participant : rang, pseudonyme (ou identité en quiz noté, visible du seul enseignant propriétaire), score,
   détail des réponses, marque « identité non vérifiée ».
-- Export CSV : UTF-8 avec BOM (ouverture correcte dans Excel), séparateur `;`, une ligne par participant et une
-  colonne par question **(à valider)**. L'export est une action sensible journalisée.
+
+### Exporter les résultats en CSV (UC18)
+
+- Un fichier par séance terminée, pour son seul enseignant. `ExporterResultatsUseCase` réutilise les lectures et le
+  calcul de l'UC17 (`ResultatSession.calculer`) ; la mise en forme est une fonction pure du domaine (`ExportCsv`), sans
+  bibliothèque externe. Le fichier est construit en mémoire et le serveur n'en garde aucune copie.
+- Format : UTF-8 avec BOM (ouverture correcte dans Excel), séparateur `;`, lignes terminées par CRLF. Une valeur qui
+  contient `;`, un guillemet ou un retour à la ligne est mise entre guillemets, ses guillemets sont doublés.
+- Colonnes : Rang, Nom, Prénom, Identifiant, Identité vérifiée (oui ou non), Pseudo, une par question, Total. Un quiz
+  non noté n'a aucune colonne d'identité (elle n'est même pas lue en base). Identité inconnue : cellules vides.
+- Titre d'une question : `Q1 - énoncé`, retours à la ligne remplacés par des espaces ; un énoncé de plus de
+  60 caractères est réduit aux 60 premiers, suivis de « … » **(titre et limite à valider avec le client)**.
+- Formules : un nom ou un identifiant non vérifié est saisi par l'étudiant. Toute valeur de texte qui commence par
+  `=`, `+`, `-`, `@`, une tabulation ou un retour chariot est précédée d'une apostrophe.
+- Nom du fichier : titre du quiz en minuscules, sans accent, le reste remplacé par des tirets, puis la date de clôture ;
+  `-provisoire` à la fin pour un quiz noté qui a encore des réponses à examiner.
+- Transaction `REPEATABLE READ` : la séance est lue en plusieurs requêtes ; une correction (UC16) enregistrée au même
+  moment ne peut pas donner un total différent de la somme des points.
+- Action sensible `resultats_exportes` : `cible` (idSession), `estNote`, `nbQuestions`, `nbParticipants`,
+  `nbReponsesAExaminer`. Ni identité, ni pseudonyme, ni nom de fichier. Si la trace échoue, l'export échoue (500).
 
 ## 9. Fonctions COULD (plus tard)
 
