@@ -68,9 +68,10 @@ record ResultatsSeanceResponse(Long idSession, String titreQuiz, OffsetDateTime 
                         .toList(),
                 res.participants().stream()
                         .map(p -> new ParticipantResponse(p.rang(), p.idParticipant(), p.pseudonyme(),
-                                p.identite(), p.identiteVerifiee(), p.points().stream()
-                                .map(q -> new PointsResponse(q.idQuestion(), q.points()))
-                                .toList(), p.total()))
+                                p.identite() == null ? null : p.identite().libelle(), p.identiteVerifiee(),
+                                p.points().stream()
+                                        .map(q -> new PointsResponse(q.idQuestion(), q.points()))
+                                        .toList(), p.total()))
                         .toList());
     }
 

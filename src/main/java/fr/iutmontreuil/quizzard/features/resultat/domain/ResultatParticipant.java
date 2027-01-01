@@ -10,7 +10,7 @@ import java.util.List;
  * @param points   points de chaque question, dans l'ordre des questions
  * @param total    score total enregistré
  */
-public record ResultatParticipant(int rang, Long idParticipant, String pseudonyme, String identite,
+public record ResultatParticipant(int rang, Long idParticipant, String pseudonyme, IdentiteEtudiant identite,
                                   boolean identiteVerifiee, List<PointsQuestion> points, int total) {
 
     public ResultatParticipant {
