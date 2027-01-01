@@ -105,7 +105,9 @@ class SecurityConfig {
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         cors.setAllowedHeaders(List.of("*"));
         // Date : heure du serveur, lue par le front pour caler le décompte d'une question (docs/API.md §4).
-        cors.setExposedHeaders(List.of(ChampsJournal.EN_TETE_REQUEST_ID, HttpHeaders.DATE));
+        // Content-Disposition : nom du fichier de l'export CSV (UC18).
+        cors.setExposedHeaders(List.of(ChampsJournal.EN_TETE_REQUEST_ID, HttpHeaders.DATE,
+                HttpHeaders.CONTENT_DISPOSITION));
         cors.setAllowCredentials(true);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", cors);

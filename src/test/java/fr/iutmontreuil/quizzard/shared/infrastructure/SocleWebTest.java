@@ -166,7 +166,9 @@ class SocleWebTest {
     @Test
     void l_en_tete_date_est_lisible_par_le_front() throws Exception {
         mvc.perform(get("/api/public/test/ouverte").header("Origin", "http://localhost:5173"))
-                .andExpect(header().string("Access-Control-Expose-Headers", containsString("Date")));
+                .andExpect(header().string("Access-Control-Expose-Headers", containsString("Date")))
+                // Nom du fichier de l'export CSV (UC18).
+                .andExpect(header().string("Access-Control-Expose-Headers", containsString("Content-Disposition")));
     }
 
     @Test
