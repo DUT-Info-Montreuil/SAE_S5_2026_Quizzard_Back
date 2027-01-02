@@ -79,6 +79,13 @@ class PostgresQuizDeSeanceRepository implements QuizDeSeanceRepository {
     }
 
     @Override
+    public boolean aDesPositionsAValider(Long idVersion) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM page_inseree WHERE id_version = :idVersion AND NOT valide)")
+                .param("idVersion", idVersion, Types.BIGINT)
+                .query(Boolean.class).single();
+    }
+
+    @Override
     public Optional<Quiz> trouverPourSeance(Long idSession, Long idQuiz, Long idVersion) {
         return entete(SELECT_QUIZ, idQuiz).map(e -> completer(e, idVersion, idSession));
     }

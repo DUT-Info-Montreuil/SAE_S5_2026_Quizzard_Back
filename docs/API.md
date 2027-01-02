@@ -20,6 +20,7 @@ Contrat entre le back-end Spring Boot et le front React : routes REST et canal t
 | Dates | ISO 8601 (`2026-11-12T14:05:00`), heure du serveur |
 | Identifiants | Entiers (`id*`) ; les séances sont aussi désignées par leur `codeAcces` dans les routes publiques |
 | Pagination | Inutile aux volumes prévus ; si besoin plus tard : `?page=0&taille=50` |
+| Nom de fichier | En-tête `Content-Disposition` de l'export CSV (§3.7), exposé au front par CORS |
 | Traçabilité | Chaque réponse porte l'en-tête `X-Request-Id`, exposé au front par CORS |
 | Heure du serveur | En-tête `Date` de chaque réponse, exposé au front par CORS (calage du décompte, §4) |
 
@@ -228,16 +229,16 @@ du cours : un quiz appartient au cours, pas à une version. `dateModification` e
 |---|---|---|---|---|
 | `GET` | `/api/cours` | Ens. | M | **Fait (UC2), détail ci-dessus.** Mes cours (E2) : titre, dernière version, nombre de quiz, dernière modification |
 | `POST` | `/api/cours` | Ens. | M | **Fait (UC2), détail ci-dessus.** Importer un PDF → `201` cours en v1 ; `409` PDF déjà importé ; `413` ; `415` ; `422` |
-| `GET` | `/api/cours/{idCours}` | Ens. | M | **Fait (UC2), détail ci-dessus.** Cours et sa dernière version ; la liste de ses versions viendra avec l'UC6 |
+| `GET` | `/api/cours/{idCours}` | Ens. | M | **Fait (UC2), détail ci-dessus.** Cours et sa dernière version |
 | `PATCH` | `/api/cours/{idCours}` | Ens. | M | Renommer ou archiver `{titre?, archive?}` |
-| `POST` | `/api/cours/{idCours}/versions` | Ens. | M | Nouvelle version du PDF (multipart) → `201` version + pages proposées (`valide = false`) |
+| `POST` | `/api/cours/{idCours}/versions` | Ens. | M | **Fait (UC6).** Nouvelle version du PDF (multipart, voir ci-dessous) → `201` version + pages proposées (`valide = false`) |
 | `GET` | `/api/cours/{idCours}/versions/{idVersion}/fichier` | Ens. (Étu. de la séance plus tard) | M | **Fait (éditeur E3, enseignant seulement).** Le PDF (`application/pdf`), jamais servi en accès direct (voir ci-dessous) |
 | `GET` | `/api/cours/{idCours}/versions/{idVersion}/pages` | Ens. | M | **Fait (UC3, éditeur E3).** Pages insérées de la version, dans l'ordre (voir ci-dessous) |
 | `POST` | `/api/cours/{idCours}/pages-quiz` | Ens. | M | **Fait (UC3).** Insérer une page de quiz (voir ci-dessous) → `201` |
 | `POST` | `/api/cours/{idCours}/versions/{idVersion}/pages` | Ens. | M | **Fait (UC11).** Insérer une page de classement (voir ci-dessous) → `201` |
 | `PATCH` | `/api/pages/{idPage}` | Ens. | M | **Fait (éditeur E3).** Déplacer une page `{numeroPage, ordre}` → `200` pages de la version à jour |
 | `DELETE` | `/api/pages/{idPage}` | Ens. | M | **Fait (règle de l'UC3 : confirmation côté front).** Retirer une page (la question n'est pas supprimée) → `204` |
-| `POST` | `/api/cours/{idCours}/versions/{idVersion}/pages/validation` | Ens. | M | Valider les positions proposées après réapplication (UC6) |
+| `POST` | `/api/cours/{idCours}/versions/{idVersion}/pages/validation` | Ens. | M | **Fait (UC6).** Valider les positions proposées (voir ci-dessous) → `200` pages de la version |
 
 **Insérer une page de quiz (UC3).** Route du dossier de conception. Enseignant connecté et propriétaire du cours,
 lu dans la session (jamais dans la requête) ; un cours d'un autre enseignant répond comme un cours inexistant.
@@ -261,9 +262,11 @@ Réponse `201`, en-tête `Location: /api/cours/{idCours}/pages/{idPage}` :
   "idPage": 12, "idQuiz": 3, "titreQuiz": "Quiz 1", "quizCree": false, "idQuestion": 40,
   "numeroPage": 4, "ordre": 0,
   "pages": [ { "idPage": 9, "numeroPage": 2, "ordre": 0, "type": "QUIZ", "idQuestion": 31, "idQuiz": 3, "titreQuiz": "Quiz 1",
-               "idClassement": null, "nomClassement": null },
+               "idClassement": null, "nomClassement": null,
+               "valide": true, "etatProposition": null, "numeroPagePrecedent": null },
              { "idPage": 12, "numeroPage": 4, "ordre": 0, "type": "QUIZ", "idQuestion": 40, "idQuiz": 3, "titreQuiz": "Quiz 1",
-               "idClassement": null, "nomClassement": null } ]
+               "idClassement": null, "nomClassement": null,
+               "valide": true, "etatProposition": null, "numeroPagePrecedent": null } ]
 }
 ```
 
@@ -298,9 +301,11 @@ Réponse `201`, en-tête `Location: /api/cours/{idCours}/pages/{idPage}` :
 {
   "idPage": 13, "idClassement": 2, "nomClassement": "Classement du semestre", "numeroPage": 6, "ordre": 0,
   "pages": [ { "idPage": 12, "numeroPage": 4, "ordre": 0, "type": "QUIZ", "idQuestion": 40, "idQuiz": 3, "titreQuiz": "Quiz 1",
-               "idClassement": null, "nomClassement": null },
+               "idClassement": null, "nomClassement": null,
+               "valide": true, "etatProposition": null, "numeroPagePrecedent": null },
              { "idPage": 13, "numeroPage": 6, "ordre": 0, "type": "CLASSEMENT", "idQuestion": null, "idQuiz": null,
-               "titreQuiz": null, "idClassement": 2, "nomClassement": "Classement du semestre" } ]
+               "titreQuiz": null, "idClassement": 2, "nomClassement": "Classement du semestre",
+               "valide": true, "etatProposition": null, "numeroPagePrecedent": null } ]
 }
 ```
 
@@ -315,6 +320,41 @@ Réponse `201`, en-tête `Location: /api/cours/{idCours}/pages/{idPage}` :
 | Classement inexistant ou d'un autre enseignant | `404` | `CLASSEMENT_INTROUVABLE` | Classement introuvable. |
 | Erreur de base de données (rien n'est créé) | `500` | `ERREUR_SERVEUR` | Message générique |
 
+**Importer une nouvelle version (UC6).** `POST /api/cours/{idCours}/versions`, `multipart/form-data`, partie
+`fichier` (mêmes contrôles que l'UC2). Enseignant connecté, propriétaire du cours. La version suivante du cours est
+créée ; le titre ne change pas. Chaque page insérée de la version précédente y est reprise à une position
+**proposée** (règle dans DESIGN.md §6), sauf celles d'une question ou d'un quiz archivé. Mêmes questions, mêmes
+classements, rien n'est copié ; les anciennes versions et les séances passées ne changent pas.
+
+Réponse `201`, en-tête `Location: /api/cours/{idCours}` (`pages` vide si le cours n'a aucune page insérée) :
+
+```json
+{ "idCours": 7, "idVersion": 42, "numeroVersion": 3, "nbPages": 19,
+  "pages": [ { "idPage": 310, "numeroPage": 6, "ordre": 0, "type": "QUIZ", "idQuestion": 88, "idQuiz": 12, "titreQuiz": "Quiz 1",
+               "idClassement": null, "nomClassement": null,
+               "valide": false, "etatProposition": "DEPLACEE", "numeroPagePrecedent": 5 },
+             { "idPage": 311, "numeroPage": 12, "ordre": 0, "type": "CLASSEMENT", "idQuestion": null, "idQuiz": null,
+               "titreQuiz": null, "idClassement": 4, "nomClassement": "Semestre 5",
+               "valide": false, "etatProposition": "A_VERIFIER", "numeroPagePrecedent": 12 } ] }
+```
+
+**Valider les positions (UC6).** `POST /api/cours/{idCours}/versions/{idVersion}/pages/validation`, sans corps →
+`200`, pages de la version, toutes validées. Un second appel renvoie la même réponse. Pendant l'aperçu, une page se
+déplace ou se retire avec `PATCH` et `DELETE /api/pages/{idPage}` ; la déplacer la valide. Tant qu'une position de la
+dernière version n'est pas validée, aucun quiz du cours ne se lance (`409` `VERSION_A_VALIDER`, §3.4).
+
+| Cas (UC6) | Statut | `code` | `error` |
+|---|---|---|---|
+| Pas connecté | `401` | — | Vous devez être connecté. |
+| Fichier absent ou identifiant mal formé | `400` | — | La requête est mal formée. |
+| Fichier vide, illisible, trop volumineux ou qui n'est pas un PDF | `422`, `413`, `415` | Comme l'UC2 | Comme l'UC2 |
+| Cours inexistant ou d'un autre enseignant | `404` | `COURS_INTROUVABLE` | Cours introuvable. |
+| Cours archivé | `409` | `COURS_ARCHIVE` | Ce cours est archivé : il n'est plus modifiable. |
+| PDF identique à la version actuelle (import) | `409` | `VERSION_IDENTIQUE` | Ce PDF est déjà la version actuelle du cours. |
+| Autre version importée entre-temps | `409` | `VERSION_PERIMEE` | Une nouvelle version du cours a été importée : rechargez l'éditeur. |
+| Séance préparée ou en cours sur un quiz du cours (import) | `409` | `QUIZ_EN_SEANCE` | Une séance est en cours : réessayez après sa clôture. |
+| Disque ou base en panne (rien n'est créé) | `500` | — | Message générique ; le front affiche « L'import a échoué, réessayez. » |
+
 **PDF d'une version (éditeur E3).** `GET /api/cours/{idCours}/versions/{idVersion}/fichier`, lu par PDF.js pour
 l'aperçu, les miniatures et le repère de texte de l'UC3. Enseignant propriétaire seulement ; l'accès des étudiants
 viendra avec l'affichage du cours en séance.
@@ -328,10 +368,15 @@ viendra avec l'affichage du cours en séance.
   `../` n'est jamais lu.
 
 **Pages d'une version (éditeur E3).** Une page se décrit partout de la même façon (réponse du `POST`, du `GET` et du
-`PATCH`) : `{idPage, numeroPage, ordre, type, idQuestion, idQuiz, titreQuiz, idClassement, nomClassement}`,
-`type` = `QUIZ` ou `CLASSEMENT` (`idQuestion`, `idQuiz` et `titreQuiz` nuls pour une page de classement ;
-`idClassement` et `nomClassement` nuls pour une page de quiz). Lire ou paramétrer la question elle-même relève de
-l'UC4/UC5 (§3.3). Retirer ou déplacer une page de classement suit les mêmes règles qu'une page de quiz.
+`PATCH`) : `{idPage, numeroPage, ordre, type, idQuestion, idQuiz, titreQuiz, idClassement, nomClassement, valide,
+etatProposition, numeroPagePrecedent}`, `type` = `QUIZ` ou `CLASSEMENT` (`idQuestion`, `idQuiz` et `titreQuiz` nuls
+pour une page de classement ; `idClassement` et `nomClassement` nuls pour une page de quiz). Lire ou paramétrer la
+question elle-même relève de l'UC4/UC5 (§3.3). Retirer ou déplacer une page de classement suit les mêmes règles qu'une
+page de quiz.
+
+`valide` = `false` tant que l'enseignant n'a pas validé la position proposée à l'import d'une version (UC6).
+`etatProposition` vaut alors `INCHANGEE`, `DEPLACEE` ou `A_VERIFIER`, et `numeroPagePrecedent` donne le numéro de page
+dans la version précédente ; les deux sont nuls quand la position est validée.
 
 - `GET /api/cours/{idCours}/versions/{idVersion}/pages` → `200` tableau dans l'ordre (page du PDF, puis rang). Toute
   version du cours se lit. `404` `COURS_INTROUVABLE` (cours inexistant ou d'un autre enseignant),
@@ -340,7 +385,8 @@ l'UC4/UC5 (§3.3). Retirer ou déplacer une page de classement suit les mêmes r
   pages restées au même endroit sont renumérotées (rangs 0, 1, 2…). Action sensible journalisée. Le front demande
   une confirmation avant l'appel.
 - `PATCH /api/pages/{idPage}` `{numeroPage, ordre}` → `200` pages de la version à jour. `ordre` est le rang parmi les
-  autres pages déjà à cet endroit (de 0 à leur nombre) ; l'ancien et le nouvel endroit sont renumérotés.
+  autres pages déjà à cet endroit (de 0 à leur nombre) ; l'ancien et le nouvel endroit sont renumérotés. La page
+  déplacée est validée (UC6), pas les autres.
 
 | Cas (retirer, déplacer) | Statut | `code` |
 |---|---|---|
@@ -755,6 +801,7 @@ l'enseignant propriétaire. Les `POST` du déroulement n'ont pas de corps et ren
 | Pas connecté | `401` | — | Vous devez être connecté. |
 | Quiz inexistant ou archivé | `404` | — | Ce quiz n'existe pas ou a été supprimé. |
 | Quiz ou séance d'un autre enseignant, jeton CSRF absent | `403` | — | Action non autorisée. |
+| Position de page à valider dans la dernière version du cours (UC6), contrôlée avant les questions | `409` | `VERSION_A_VALIDER` | Validez d'abord la position des quiz dans la nouvelle version du cours. |
 | Quiz sans page de question, ou question incomplète (au lancement ou à son ouverture) | `422` | `QUIZ_INCOMPLET` | Le quiz contient une question incomplète (page 6). Complétez-la avant de lancer. |
 | Séance déjà ouverte | `409` | `SESSION_DEJA_OUVERTE` | Une session est déjà ouverte pour le cours « … ». La reprendre ou la terminer ? |
 | Quiz noté, annuaire indisponible, sans autorisation | `409` | `ANNUAIRE_INDISPONIBLE` | L'annuaire de l'IUT est indisponible. Autoriser l'entrée en identité non vérifiée ? |
@@ -1057,7 +1104,7 @@ de l'UC12 et du reste de l'API (`nombreParticipants`, `scoreTotal`). C'est aussi
 | `GET` | `/api/sessions/{idSession}/questions/{idQuestion}/reponses-libres` | Ens. | S | **Fait (UC16).** Énoncé, motifs et groupes de réponses identiques avec leur statut (E11) |
 | `POST` | `/api/sessions/{idSession}/questions/{idQuestion}/motifs/test` | Ens. | S | **Fait (UC16).** Tester un motif sur les groupes à examiner, sans écriture |
 | `PUT` | `/api/sessions/{idSession}/questions/{idQuestion}/corrections` | Ens. | S | **Fait (UC16).** « Enregistrer et recalculer » : décisions, points finaux, scores |
-| `GET` | `/api/sessions/{idSession}/export.csv` | Ens. | S | Export CSV (`text/csv`), journalisé |
+| `GET` | `/api/sessions/{idSession}/export.csv` | Ens. | S | **Fait (UC18).** Fichier CSV des résultats (`text/csv`), journalisé (E10, « Exporter en CSV ») |
 
 La route « ajouter un motif et l'appliquer » et la route `POST /api/sessions/{idSession}/recalcul` prévues au départ
 sont remplacées par le test d'un motif et par le recalcul fait dans la même requête que les décisions (dossier de
@@ -1124,6 +1171,27 @@ le mode de la séance, figé au lancement. Les filtres (date, noté, étudiant) 
 - `nbReponsesAExaminer` : réponses libres pas encore corrigées ; un quiz noté ne doit pas servir à l'évaluation tant
   qu'il en reste.
 
+**Fait (UC18) : exporter les résultats en CSV** (bouton « Exporter en CSV » de E10). Enseignant connecté, propriétaire
+de la séance ; cours ou quiz archivé accepté. Pas de corps, pas de jeton CSRF. Mêmes cas d'erreur que
+`GET …/resultats` (400, 401, 403, 404 `SEANCE_INTROUVABLE`, 409 `SEANCE_NON_TERMINEE`, 500 `ERREUR_SERVEUR`), avec le
+corps JSON commun et jamais de fichier ; pour un 500, le front affiche « L'export a échoué, réessayez. ».
+
+`GET /api/sessions/{idSession}/export.csv` → `200`, `Content-Type: text/csv;charset=UTF-8`, `Cache-Control: no-store`,
+`Content-Disposition: attachment; filename="resultats-quiz-1-2026-10-06.csv"` :
+
+```text
+Rang;Nom;Prénom;Identifiant;Identité vérifiée;Pseudo;Q1 - Quel port pour HTTP ?;Q2 - Expliquez le polymorphisme;Total
+1;Martin;Camille;cmartin;oui;Capybara;1000;900;1900
+2;Leroy;Sarah;sleroy;non;NullPointer;760;0;760
+```
+
+- Tous les participants de la séance, dans l'ordre de `participants` ; mêmes rangs, points et totaux que
+  `GET …/resultats`. Le filtre « Étudiant… » de E10 ne s'applique pas. Sans participant : l'en-tête seul.
+- Quiz non noté : colonnes `Rang;Pseudo;Q1 - …;Total`, sans aucune identité.
+- Nom du fichier : `resultats-{titre du quiz}-{date de clôture}.csv`, terminé par `-provisoire` pour un quiz noté qui a
+  encore des réponses à examiner. Format détaillé (encodage, guillemets, formules) : DESIGN.md §8.
+- Action sensible `resultats_exportes`. Le fichier n'est envoyé qu'une fois la trace écrite.
+
 **Fait (UC16) : corriger les réponses libres** (écran E11, ouvert depuis les résultats de la séance). Enseignant
 connecté, propriétaire de la séance ; jeton CSRF pour `POST` et `PUT`. Les trois routes renvoient
 `Cache-Control: no-store` (textes d'étudiants, pseudonymes) et font les mêmes contrôles, dans cet ordre :
@@ -1183,10 +1251,76 @@ action sensible `reponses_libres_corrigees` (sans texte ni pseudonyme).
 |---|---|---|---|---|
 | `DELETE` | `/api/admin/sessions/{idSession}` | Admin | S | Supprimer une séance et ses données (droit à l'oubli) |
 | `DELETE` | `/api/admin/participants/{idParticipant}` | Admin | S | Supprimer les données d'un participant |
-| `GET` | `/api/admin/fichiers/orphelins` | Admin | C | Images sans question, fichiers de versions anciennes |
+| `GET` | `/api/admin/stockage` | Admin | S | **Fait (UC19).** Occupation du disque, part de l'historique et des orphelins, alerte ; journalise la consultation |
+| `GET` | `/api/admin/contenus` | Admin | S | **Fait (UC19).** Cours et quiz de tous les enseignants, avec leur taille et leurs séances clôturées |
+| `GET` | `/api/admin/fichiers/orphelins` | Admin | S | **Fait (UC19).** Fichiers et images qui ne servent plus à aucun cours ni quiz |
+| `GET` | `/api/admin/journal` | Admin | S | **Fait (UC19).** 50 dernières actions d'administration |
 | `DELETE` | `/api/admin/versions/{idVersion}/fichier` | Admin | C | Supprimer le fichier d'une version (la ligne reste) |
 
 La purge à échéance (3 mois, 12 mois, 6 mois) est une tâche planifiée, sans route.
+
+**Fait (UC19) : suivre l'espace de stockage** (écran E12). Une route par bloc de l'écran, sans paramètre : si l'une
+échoue, les autres s'affichent. Tailles en octets, dates avec le décalage horaire du serveur. Aucune réponse, aucun
+score, aucune identité d'étudiant ; d'un contenu, l'administrateur voit le titre et le nom de l'enseignant.
+
+`GET /api/admin/stockage`
+
+```json
+{ "totalOctets": 536870912000, "utiliseOctets": 323196289024, "historiqueSeancesOctets": 12884901888,
+  "orphelinsOctets": 437256192, "seuilAlertePourcent": 80, "alerte": false }
+```
+
+- Espace du disque qui porte `STOCKAGE_DOSSIER`. `alerte` vaut `true` dès que l'espace utilisé atteint le seuil
+  (`STOCKAGE_SEUIL_ALERTE`, 80 % par défaut).
+- `historiqueSeancesOctets` : tables des séances et des réponses en base. Si PostgreSQL est sur un autre disque que les
+  fichiers, cette part n'est pas incluse dans `utiliseOctets` *(à vérifier sur le serveur de l'IUT)*.
+- Seule route qui écrit `stockage_consulte` dans le journal : à appeler à l'ouverture de E12, pas après une suppression.
+
+`GET /api/admin/contenus`
+
+```json
+[ { "type": "COURS", "id": 12, "titre": "CM 2 Réseaux", "numeroVersion": 4, "enseignant": "J. Martin",
+    "taille": 1932735283, "nombreSeances": 6, "dateDerniereSeance": "2026-09-12T10:15:00+02:00", "archive": false },
+  { "type": "QUIZ", "id": 31, "titre": "Quiz révision S3", "numeroVersion": null, "enseignant": "J. Martin",
+    "taille": 220200960, "nombreSeances": 2, "dateDerniereSeance": "2026-06-19T09:00:00+02:00", "archive": true } ]
+```
+
+- Du plus volumineux au plus léger ; à taille égale, par titre. Contenus archivés compris.
+- `taille` d'un quiz : ses images encore présentes (questions, même archivées, propositions, éléments à relier). D'un
+  cours : les PDF encore présents de toutes ses versions et les images de ses quiz *(proposé)*. Un quiz compte donc dans
+  sa ligne et dans celle de son cours : ne pas additionner les lignes.
+- `nombreSeances` et `dateDerniereSeance` (`null` sans séance) : séances clôturées seulement.
+
+`GET /api/admin/fichiers/orphelins`
+
+```json
+[ { "idFichier": "f-dGVtcG9yYWlyZS9pbXBvcnQtNDgyOTEzLnBkZg", "nom": "import-482913.pdf", "taille": 432013312,
+    "date": "2026-09-14T08:30:00+02:00" } ]
+```
+
+- Fichier du stockage qu'aucune ligne `version_cours` ou `image` ne désigne (import interrompu compris), ou image sans
+  question qu'aucune proposition ni paire n'utilise. Jamais avant **24 h** *(proposé)* : une image envoyée dans
+  l'éditeur reste sans question jusqu'à l'enregistrement.
+- `idFichier` est opaque : `f-` et le chemin relatif en Base64url, ou `i-` et l'identifiant de l'image. `nom` est le nom
+  sur le disque, tiré au hasard, jamais celui donné par l'enseignant. Du plus volumineux au plus léger.
+
+`GET /api/admin/journal`
+
+```json
+[ { "date": "2026-10-09T14:02:00+02:00", "action": "SUPPRESSION_FICHIERS", "nom": "Quiz révision S3",
+    "espaceLibere": 220200960, "nombreSeances": null },
+  { "date": "2026-09-25T17:15:00+02:00", "action": "CONSULTATION", "nom": null, "espaceLibere": null,
+    "nombreSeances": null } ]
+```
+
+- `action` : `CONSULTATION` (`stockage_consulte`), `ARCHIVAGE` (`contenu_archive`), `SUPPRESSION` (`contenu_supprime`,
+  `orphelin_supprime`) ou `SUPPRESSION_FICHIERS` (`fichiers_supprimes`). Seule la première est écrite aujourd'hui, les
+  autres viendront avec l'UC20, avec `cible`, `type` (`COURS` ou `QUIZ`), `nombreSeances` et `espaceLibere`.
+- `nom` : titre relu dans `cours` ou `quiz` ; « Cours n° 12 » ou « Quiz n° 31 » si le contenu a été supprimé ; `cible`
+  telle quelle pour un fichier orphelin.
+
+Erreurs des quatre routes : `401` « Vous devez être connecté. » ; `403` « Action non autorisée. » (compte enseignant) ;
+`500` `ERREUR_SERVEUR` (base en panne, ou dossier de stockage illisible pour `stockage` et `fichiers/orphelins`).
 
 ## 4. Temps réel (WebSocket / STOMP)
 

@@ -21,6 +21,15 @@ public interface QuizRepository {
     /** Vrai si une séance de ce quiz est à l'état EN_COURS. */
     boolean estEnSeance(Long idQuiz);
 
+    /**
+     * Verrouille les quiz du cours jusqu'à la fin de la transaction (UC6) : aucun n'est lancé (UC7) ni modifié (UC4)
+     * pendant l'import d'une version. À appeler une fois le cours verrouillé.
+     */
+    void verrouillerQuizDuCours(Long idCours);
+
+    /** Vrai si une séance d'un quiz du cours est PREPAREE ou EN_COURS. */
+    boolean aUneSeanceOuverte(Long idCours);
+
     /** Enregistre le quiz s'il est nouveau, puis ses nouvelles questions ; renseigne leurs identifiants. */
     Quiz enregistrer(Quiz quiz);
 }

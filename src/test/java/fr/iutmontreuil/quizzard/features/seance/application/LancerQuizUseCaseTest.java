@@ -24,6 +24,7 @@ import fr.iutmontreuil.quizzard.features.seance.domain.EtatSession;
 import fr.iutmontreuil.quizzard.features.seance.domain.QuizIncompletException;
 import fr.iutmontreuil.quizzard.features.seance.domain.QuizIntrouvableException;
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionDejaOuverteException;
+import fr.iutmontreuil.quizzard.features.seance.domain.VersionAValiderException;
 
 class LancerQuizUseCaseTest {
 
@@ -78,6 +79,20 @@ class LancerQuizUseCaseTest {
         assertThatThrownBy(() -> doubles.lancer().executer(new LancerQuizDto(ID_QUIZ, 99L, false)))
                 .isInstanceOf(AccesQuizRefuseException.class);
         rienNAEteCree();
+    }
+
+    @Test
+    void une_position_a_valider_bloque_le_lancement_avant_le_controle_des_questions() {
+        doubles.quizzes.ajouter(quiz(incomplete(1, 3)));
+        doubles.quizzes.positionsAValider = true;
+
+        assertThatThrownBy(() -> lancer(false)).isInstanceOf(VersionAValiderException.class)
+                .hasMessage("Validez d'abord la position des quiz dans la nouvelle version du cours.");
+
+        rienNAEteCree();
+        assertThat(doubles.journal.lignes).extracting(Ligne::type, Ligne::nom)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("regleRefusee",
+                        "lancement_refuse_version_a_valider"));
     }
 
     @Test

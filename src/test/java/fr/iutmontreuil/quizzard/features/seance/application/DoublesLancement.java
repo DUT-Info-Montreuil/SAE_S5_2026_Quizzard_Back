@@ -152,6 +152,7 @@ class DoublesLancement {
         final Map<Long, Quiz> parId = new LinkedHashMap<>();
         final List<Long> verrouillees = new ArrayList<>();
         final Map<Long, List<Long>> figees = new LinkedHashMap<>();
+        boolean positionsAValider;
 
         void ajouter(Quiz quiz) {
             parId.put(quiz.idQuiz(), quiz);
@@ -165,6 +166,11 @@ class DoublesLancement {
         @Override
         public Optional<Quiz> trouverParId(Long idQuiz) {
             return Optional.ofNullable(parId.get(idQuiz));
+        }
+
+        @Override
+        public boolean aDesPositionsAValider(Long idVersion) {
+            return positionsAValider;
         }
 
         @Override

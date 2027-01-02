@@ -31,7 +31,8 @@ class ResultatSessionTest {
             List.of(new PropositionSeance(1L, "80"), new PropositionSeance(2L, "21")), 0);
 
     private static ParticipantSeance participant(long id, int score, int secondesApresT0) {
-        return new ParticipantSeance(id, "P" + id, "Prénom Nom" + id, true, score, T0.plusSeconds(secondesApresT0));
+        return new ParticipantSeance(id, "P" + id, new IdentiteEtudiant("Prénom", "Nom" + id, null), true, score,
+                T0.plusSeconds(secondesApresT0));
     }
 
     private static ReponseSeance qcm(long idParticipant, int points, long tempsMs, Long... cochees) {
@@ -113,7 +114,7 @@ class ResultatSessionTest {
         List<ParticipantSeance> participants = List.of(participant(1, 0, 0));
 
         assertThat(ResultatSession.calculer(NOTEE, List.of(QCM), participants, List.of())
-                .participants().getFirst().identite()).isEqualTo("Prénom Nom1");
+                .participants().getFirst().identite().libelle()).isEqualTo("Prénom Nom1");
         assertThat(ResultatSession.calculer(seance(false, EtatSession.CLOTUREE), List.of(QCM), participants,
                 List.of()).participants().getFirst().identite()).isNull();
     }

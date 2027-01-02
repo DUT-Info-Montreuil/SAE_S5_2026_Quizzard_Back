@@ -27,10 +27,12 @@ import fr.iutmontreuil.quizzard.features.cours.domain.CoursArchiveException;
 import fr.iutmontreuil.quizzard.features.cours.domain.CoursIntrouvableException;
 import fr.iutmontreuil.quizzard.features.cours.domain.EmplacementInvalideException;
 import fr.iutmontreuil.quizzard.features.cours.domain.FichierVersion;
+import fr.iutmontreuil.quizzard.features.cours.domain.PageAReappliquer;
 import fr.iutmontreuil.quizzard.features.cours.domain.PageClassement;
 import fr.iutmontreuil.quizzard.features.cours.domain.PageInseree;
 import fr.iutmontreuil.quizzard.features.cours.domain.PageInseree.TypePage;
 import fr.iutmontreuil.quizzard.features.cours.domain.PagePlacee;
+import fr.iutmontreuil.quizzard.features.cours.domain.PageProposee;
 import fr.iutmontreuil.quizzard.features.cours.domain.PageQuiz;
 import fr.iutmontreuil.quizzard.features.cours.domain.VersionCours;
 import fr.iutmontreuil.quizzard.features.cours.domain.VersionPerimeeException;
@@ -197,8 +199,23 @@ class InsererPageClassementUseCaseTest {
         public List<PageInseree> listerParVersion(Long idVersion) {
             return lesPages.stream()
                     .map(p -> new PageInseree(p.idPage(), p.numeroPage(), p.ordre(), TypePage.CLASSEMENT, null, null,
-                            null, p.idClassement(), "Classement " + p.idClassement()))
+                            null, p.idClassement(), "Classement " + p.idClassement(), true, null, null))
                     .toList();
+        }
+
+        @Override
+        public List<PageAReappliquer> listerAReappliquer(Long idVersion) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void enregistrerProposees(Long idVersion, List<PageProposee> pages) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public int validerPositions(Long idVersion) {
+            throw new UnsupportedOperationException();
         }
 
         @Override

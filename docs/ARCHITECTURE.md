@@ -81,7 +81,7 @@ src/main/java/fr/iutmontreuil/quizzard/
 │   ├── seance/          UC7, UC8, UC9, UC12, UC15 : sessions en direct, participants, réponses, temps réel
 │   ├── classement/      UC10, UC11, UC12 : classements simples ou cumulés
 │   ├── resultat/        UC16, UC17, UC18 : résultats, correction des réponses libres, export CSV
-│   └── administration/  RGPD, purge planifiée, fichiers orphelins (UC19, UC20 du dossier de conception)
+│   └── administration/  UC19 : espace de stockage, fichiers orphelins ; à venir : UC20, RGPD, purge planifiée
 └── shared/              socle commun : exceptions, journalisation, sécurité, erreurs HTTP
 ```
 
@@ -142,8 +142,8 @@ flowchart LR
    nombre de pages, empreinte SHA-256 (doublons), stockage sur disque, création du cours et de la version 1.
 3. Il crée un quiz et ses questions (`quiz`), puis insère des pages de quiz entre deux pages du PDF (`cours`,
    table `page_inseree`).
-4. Lors d'une nouvelle version du PDF, les pages insérées sont **proposées** à la même position (numéro de page +
-   repère de texte) et l'enseignant valide l'aperçu (UC6).
+4. Lors d'une nouvelle version du PDF, chaque page insérée est **proposée** après la page qui la précédait, reconnue à
+   son texte, et l'enseignant valide l'aperçu avant de pouvoir lancer un quiz (UC6, DESIGN.md §6).
 
 ### 3.2 Animer un quiz en séance (P2 : UC7 à UC9, UC15)
 
@@ -194,7 +194,7 @@ Principes :
   (au mieux) en quiz non noté.
 - La correction des réponses libres se fait **après** la séance ; une décision s'applique à toutes les réponses qui
   ont le même texte normalisé (`correction`), puis les scores et les classements sont recalculés.
-- L'export CSV est une action sensible journalisée.
+- L'export CSV (UC18) relit la séance avec le calcul de l'UC17 et n'est envoyé qu'une fois journalisé (action sensible).
 
 ---
 
@@ -233,6 +233,7 @@ connexion, et aux essais sans session. Il sera supprimé avec ce profil.
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD` | `quizzard` | Base PostgreSQL de développement (`compose.yaml`) |
 | `DB_PORT` | `5433` | Port côté machine (le 5432 est souvent déjà pris) |
 | `STOCKAGE_DOSSIER` | `stockage` | Dossier des PDF importés (UC2), servi par aucune route ; un volume sauvegardé en production |
+| `STOCKAGE_SEUIL_ALERTE` | `80` | Pourcentage d'occupation du disque qui déclenche l'alerte de E12 (UC19) : entier de 1 à 100, une autre valeur empêche le démarrage |
 | `FRONT_URL` | `http://localhost:5173` | Origine autorisée par CORS |
 | `SECURITE_OUVERTE` | `false` | Développement uniquement |
 | `COMPTES_PROVISOIRES` | vide | Comptes de connexion en attendant LDAP (UC1) : `identifiant\|ROLE\|prénom\|nom\|mot de passe`, séparés par `;`. Alignés sur la table `enseignant` à chaque démarrage : un compte retiré ne peut plus se connecter, ses cours restent. Vide : personne ne peut se connecter. Une valeur mal écrite empêche le démarrage |

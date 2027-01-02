@@ -66,6 +66,7 @@ services:
       # Origine EXACTE du navigateur : sert au CORS et au contrôle d'origine de /ws
       FRONT_URL: https://${REF_DOMAIN}
       STOCKAGE_DOSSIER: /data/stockage
+      STOCKAGE_SEUIL_ALERTE: ${STOCKAGE_SEUIL_ALERTE:-80}
       SECURITE_OUVERTE: ${SECURITE_OUVERTE:-false}
       COMPTES_PROVISOIRES: ${COMPTES_PROVISOIRES:-}
       LDAP_URL: ${LDAP_URL:-}

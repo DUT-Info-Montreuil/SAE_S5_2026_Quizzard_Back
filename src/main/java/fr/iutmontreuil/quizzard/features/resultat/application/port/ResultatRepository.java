@@ -10,8 +10,8 @@ import fr.iutmontreuil.quizzard.features.resultat.domain.SeanceConsultee;
 import fr.iutmontreuil.quizzard.features.resultat.domain.SeanceResumee;
 
 /**
- * Lectures de l'historique des séances et de leurs résultats (UC17), sans aucune écriture. Aucune méthode ne lève
- * d'exception du domaine : les cas d'usage la lèvent quand un résultat est vide.
+ * Lectures de l'historique des séances et de leurs résultats (UC17, UC18), sans aucune écriture. Aucune méthode ne
+ * lève d'exception du domaine : les cas d'usage la lèvent quand un résultat est vide.
  */
 public interface ResultatRepository {
 

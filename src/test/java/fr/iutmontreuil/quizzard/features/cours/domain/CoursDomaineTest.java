@@ -6,9 +6,11 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.LocalDateTime;
+
 import org.junit.jupiter.api.Test;
 
-/** Règles de l'UC3 portées par le domaine : emplacement, version modifiable, valeurs par défaut. */
+/** Règles de l'UC3 et de l'UC6 portées par le domaine : emplacement, version modifiable, valeurs par défaut. */
 class CoursDomaineTest {
 
     private final VersionCours version = new VersionCours(10L, 2, 12);
@@ -35,6 +37,23 @@ class CoursDomaineTest {
                 .isInstanceOf(VersionPerimeeException.class);
         assertThatThrownBy(() -> new Cours(1L, 7L, true, version).versionModifiable(10L))
                 .isInstanceOf(CoursArchiveException.class);
+    }
+
+    @Test
+    void une_nouvelle_version_exige_un_cours_non_archive_un_autre_pdf_et_la_version_lue() {
+        LocalDateTime date = LocalDateTime.of(2027, 1, 2, 14, 0);
+        VersionImportee derniere = VersionImportee.premiere("a.pdf", "cours/a.pdf", 1, 12, "a".repeat(64), date)
+                .avecIdentifiant(10L);
+        Cours cours = new Cours(1L, 7L, false, version);
+
+        assertThatNoException().isThrownBy(() -> cours.verifierNouvelleVersion(10L, derniere, "b".repeat(64)));
+        assertThatThrownBy(() -> cours.verifierNouvelleVersion(9L, derniere, "b".repeat(64)))
+                .isInstanceOf(VersionPerimeeException.class);
+        // Le même PDF envoyé deux fois en même temps : identique, plutôt que périmée.
+        assertThatThrownBy(() -> cours.verifierNouvelleVersion(9L, derniere, "a".repeat(64)))
+                .isInstanceOf(VersionIdentiqueException.class);
+        assertThatThrownBy(() -> new Cours(1L, 7L, true, version).verifierNouvelleVersion(10L, derniere,
+                "a".repeat(64))).isInstanceOf(CoursArchiveException.class);
     }
 
     @Test
