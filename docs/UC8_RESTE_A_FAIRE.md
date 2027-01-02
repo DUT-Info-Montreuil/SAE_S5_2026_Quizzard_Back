@@ -15,7 +15,8 @@ dans `TODO.md` une fois toutes les branches fusionnées.
   fusionnée, `/ws` accepte toute connexion** (configuration partagée reprise de l'UC9) : ne pas déployer cette branche
   seule.
 - **M** `GET /api/sessions/{idSession}` : relire le nombre de connectés après un rechargement de l'écran E5.
-- **S** Limite du nombre d'entrées par appareil (cahier des charges §3.2.2.4) : seuil à fixer avec le client.
+- **S** Limite du nombre d'entrées par appareil (cahier des charges §3.2.2.4) : en place (QUIZZARD-81), seuil de 3 et
+  message à faire valider par le client.
 - **S** Reprise après une coupure réseau (`POST /api/public/sessions/{codeAcces}/reconnexion`) : relire le jeton par
   `JetonParticipant.empreinte`.
 - **C** Compteur de connectés = nombre de participants ; le départ d'un participant (`derniere_activite`) reste à

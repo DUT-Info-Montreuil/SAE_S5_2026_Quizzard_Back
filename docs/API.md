@@ -50,7 +50,7 @@ Contrat entre le back-end Spring Boot et le front React : routes REST et canal t
 | `413 Payload Too Large` | Fichier de plus de 50 Mo, ou image de plus de 2 Mo (`IMAGE_TROP_VOLUMINEUSE`) |
 | `415 Unsupported Media Type` | Fichier qui n'est pas un PDF ou une image acceptée |
 | `422 Unprocessable Entity` | Données bien formées refusées par une règle métier |
-| `429 Too Many Requests` | Trop de tentatives de connexion : enseignant (`TENTATIVES_DEPASSEES`) ou étudiant d'un quiz noté (`TROP_DE_TENTATIVES`) |
+| `429 Too Many Requests` | Trop de tentatives de connexion : enseignant (`TENTATIVES_DEPASSEES`) ou étudiant d'un quiz noté (`TROP_DE_TENTATIVES`) ; trop d'entrées dans une séance depuis le même appareil (`TROP_D_ENTREES`) |
 | `500 Internal Server Error` | Erreur imprévue ou contrainte de base violée : message générique et code `ERREUR_SERVEUR`, détail seulement dans les logs ; rien n'est enregistré |
 
 ### Format des erreurs
@@ -93,7 +93,7 @@ suffit pas à choisir le message (plusieurs causes de 409, par exemple). Sans co
 |---|---|---|---|
 | `GET` | `/actuator/health` | Public | Santé de l'application (sonde du reverse proxy et de Docker) |
 | `GET` | `/api/public/sessions/{codeAcces}` | Public | UC8. Ouverture du lien ou du QR code (écran E7) : `200` `{titreCours, titreQuiz, estNotee, etat}` avec `etat` = `PREPAREE` ou `EN_COURS` ; `404` code inconnu ; `409` séance close. Si `estNotee` est vrai, le front propose la connexion avec le compte IUT |
-| `POST` | `/api/public/sessions/{codeAcces}/participants` | Public | UC8. Entrer dans la séance avec un pseudonyme `{pseudonyme}` (écran E7). `201` `{idParticipant, jeton, pseudonyme}` avec `Cache-Control: no-store` ; `400` corps illisible, ou pseudonyme absent, hors taille, sans lettre ou avec un caractère autre qu'une lettre ou un chiffre (`REQUETE_INVALIDE`, `champs.pseudonyme`) ; `404` code inconnu ; `409` séance close, quiz noté (« connecte-toi avec ton compte IUT ») ou pseudonyme pris (champ `suggestion`) ; `422` pseudonyme refusé après nettoyage (`champs.pseudonyme`) |
+| `POST` | `/api/public/sessions/{codeAcces}/participants` | Public | UC8. Entrer dans la séance avec un pseudonyme `{pseudonyme}` (écran E7). `201` `{idParticipant, jeton, pseudonyme}` avec `Cache-Control: no-store` ; `400` corps illisible, ou pseudonyme absent, hors taille, sans lettre ou avec un caractère autre qu'une lettre ou un chiffre (`REQUETE_INVALIDE`, `champs.pseudonyme`) ; `404` code inconnu ; `409` séance close, quiz noté (« connecte-toi avec ton compte IUT ») ou pseudonyme pris (champ `suggestion`) ; `422` pseudonyme refusé après nettoyage (`champs.pseudonyme`) ; `429` trop d'entrées depuis cet appareil (`TROP_D_ENTREES`) |
 
 #### Rejoindre un quiz (UC8)
 
@@ -110,6 +110,12 @@ suffit pas à choisir le message (plusieurs causes de 409, par exemple). Sans co
   code d'accès, l'envoie ensuite dans `X-Jeton-Participant` et dans la trame STOMP `CONNECT`, puis lit l'état par
   `GET /api/public/sessions/{codeAcces}/etat` *(UC9)* : la question en cours si le quiz a déjà commencé, sinon
   l'attente de la première question.
+- **Limite par appareil** (QUIZZARD-81) : un même appareil crée 3 participants au plus dans une séance *(à valider
+  avec le client ; réglage `quizzard.entrees-appareil.max`)*, puis reçoit `429` `TROP_D_ENTREES`
+  « Trop d'entrées dans ce quiz depuis cet appareil. Préviens ton enseignant. ». L'appareil est reconnu par le cookie
+  `quizzard_appareil` (identifiant aléatoire, `HttpOnly`, `SameSite=Lax`, 24 h), posé par le `201` des trois routes
+  d'entrée : le front doit envoyer les cookies (`credentials: "include"`). Une entrée refusée et la
+  reprise d'un compte (UC15) ne comptent pas.
 - **Temps réel** : une fois l'entrée validée, le serveur pousse `{nombre}` sur
   `/topic/sessions/{codeAcces}/connectes` (compteur de l'écran E5). Une entrée refusée ne pousse rien. La poignée de
   main `/ws` est publique ; le jeton est contrôlé à la connexion STOMP, puis à chaque abonnement (§4).
@@ -835,7 +841,7 @@ dernier écran ; sans délai réglé, 5 s après le dernier écran).
 | Méthode | Route | Accès | Prio | Description |
 |---|---|---|---|---|
 | `GET` | `/api/public/sessions/{codeAcces}` | Public | M | **Fait (§2).** Titre du cours et du quiz, mode noté, état ; `404` code inconnu ; `409` séance close |
-| `POST` | `/api/public/sessions/{codeAcces}/participants` | Public | M | **Fait (§2).** Rejoindre sans compte `{pseudonyme}` → `201` `{idParticipant, jeton, pseudonyme}` ; `409` séance close, quiz noté ou pseudonyme pris (avec `suggestion`) ; `400` / `422` pseudonyme invalide |
+| `POST` | `/api/public/sessions/{codeAcces}/participants` | Public | M | **Fait (§2).** Rejoindre sans compte `{pseudonyme}` → `201` `{idParticipant, jeton, pseudonyme}` ; `409` séance close, quiz noté ou pseudonyme pris (avec `suggestion`) ; `400` / `422` pseudonyme invalide ; `429` trop d'entrées depuis cet appareil |
 | `POST` | `/api/public/sessions/{codeAcces}/participants/ldap` | Public | S | **Fait (UC15).** Entrer dans un quiz noté avec son compte de l'IUT `{identifiant, motDePasse, pseudonyme?}` → `201` `{idParticipant, jeton, pseudonyme}` (voir « Entrer dans un quiz noté » ci-dessous) |
 | `POST` | `/api/public/sessions/{codeAcces}/participants/non-verifie` | Public | S | **Fait (UC15).** Formulaire de secours quand l'annuaire ne répond pas `{identifiant, nom, prenom?, pseudonyme?}` → même `201` |
 | `POST` | `/api/public/sessions/{codeAcces}/reconnexion` | Étu. | M | Reprendre après une coupure → état courant + score |
@@ -876,6 +882,7 @@ fois, `Cache-Control: no-store`. Le front affiche le pseudonyme de la réponse, 
 | Nom ou prénom refusé (caractère de contrôle) | `422` | `IDENTITE_INVALIDE` | Vérifie ton nom et ton prénom. |
 | Pseudonyme refusé après nettoyage | `422` | — | Message de l'UC8 |
 | Identifiant bloqué après 5 échecs, même avec le bon mot de passe | `429` | `TROP_DE_TENTATIVES` | Trop d'essais : attends une minute avant de réessayer. |
+| Quatrième compte entré depuis le même appareil dans la séance (§2, « Limite par appareil ») | `429` | `TROP_D_ENTREES` | Trop d'entrées dans ce quiz depuis cet appareil. Préviens ton enseignant. |
 
 Les deux routes de l'UC9 lisent le participant dans l'en-tête `X-Jeton-Participant` et répondent avec
 `Cache-Control: no-store`.

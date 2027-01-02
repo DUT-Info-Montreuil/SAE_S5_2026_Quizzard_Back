@@ -12,6 +12,7 @@ import fr.iutmontreuil.quizzard.features.seance.application.dto.ParticipantRejoi
 import fr.iutmontreuil.quizzard.features.seance.application.dto.RejoindreSessionDto;
 import fr.iutmontreuil.quizzard.features.seance.application.port.DiffuseurConnectes;
 import fr.iutmontreuil.quizzard.features.seance.application.port.GenerateurJeton;
+import fr.iutmontreuil.quizzard.features.seance.application.port.LimiteurEntrees;
 import fr.iutmontreuil.quizzard.features.seance.application.port.EntreeParticipantRepository;
 import fr.iutmontreuil.quizzard.features.seance.application.port.SessionQuizRepository;
 import fr.iutmontreuil.quizzard.features.seance.domain.ConditionsEntree;
@@ -23,6 +24,7 @@ import fr.iutmontreuil.quizzard.features.seance.domain.Pseudonyme;
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionCloseException;
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionIntrouvableException;
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionQuiz;
+import fr.iutmontreuil.quizzard.features.seance.domain.TropDEntreesException;
 import fr.iutmontreuil.quizzard.shared.application.port.JournalEvenements;
 
 /**
@@ -41,16 +43,18 @@ public class RejoindreSessionUseCase {
 
     private final SessionQuizRepository sessions;
     private final EntreeParticipantRepository participants;
+    private final LimiteurEntrees limiteur;
     private final GenerateurJeton generateurJeton;
     private final DiffuseurConnectes diffuseur;
     private final JournalEvenements journal;
     private final Clock horloge;
 
     public RejoindreSessionUseCase(SessionQuizRepository sessions, EntreeParticipantRepository participants,
-                                   GenerateurJeton generateurJeton, DiffuseurConnectes diffuseur,
-                                   JournalEvenements journal, Clock horloge) {
+                                   LimiteurEntrees limiteur, GenerateurJeton generateurJeton,
+                                   DiffuseurConnectes diffuseur, JournalEvenements journal, Clock horloge) {
         this.sessions = sessions;
         this.participants = participants;
+        this.limiteur = limiteur;
         this.generateurJeton = generateurJeton;
         this.diffuseur = diffuseur;
         this.journal = journal;
@@ -62,6 +66,7 @@ public class RejoindreSessionUseCase {
      * @throws SessionCloseException           la séance est close (409)
      * @throws ConnexionIutRequiseException    le quiz est noté (409)
      * @throws fr.iutmontreuil.quizzard.features.seance.domain.PseudonymeInvalideException pseudonyme invalide (422)
+     * @throws TropDEntreesException           trop d'entrées depuis cet appareil dans la séance (429)
      * @throws PseudonymeDejaPrisException     pseudonyme déjà pris dans la séance, avec une proposition (409)
      */
     @Transactional
@@ -72,6 +77,7 @@ public class RejoindreSessionUseCase {
 
         verifierEntree(session);
         Pseudonyme pseudonyme = Pseudonyme.de(dto.pseudonyme());
+        compterEntree(idSession, dto);
         if (participants.existePseudonyme(idSession, pseudonyme)) {
             throw refuserPseudonymePris(idSession, pseudonyme);
         }
@@ -99,6 +105,15 @@ public class RejoindreSessionUseCase {
             throw e;
         } catch (ConnexionIutRequiseException e) {
             journal.regleRefusee("entree_refusee_quiz_note", Map.of("idSession", session.idSession()));
+            throw e;
+        }
+    }
+
+    private void compterEntree(Long idSession, RejoindreSessionDto dto) {
+        try {
+            limiteur.compter(idSession, dto.appareil());
+        } catch (TropDEntreesException e) {
+            journal.regleRefusee("entree_refusee_appareil", Map.of("idSession", idSession));
             throw e;
         }
     }

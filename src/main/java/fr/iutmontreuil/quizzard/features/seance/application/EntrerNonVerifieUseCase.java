@@ -45,6 +45,7 @@ public class EntrerNonVerifieUseCase {
      * @throws fr.iutmontreuil.quizzard.features.seance.domain.IdentiteInvalideException identifiant, nom ou prénom mal formé (422)
      * @throws fr.iutmontreuil.quizzard.features.seance.domain.PseudonymeInvalideException pseudonyme invalide (422)
      * @throws fr.iutmontreuil.quizzard.features.seance.domain.IdentifiantDejaPresentException identifiant déjà présent (409)
+     * @throws fr.iutmontreuil.quizzard.features.seance.domain.TropDEntreesException trop d'entrées depuis cet appareil (429)
      * @throws fr.iutmontreuil.quizzard.features.seance.domain.PseudonymeDejaPrisException pseudonyme déjà pris (409)
      */
     public ParticipantRejoint executer(EntrerNonVerifieDto dto) {
@@ -58,6 +59,7 @@ public class EntrerNonVerifieUseCase {
         }
         IdentiteParticipant identite = IdentiteParticipant.declaree(IdentifiantIut.de(dto.identifiant()), dto.nom(),
                 dto.prenom());
-        return enregistrement.enregistrer(session.idSession(), identite, Pseudonyme.facultatif(dto.pseudonyme()));
+        return enregistrement.enregistrer(session.idSession(), identite, Pseudonyme.facultatif(dto.pseudonyme()),
+                dto.appareil());
     }
 }

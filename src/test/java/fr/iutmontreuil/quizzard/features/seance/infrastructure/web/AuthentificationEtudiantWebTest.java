@@ -17,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.stream.IntStream;
@@ -50,6 +51,7 @@ import fr.iutmontreuil.quizzard.features.seance.application.port.AnnuaireLdap;
 import fr.iutmontreuil.quizzard.features.seance.domain.EtatSession;
 import fr.iutmontreuil.quizzard.features.seance.domain.IdentifiantIut;
 import fr.iutmontreuil.quizzard.features.seance.domain.JetonParticipant;
+import jakarta.servlet.http.Cookie;
 
 /**
  * UC15 de bout en bout (contrôleurs, cas d'usage, base PostgreSQL), avec un annuaire simulé : statuts, codes d'erreur,
@@ -142,6 +144,26 @@ class AuthentificationEtudiantWebTest {
         }
 
         assertThat(nombreDeParticipants()).isEqualTo(1);
+    }
+
+    @Test
+    void le_meme_appareil_fait_entrer_trois_comptes_au_plus_mais_chacun_peut_reprendre_sa_place() throws Exception {
+        Cookie appareil = new Cookie(CookieAppareil.NOM, UUID.randomUUID().toString());
+        for (String compte : List.of("adupont", "bmartin", "cdurand")) {
+            connecterDepuis(appareil, compte).andExpect(status().isCreated());
+        }
+
+        connecterDepuis(appareil, "dpetit").andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("TROP_D_ENTREES"));
+        connecterDepuis(appareil, "adupont").andExpect(status().isCreated());
+        assertThat(nombreDeParticipants()).isEqualTo(3);
+    }
+
+    private ResultActions connecterDepuis(Cookie appareil, String identifiant) throws Exception {
+        when(annuaire.authentifier(any(), any())).thenReturn(Optional.of(
+                new CompteAnnuaire(IdentifiantIut.de(identifiant), "Nom", "Prenom", true)));
+        return mvc.perform(post("/api/public/sessions/{code}/participants/ldap", seance.codeAcces()).cookie(appareil)
+                .contentType(MediaType.APPLICATION_JSON).content(corpsConnexion(identifiant, null)));
     }
 
     @Test
