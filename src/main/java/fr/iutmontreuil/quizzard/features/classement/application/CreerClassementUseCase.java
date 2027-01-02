@@ -9,7 +9,7 @@ import fr.iutmontreuil.quizzard.features.classement.application.dto.ClassementDe
 import fr.iutmontreuil.quizzard.features.classement.application.dto.EnregistrerClassementDto;
 import fr.iutmontreuil.quizzard.features.classement.application.port.ClassementRepository;
 import fr.iutmontreuil.quizzard.features.classement.domain.Classement;
-import fr.iutmontreuil.quizzard.features.classement.domain.NomClassementDejaUtiliseException;
+import fr.iutmontreuil.quizzard.features.classement.domain.ClassementNomDejaUtiliseException;
 import fr.iutmontreuil.quizzard.shared.application.port.EnseignantConnecte;
 import fr.iutmontreuil.quizzard.shared.application.port.JournalEvenements;
 
@@ -37,10 +37,10 @@ public class CreerClassementUseCase {
     }
 
     /**
-     * @throws fr.iutmontreuil.quizzard.features.classement.domain.NomClassementInvalideException nom invalide (422)
+     * @throws fr.iutmontreuil.quizzard.features.classement.domain.ClassementNomInvalideException nom invalide (422)
      * @throws fr.iutmontreuil.quizzard.features.classement.domain.ClassementSansQuizException    aucun quiz (422)
      * @throws fr.iutmontreuil.quizzard.features.classement.domain.QuizIntrouvableException      quiz d'un autre (404)
-     * @throws NomClassementDejaUtiliseException                                                 nom déjà pris (409)
+     * @throws ClassementNomDejaUtiliseException                                                 nom déjà pris (409)
      */
     @Transactional
     public ClassementDetaille executer(EnregistrerClassementDto dto) {
@@ -48,7 +48,7 @@ public class CreerClassementUseCase {
         Classement classement = Classement.creer(idEnseignant, dto.nom(), dto.idQuiz());
         verificationQuiz.verifier(idEnseignant, classement.idQuiz());
         if (classements.nomDejaUtilise(idEnseignant, classement.nom(), null)) {
-            throw new NomClassementDejaUtiliseException();
+            throw new ClassementNomDejaUtiliseException();
         }
         classements.creer(classement);
         journal.evenement("classement_cree", Map.of("idClassement", classement.idClassement(),

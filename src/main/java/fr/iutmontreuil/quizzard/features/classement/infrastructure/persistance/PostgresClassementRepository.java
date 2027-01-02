@@ -10,11 +10,11 @@ import org.springframework.stereotype.Repository;
 import fr.iutmontreuil.quizzard.features.classement.application.dto.ClassementResume;
 import fr.iutmontreuil.quizzard.features.classement.application.port.ClassementRepository;
 import fr.iutmontreuil.quizzard.features.classement.domain.Classement;
-import fr.iutmontreuil.quizzard.features.classement.domain.NomClassementDejaUtiliseException;
+import fr.iutmontreuil.quizzard.features.classement.domain.ClassementNomDejaUtiliseException;
 
 /**
  * Tables {@code classement} et {@code classement_quiz} en SQL. La contrainte {@code uq_classement_nom} protège le
- * nom contre deux enregistrements simultanés : sa violation devient {@link NomClassementDejaUtiliseException}.
+ * nom contre deux enregistrements simultanés : sa violation devient {@link ClassementNomDejaUtiliseException}.
  */
 @Repository
 class PostgresClassementRepository implements ClassementRepository {
@@ -103,7 +103,7 @@ class PostgresClassementRepository implements ClassementRepository {
                     .query(Long.class)
                     .single();
         } catch (DuplicateKeyException e) {
-            throw new NomClassementDejaUtiliseException();
+            throw new ClassementNomDejaUtiliseException();
         }
         classement.identifier(id);
         relier(id, classement.idQuiz());
@@ -116,7 +116,7 @@ class PostgresClassementRepository implements ClassementRepository {
                     .param("nom", classement.nom()).param("id", classement.idClassement())
                     .update();
         } catch (DuplicateKeyException e) {
-            throw new NomClassementDejaUtiliseException();
+            throw new ClassementNomDejaUtiliseException();
         }
         // Au moins un quiz relié (invariant du domaine) : la liste de NOT IN n'est jamais vide.
         jdbc.sql("DELETE FROM classement_quiz WHERE id_classement = :id AND id_quiz NOT IN (:quiz)")

@@ -17,7 +17,7 @@ import fr.iutmontreuil.quizzard.features.seance.domain.ElementsARelier;
 import fr.iutmontreuil.quizzard.features.seance.domain.EtatSession;
 import fr.iutmontreuil.quizzard.features.seance.domain.Paire;
 import fr.iutmontreuil.quizzard.features.seance.domain.QuestionPointsARelier;
-import fr.iutmontreuil.quizzard.features.seance.domain.ImageQuestionIntrouvableException;
+import fr.iutmontreuil.quizzard.features.seance.domain.ImageIntrouvableException;
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionIntrouvableException;
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionQuiz;
 
@@ -48,7 +48,7 @@ public class ServirImageQuestionUseCase {
 
     /**
      * @throws SessionIntrouvableException        aucune séance ne porte ce code (404)
-     * @throws ImageQuestionIntrouvableException  question pas ouverte, sans image ou fichier disparu (404)
+     * @throws ImageIntrouvableException          question pas ouverte, sans image ou fichier disparu (404)
      */
     @Transactional(readOnly = true)
     public ImageAServirEtudiant executer(String codeAcces, Long idQuestion) {
@@ -60,7 +60,7 @@ public class ServirImageQuestionUseCase {
      * Image d'une proposition de QCM (ticket 145), avec les mêmes règles que l'image de la question.
      *
      * @throws SessionIntrouvableException        aucune séance ne porte ce code (404)
-     * @throws ImageQuestionIntrouvableException  question pas ouverte, proposition d'une autre question, sans image
+     * @throws ImageIntrouvableException          question pas ouverte, proposition d'une autre question, sans image
      *                                            ou fichier disparu (404)
      */
     @Transactional(readOnly = true)
@@ -75,7 +75,7 @@ public class ServirImageQuestionUseCase {
      * sa paire.
      *
      * @throws SessionIntrouvableException        aucune séance ne porte ce code (404)
-     * @throws ImageQuestionIntrouvableException  question pas ouverte, élément inconnu, élément sans image ou
+     * @throws ImageIntrouvableException          question pas ouverte, élément inconnu, élément sans image ou
      *                                            fichier disparu (404)
      */
     @Transactional(readOnly = true)
@@ -84,12 +84,12 @@ public class ServirImageQuestionUseCase {
         QuestionPointsARelier relier = questions.trouverPourSeance(session.idSession(), idQuestion)
                 .filter(QuestionPointsARelier.class::isInstance)
                 .map(QuestionPointsARelier.class::cast)
-                .orElseThrow(ImageQuestionIntrouvableException::new);
+                .orElseThrow(ImageIntrouvableException::new);
         ElementsARelier elements = ElementsARelier.melanger(relier.paires().stream().map(Paire::idPaire).toList(),
                 graines.graine(session.idSession(), idQuestion));
         Long idPaire = cote == Cote.GAUCHE ? elements.paireGauche(idElement) : elements.paireDroite(idElement);
         if (idPaire == null) {
-            throw new ImageQuestionIntrouvableException();
+            throw new ImageIntrouvableException();
         }
         return servir(images.trouverPourElement(idQuestion, idPaire, cote));
     }
@@ -97,7 +97,7 @@ public class ServirImageQuestionUseCase {
     private SessionQuiz verifierQuestionOuverte(String codeAcces, Long idQuestion) {
         SessionQuiz session = sessions.trouverParCodeAcces(codeAcces).orElseThrow(SessionIntrouvableException::new);
         if (session.etat() != EtatSession.EN_COURS || !idQuestion.equals(session.idQuestionOuverte())) {
-            throw new ImageQuestionIntrouvableException();
+            throw new ImageIntrouvableException();
         }
         return session;
     }
@@ -106,6 +106,6 @@ public class ServirImageQuestionUseCase {
         return image
                 .flatMap(i -> fichiers.fichierLisible(i.cheminStockage())
                         .map(fichier -> new ImageAServirEtudiant(fichier, i.typeMime())))
-                .orElseThrow(ImageQuestionIntrouvableException::new);
+                .orElseThrow(ImageIntrouvableException::new);
     }
 }

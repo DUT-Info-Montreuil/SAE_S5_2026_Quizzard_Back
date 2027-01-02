@@ -10,7 +10,7 @@ import fr.iutmontreuil.quizzard.features.classement.application.dto.EnregistrerC
 import fr.iutmontreuil.quizzard.features.classement.application.port.ClassementRepository;
 import fr.iutmontreuil.quizzard.features.classement.domain.Classement;
 import fr.iutmontreuil.quizzard.features.classement.domain.ClassementIntrouvableException;
-import fr.iutmontreuil.quizzard.features.classement.domain.NomClassementDejaUtiliseException;
+import fr.iutmontreuil.quizzard.features.classement.domain.ClassementNomDejaUtiliseException;
 import fr.iutmontreuil.quizzard.shared.application.port.EnseignantConnecte;
 import fr.iutmontreuil.quizzard.shared.application.port.JournalEvenements;
 
@@ -40,10 +40,10 @@ public class ModifierClassementUseCase {
 
     /**
      * @throws ClassementIntrouvableException                                                     inconnu ou d'un autre (404)
-     * @throws fr.iutmontreuil.quizzard.features.classement.domain.NomClassementInvalideException nom invalide (422)
+     * @throws fr.iutmontreuil.quizzard.features.classement.domain.ClassementNomInvalideException nom invalide (422)
      * @throws fr.iutmontreuil.quizzard.features.classement.domain.ClassementSansQuizException    aucun quiz (422)
      * @throws fr.iutmontreuil.quizzard.features.classement.domain.QuizIntrouvableException      quiz d'un autre (404)
-     * @throws NomClassementDejaUtiliseException                                                 nom déjà pris (409)
+     * @throws ClassementNomDejaUtiliseException                                                 nom déjà pris (409)
      */
     @Transactional
     public ClassementDetaille executer(Long idClassement, EnregistrerClassementDto dto) {
@@ -53,7 +53,7 @@ public class ModifierClassementUseCase {
         Classement.ChangementQuiz changement = classement.modifier(dto.nom(), dto.idQuiz());
         verificationQuiz.verifier(idEnseignant, changement.relies());
         if (classements.nomDejaUtilise(idEnseignant, classement.nom(), classement.idClassement())) {
-            throw new NomClassementDejaUtiliseException();
+            throw new ClassementNomDejaUtiliseException();
         }
         classements.mettreAJour(classement);
         journal.evenement("classement_modifie", Map.of("idClassement", classement.idClassement(),

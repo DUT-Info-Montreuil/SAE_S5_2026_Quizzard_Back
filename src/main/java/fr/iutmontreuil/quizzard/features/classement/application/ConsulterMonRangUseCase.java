@@ -10,7 +10,7 @@ import fr.iutmontreuil.quizzard.features.classement.application.port.ClassementS
 import fr.iutmontreuil.quizzard.features.classement.application.port.ParticipantSeanceRepository;
 import fr.iutmontreuil.quizzard.features.classement.domain.RangParticipant;
 import fr.iutmontreuil.quizzard.features.classement.domain.SeanceAClasser;
-import fr.iutmontreuil.quizzard.features.classement.domain.SessionClasseeIntrouvableException;
+import fr.iutmontreuil.quizzard.features.classement.domain.SessionIntrouvableException;
 import fr.iutmontreuil.quizzard.features.seance.domain.EtatSession;
 import fr.iutmontreuil.quizzard.features.seance.domain.JetonParticipant;
 import fr.iutmontreuil.quizzard.features.seance.domain.ParticipantInvalideException;
@@ -37,13 +37,13 @@ public class ConsulterMonRangUseCase {
     /**
      * @param jeton jeton du participant (en-tête {@code X-Jeton-Participant}), ou {@code null}
      * @return le rang du participant, {@code rang} nul si aucune question n'est encore close
-     * @throws SessionClasseeIntrouvableException aucune séance ne porte ce code (404 {@code SESSION_INTROUVABLE})
-     * @throws ParticipantInvalideException        jeton absent, inconnu, remplacé, d'une autre séance, ou séance close (401)
+     * @throws SessionIntrouvableException  aucune séance ne porte ce code (404 {@code SESSION_INTROUVABLE})
+     * @throws ParticipantInvalideException jeton absent, inconnu, remplacé, d'une autre séance, ou séance close (401)
      */
     @Transactional(readOnly = true)
     public RangParticipant executer(String codeAcces, String jeton) {
         if (codeAcces == null || codeAcces.isBlank() || codeAcces.length() > LONGUEUR_MAX_CODE) {
-            throw new SessionClasseeIntrouvableException();
+            throw new SessionIntrouvableException();
         }
         ParticipantConnecte participant = participant(codeAcces, jeton);
         if (participant.etatSession() == EtatSession.CLOTUREE) {
@@ -66,7 +66,7 @@ public class ConsulterMonRangUseCase {
             return trouve.get();
         }
         if (!participants.existeSeance(codeAcces)) {
-            throw new SessionClasseeIntrouvableException();
+            throw new SessionIntrouvableException();
         }
         throw new ParticipantInvalideException();
     }

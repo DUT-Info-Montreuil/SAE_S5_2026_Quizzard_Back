@@ -18,7 +18,7 @@ import fr.iutmontreuil.quizzard.features.seance.application.port.ImagesDeQuestio
 import fr.iutmontreuil.quizzard.features.seance.application.port.QuestionRepository;
 import fr.iutmontreuil.quizzard.features.seance.application.port.SessionQuizRepository;
 import fr.iutmontreuil.quizzard.features.seance.domain.EtatSession;
-import fr.iutmontreuil.quizzard.features.seance.domain.ImageQuestionIntrouvableException;
+import fr.iutmontreuil.quizzard.features.seance.domain.ImageIntrouvableException;
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionIntrouvableException;
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionQuiz;
 
@@ -62,7 +62,7 @@ class ServirImageQuestionUseCaseTest {
         seance(EtatSession.EN_COURS, OUVERTE);
         imageEnregistree();
 
-        assertThatThrownBy(() -> cas.executer(CODE, 8L)).isInstanceOf(ImageQuestionIntrouvableException.class);
+        assertThatThrownBy(() -> cas.executer(CODE, 8L)).isInstanceOf(ImageIntrouvableException.class);
     }
 
     @Test
@@ -74,7 +74,7 @@ class ServirImageQuestionUseCaseTest {
             }
             seance(etat, OUVERTE);
             assertThatThrownBy(() -> cas.executer(CODE, OUVERTE))
-                    .isInstanceOf(ImageQuestionIntrouvableException.class);
+                    .isInstanceOf(ImageIntrouvableException.class);
         }
     }
 
@@ -82,12 +82,12 @@ class ServirImageQuestionUseCaseTest {
     void une_question_sans_image_ou_dont_le_fichier_a_disparu_donne_introuvable() {
         seance(EtatSession.EN_COURS, OUVERTE);
         when(images.trouver(OUVERTE)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> cas.executer(CODE, OUVERTE)).isInstanceOf(ImageQuestionIntrouvableException.class);
+        assertThatThrownBy(() -> cas.executer(CODE, OUVERTE)).isInstanceOf(ImageIntrouvableException.class);
 
         when(images.trouver(OUVERTE)).thenReturn(Optional.of(new ImageDeQuestion(4, 3, "images/schema.png",
                 "image/png")));
         when(fichiers.fichierLisible("images/schema.png")).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> cas.executer(CODE, OUVERTE)).isInstanceOf(ImageQuestionIntrouvableException.class);
+        assertThatThrownBy(() -> cas.executer(CODE, OUVERTE)).isInstanceOf(ImageIntrouvableException.class);
     }
 
     @Test
@@ -100,11 +100,11 @@ class ServirImageQuestionUseCaseTest {
         assertThat(cas.executer(CODE, OUVERTE, 41L).fichier()).isEqualTo(FICHIER);
         // Proposition d'une autre question, sans image ou fichier disparu : même refus.
         assertThatThrownBy(() -> cas.executer(CODE, OUVERTE, 42L))
-                .isInstanceOf(ImageQuestionIntrouvableException.class);
-        assertThatThrownBy(() -> cas.executer(CODE, 8L, 41L)).isInstanceOf(ImageQuestionIntrouvableException.class);
+                .isInstanceOf(ImageIntrouvableException.class);
+        assertThatThrownBy(() -> cas.executer(CODE, 8L, 41L)).isInstanceOf(ImageIntrouvableException.class);
         seance(EtatSession.CLOTUREE, OUVERTE);
         assertThatThrownBy(() -> cas.executer(CODE, OUVERTE, 41L))
-                .isInstanceOf(ImageQuestionIntrouvableException.class);
+                .isInstanceOf(ImageIntrouvableException.class);
     }
 
     @Test

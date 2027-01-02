@@ -29,12 +29,12 @@ class ClassementTest {
     @Test
     void un_nom_absent_vide_ou_trop_long_est_refuse() {
         assertThatThrownBy(() -> Classement.creer(7L, null, List.of(1L)))
-                .isInstanceOf(NomClassementInvalideException.class);
+                .isInstanceOf(ClassementNomInvalideException.class);
         assertThatThrownBy(() -> Classement.creer(7L, "   ", List.of(1L)))
-                .isInstanceOf(NomClassementInvalideException.class)
+                .isInstanceOf(ClassementNomInvalideException.class)
                 .extracting("champ").isEqualTo("nom");
         assertThatThrownBy(() -> Classement.creer(7L, "x".repeat(151), List.of(1L)))
-                .isInstanceOf(NomClassementInvalideException.class);
+                .isInstanceOf(ClassementNomInvalideException.class);
         assertThat(Classement.creer(7L, "x".repeat(150), List.of(1L)).nom()).hasSize(150);
     }
 

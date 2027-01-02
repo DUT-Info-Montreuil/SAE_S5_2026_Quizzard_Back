@@ -36,7 +36,7 @@ import fr.iutmontreuil.quizzard.features.classement.domain.Classement;
 import fr.iutmontreuil.quizzard.features.classement.domain.ClassementIntrouvableException;
 import fr.iutmontreuil.quizzard.features.classement.domain.ClassementSansQuizException;
 import fr.iutmontreuil.quizzard.features.classement.domain.LigneCumulee;
-import fr.iutmontreuil.quizzard.features.classement.domain.NomClassementDejaUtiliseException;
+import fr.iutmontreuil.quizzard.features.classement.domain.ClassementNomDejaUtiliseException;
 import fr.iutmontreuil.quizzard.features.classement.domain.Participation;
 import fr.iutmontreuil.quizzard.features.classement.domain.QuizIntrouvableException;
 import fr.iutmontreuil.quizzard.shared.application.port.JournalEvenements;
@@ -147,7 +147,7 @@ class ClassementUseCasesTest {
     void un_nom_deja_utilise_par_l_enseignant_est_refuse_majuscules_confondues() {
         creer("Semestre 5", 1L);
 
-        assertThatThrownBy(() -> creer("SEMESTRE 5", 2L)).isInstanceOf(NomClassementDejaUtiliseException.class);
+        assertThatThrownBy(() -> creer("SEMESTRE 5", 2L)).isInstanceOf(ClassementNomDejaUtiliseException.class);
         assertThat(lesClassements).hasSize(1);
     }
 
@@ -200,7 +200,7 @@ class ClassementUseCasesTest {
         assertThat(modifier.executer(id, new EnregistrerClassementDto("semestre 5", List.of(1L))).nom())
                 .isEqualTo("semestre 5");
         assertThatThrownBy(() -> modifier.executer(id, new EnregistrerClassementDto("Révisions", List.of(1L))))
-                .isInstanceOf(NomClassementDejaUtiliseException.class);
+                .isInstanceOf(ClassementNomDejaUtiliseException.class);
     }
 
     @Test
