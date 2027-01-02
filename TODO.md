@@ -62,6 +62,10 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
   Sans migration. Contrat dans [docs/API.md](docs/API.md) §3.3 et §3.4. Reste : le contenu des écrans dans
   `…/ecran` (bonne réponse, répartition, lignes du classement) prévu par le dossier ; aujourd'hui E5 les compose avec
   `…/correction` et `…/classement`. Côté front : appeler la route depuis E3, porter les écrans par question.
+- **UC18 « Exporter les résultats en CSV »** (QUIZZARD-25, feature `resultat`) :
+  `GET /api/sessions/{idSession}/export.csv`, action sensible `resultats_exportes`, `Content-Disposition` exposé par
+  CORS ; sans migration. Contrat dans [docs/API.md](docs/API.md) §3.7, format dans [docs/DESIGN.md](docs/DESIGN.md) §8.
+  Reste : titre des colonnes de questions à valider avec le client ; côté front, activer le bouton de E10.
 - **UC6 « Réutiliser les quiz d'un cours modifié »** (QUIZZARD-210) : `POST /api/cours/{idCours}/versions` (nouvelle
   version du PDF, positions proposées) et `POST .../versions/{idVersion}/pages/validation` ; `valide`,
   `etatProposition` et `numeroPagePrecedent` dans toutes les réponses de pages ; lancement refusé

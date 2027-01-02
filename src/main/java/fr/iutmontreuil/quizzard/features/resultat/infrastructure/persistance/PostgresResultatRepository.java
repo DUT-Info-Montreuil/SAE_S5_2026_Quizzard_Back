@@ -10,14 +10,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-import java.util.stream.Stream;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import fr.iutmontreuil.quizzard.features.resultat.application.port.ResultatRepository;
+import fr.iutmontreuil.quizzard.features.resultat.domain.IdentiteEtudiant;
 import fr.iutmontreuil.quizzard.features.resultat.domain.ImageReponse;
 import fr.iutmontreuil.quizzard.features.resultat.domain.ParticipantSeance;
 import fr.iutmontreuil.quizzard.features.resultat.domain.QuestionSeance;
@@ -30,7 +29,7 @@ import fr.iutmontreuil.quizzard.features.seance.domain.StatutCorrection;
 import fr.iutmontreuil.quizzard.features.seance.domain.TypeQuestion;
 
 /**
- * Historique et résultats des séances (UC17), lus en SQL dans les tables du cours et de la séance : la feature
+ * Historique et résultats des séances (UC17, UC18), lus en SQL dans les tables du cours et de la séance : la feature
  * {@code resultat} n'importe jamais l'infrastructure des features {@code cours} et {@code seance}. Aucune écriture.
  */
 @Repository
@@ -146,6 +145,7 @@ class PostgresResultatRepository implements ResultatRepository {
         // L'identité n'est même pas lue pour une séance non notée.
         return jdbc.sql("""
                         SELECT p.id_participant, p.pseudonyme, p.identite_verifiee, p.score_total, p.date_entree,
+                               s.est_notee,
                                CASE WHEN s.est_notee THEN p.prenom END AS prenom,
                                CASE WHEN s.est_notee THEN p.nom END AS nom,
                                CASE WHEN s.est_notee THEN p.identifiant_ldap END AS identifiant_ldap
@@ -156,7 +156,8 @@ class PostgresResultatRepository implements ResultatRepository {
                         """)
                 .param("idSession", idSession)
                 .query((l, i) -> new ParticipantSeance(l.getLong("id_participant"), l.getString("pseudonyme"),
-                        identite(l.getString("prenom"), l.getString("nom"), l.getString("identifiant_ldap")),
+                        l.getBoolean("est_notee") ? new IdentiteEtudiant(l.getString("prenom"), l.getString("nom"),
+                                l.getString("identifiant_ldap")) : null,
                         l.getBoolean("identite_verifiee"), l.getInt("score_total"),
                         date(l.getTimestamp("date_entree"))))
                 .list();
@@ -206,17 +207,6 @@ class PostgresResultatRepository implements ResultatRepository {
                 .map(l -> new ReponseSeance(l.idParticipant(), l.idQuestion(), l.pointsFinaux(), l.tempsMs(),
                         l.statut(), cochees.getOrDefault(l.idReponse(), Set.of()), l.pairesJustes()))
                 .toList();
-    }
-
-    /** « Prénom Nom (identifiant) » ; {@code null} si rien n'est connu (quiz non noté ou identité non vérifiée). */
-    private static String identite(String prenom, String nom, String identifiant) {
-        String nomComplet = Stream.of(prenom, nom)
-                .filter(s -> s != null && !s.isBlank())
-                .collect(Collectors.joining(" "));
-        if (identifiant == null || identifiant.isBlank()) {
-            return nomComplet.isEmpty() ? null : nomComplet;
-        }
-        return nomComplet.isEmpty() ? identifiant : nomComplet + " (" + identifiant + ")";
     }
 
     private static LocalDateTime date(Timestamp horodatage) {
