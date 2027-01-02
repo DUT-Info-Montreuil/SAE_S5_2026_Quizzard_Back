@@ -71,6 +71,10 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
   `etatProposition` et `numeroPagePrecedent` dans toutes les réponses de pages ; lancement refusé
   (`VERSION_A_VALIDER`) tant qu'une position reste à valider. Migration V9. Contrat dans
   [docs/API.md](docs/API.md) §3.2. Reste : essayer les seuils (80 %, 5 mots) sur de vrais cours.
+- **UC19 « Suivre l'espace de stockage »** (QUIZZARD-214, feature `administration`) : `GET /api/admin/stockage`,
+  `/contenus`, `/fichiers/orphelins` et `/journal` ; seuil `STOCKAGE_SEUIL_ALERTE`. Sans migration. Contrat dans
+  [docs/API.md](docs/API.md) §3.8. À valider avec le client : taille d'un cours images comprises, délai de 24 h, 50
+  actions. À vérifier sur le serveur de l'IUT : base et fichiers sur le même disque.
 
 ## MUST
 
