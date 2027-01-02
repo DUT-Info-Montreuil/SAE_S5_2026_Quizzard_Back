@@ -57,6 +57,7 @@ public class AuthentifierEtudiantUseCase {
      * @throws TropDeTentativesException        identifiant bloqué un moment (429)
      * @throws IdentifiantsRefusesException     compte inconnu, mot de passe faux ou compte non étudiant (401)
      * @throws ConnexionIutImpossibleException  l'annuaire ne répond pas (409)
+     * @throws fr.iutmontreuil.quizzard.features.seance.domain.TropDEntreesException trop d'entrées depuis cet appareil (429)
      * @throws fr.iutmontreuil.quizzard.features.seance.domain.PseudonymeDejaPrisException pseudonyme déjà pris (409)
      */
     public ParticipantRejoint executer(AuthentifierEtudiantDto dto) {
@@ -68,7 +69,8 @@ public class AuthentifierEtudiantUseCase {
 
         CompteAnnuaire compte = verifierCompte(session, identifiant, dto.motDePasse());
         return enregistrement.enregistrer(session.idSession(),
-                IdentiteParticipant.verifiee(compte.identifiant(), compte.nom(), compte.prenom()), pseudonyme);
+                IdentiteParticipant.verifiee(compte.identifiant(), compte.nom(), compte.prenom()), pseudonyme,
+                dto.appareil());
     }
 
     /** Compte étudiant dont le mot de passe est juste ; tout autre résultat est un refus. */

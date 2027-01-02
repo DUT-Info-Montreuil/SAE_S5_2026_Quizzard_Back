@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import fr.iutmontreuil.quizzard.features.seance.application.DoublesSeance.DiffuseurEnregistreur;
 import fr.iutmontreuil.quizzard.features.seance.application.DoublesSeance.GenerateurFixe;
 import fr.iutmontreuil.quizzard.features.seance.application.DoublesSeance.JournalEnregistreur;
+import fr.iutmontreuil.quizzard.features.seance.application.DoublesSeance.LimiteurEnregistreur;
 import fr.iutmontreuil.quizzard.features.seance.application.DoublesSeance.ParticipantsEnMemoire;
 import fr.iutmontreuil.quizzard.features.seance.application.DoublesSeance.SessionsEnMemoire;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.AuthentifierEtudiantDto;
@@ -39,6 +41,7 @@ import fr.iutmontreuil.quizzard.features.seance.domain.PseudonymeInvalideExcepti
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionCloseException;
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionIntrouvableException;
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionQuiz;
+import fr.iutmontreuil.quizzard.features.seance.domain.TropDEntreesException;
 import fr.iutmontreuil.quizzard.features.seance.domain.TropDeTentativesException;
 
 /** UC15 : connexion avec le compte de l'IUT et entrée de secours, sans Spring, ni base, ni annuaire. */
@@ -46,6 +49,7 @@ class EntreeQuizNoteUseCaseTest {
 
     private static final String CODE = "code-de-la-seance";
     private static final Long ID_SESSION = 5L;
+    private static final UUID APPAREIL = UUID.randomUUID();
     private static final Clock HORLOGE = Clock.fixed(Instant.parse("2027-01-04T09:00:00Z"), ZoneId.of("Europe/Paris"));
 
     private final SessionsEnMemoire sessions = new SessionsEnMemoire();
@@ -54,8 +58,9 @@ class EntreeQuizNoteUseCaseTest {
     private final JournalEnregistreur journal = new JournalEnregistreur();
     private final Annuaire annuaire = new Annuaire();
     private final Limiteur limiteur = new Limiteur();
+    private final LimiteurEnregistreur entrees = new LimiteurEnregistreur();
     private final EnregistrementEntreeNotee enregistrement = new EnregistrementEntreeNotee(sessions, participants,
-            new GenerateurFixe(), diffuseur, journal, HORLOGE);
+            entrees, new GenerateurFixe(), diffuseur, journal, HORLOGE);
     private final AuthentifierEtudiantUseCase authentifier = new AuthentifierEtudiantUseCase(sessions, limiteur,
             annuaire, enregistrement, journal);
     private final EntrerNonVerifieUseCase entrerNonVerifie = new EntrerNonVerifieUseCase(sessions, annuaire,
@@ -113,6 +118,20 @@ class EntreeQuizNoteUseCaseTest {
         assertThat(participants.enregistres).hasSize(1);
         assertThat(diffuseur.envois).isEmpty();
         assertThat(journal.actionsSensibles.getLast().champs()).containsEntry("reprise", true);
+    }
+
+    @Test
+    void un_appareil_qui_a_atteint_la_limite_est_refuse_mais_un_compte_deja_entre_reprend_sa_place() {
+        connecter("adupont", "Capybara");
+        assertThat(entrees.comptes).containsExactly(APPAREIL);
+        entrees.bloque = true;
+
+        assertThat(connecter("adupont", null).pseudonyme()).isEqualTo("Capybara");
+        annuaire.compte = new CompteAnnuaire(IdentifiantIut.de("bmartin"), "Martin", "Bob", true);
+        assertThatThrownBy(() -> connecter("bmartin", null)).isInstanceOf(TropDEntreesException.class);
+
+        assertThat(participants.enregistres).hasSize(1);
+        refusTrace("connexion_refusee_appareil");
     }
 
     @Test
@@ -181,7 +200,7 @@ class EntreeQuizNoteUseCaseTest {
         assertThatThrownBy(() -> connecter("a dupont", null)).isInstanceOf(IdentiteInvalideException.class);
         assertThatThrownBy(() -> connecter("adupont", "12345")).isInstanceOf(PseudonymeInvalideException.class);
         assertThatThrownBy(() -> authentifier.executer(
-                new AuthentifierEtudiantDto("inconnu", "adupont", "secret", null)))
+                new AuthentifierEtudiantDto("inconnu", "adupont", "secret", null, APPAREIL)))
                 .isInstanceOf(SessionIntrouvableException.class);
         seance(EtatSession.CLOTUREE, true, false);
         assertThatThrownBy(() -> connecter("adupont", null)).isInstanceOf(SessionCloseException.class);
@@ -266,11 +285,12 @@ class EntreeQuizNoteUseCaseTest {
     }
 
     private ParticipantRejoint connecter(String identifiant, String pseudonyme) {
-        return authentifier.executer(new AuthentifierEtudiantDto(CODE, identifiant, "secret", pseudonyme));
+        return authentifier.executer(new AuthentifierEtudiantDto(CODE, identifiant, "secret", pseudonyme, APPAREIL));
     }
 
     private ParticipantRejoint secourir(String identifiant, String pseudonyme) {
-        return entrerNonVerifie.executer(new EntrerNonVerifieDto(CODE, identifiant, "Dupont", null, pseudonyme));
+        return entrerNonVerifie.executer(new EntrerNonVerifieDto(CODE, identifiant, "Dupont", null, pseudonyme,
+                APPAREIL));
     }
 
     private void seance(EtatSession etat, boolean notee, boolean nonVerifiesAutorises) {

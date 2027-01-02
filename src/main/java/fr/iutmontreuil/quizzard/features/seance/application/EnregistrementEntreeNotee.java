@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,6 +14,7 @@ import fr.iutmontreuil.quizzard.features.seance.application.dto.ParticipantRejoi
 import fr.iutmontreuil.quizzard.features.seance.application.port.DiffuseurConnectes;
 import fr.iutmontreuil.quizzard.features.seance.application.port.EntreeParticipantRepository;
 import fr.iutmontreuil.quizzard.features.seance.application.port.GenerateurJeton;
+import fr.iutmontreuil.quizzard.features.seance.application.port.LimiteurEntrees;
 import fr.iutmontreuil.quizzard.features.seance.application.port.SessionQuizRepository;
 import fr.iutmontreuil.quizzard.features.seance.domain.CompteInutileException;
 import fr.iutmontreuil.quizzard.features.seance.domain.ConditionsEntree;
@@ -26,6 +28,7 @@ import fr.iutmontreuil.quizzard.features.seance.domain.PseudonymeDejaPrisExcepti
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionCloseException;
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionIntrouvableException;
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionQuiz;
+import fr.iutmontreuil.quizzard.features.seance.domain.TropDEntreesException;
 import fr.iutmontreuil.quizzard.shared.application.port.JournalEvenements;
 
 /**
@@ -41,16 +44,18 @@ public class EnregistrementEntreeNotee {
 
     private final SessionQuizRepository sessions;
     private final EntreeParticipantRepository participants;
+    private final LimiteurEntrees limiteur;
     private final GenerateurJeton generateurJeton;
     private final DiffuseurConnectes diffuseur;
     private final JournalEvenements journal;
     private final Clock horloge;
 
     public EnregistrementEntreeNotee(SessionQuizRepository sessions, EntreeParticipantRepository participants,
-                                     GenerateurJeton generateurJeton, DiffuseurConnectes diffuseur,
-                                     JournalEvenements journal, Clock horloge) {
+                                     LimiteurEntrees limiteur, GenerateurJeton generateurJeton,
+                                     DiffuseurConnectes diffuseur, JournalEvenements journal, Clock horloge) {
         this.sessions = sessions;
         this.participants = participants;
+        this.limiteur = limiteur;
         this.generateurJeton = generateurJeton;
         this.diffuseur = diffuseur;
         this.journal = journal;
@@ -62,13 +67,16 @@ public class EnregistrementEntreeNotee {
      * l'ancien ne vaut plus rien, et le pseudonyme, le score et l'identité ne changent pas.
      *
      * @param pseudonyme pseudonyme demandé, ou {@code null} pour en recevoir un ; ignoré à la reprise
+     * @param appareil   appareil d'où vient la demande ; une reprise ne compte pas comme une entrée
      * @throws SessionCloseException           la séance a été close pendant l'appel à l'annuaire (409)
      * @throws ConnexionIutRequiseException    entrée non vérifiée dont l'autorisation vient d'être retirée (409)
      * @throws IdentifiantDejaPresentException entrée non vérifiée d'un identifiant déjà présent (409)
+     * @throws TropDEntreesException           trop d'entrées depuis cet appareil dans la séance (429)
      * @throws PseudonymeDejaPrisException     pseudonyme déjà pris, avec une proposition (409)
      */
     @Transactional
-    public ParticipantRejoint enregistrer(Long idSession, IdentiteParticipant identite, Pseudonyme pseudonyme) {
+    public ParticipantRejoint enregistrer(Long idSession, IdentiteParticipant identite, Pseudonyme pseudonyme,
+                                         UUID appareil) {
         // L'enseignant a pu clore la séance ou retirer son autorisation pendant l'appel à l'annuaire.
         SessionQuiz session = sessions.trouverPourEntree(idSession).orElseThrow(SessionIntrouvableException::new);
         verifierEntree(session, journal);
@@ -91,6 +99,7 @@ public class EnregistrementEntreeNotee {
             return entre(present.get(), identite, jeton, true);
         }
 
+        compterEntree(idSession, appareil);
         ParticipantEntrant nouveau = participants.enregistrer(ParticipantEntrant.rejoindreQuizNote(idSession,
                 choisirPseudonyme(idSession, pseudonyme), identite, empreinte, maintenant));
         ParticipantRejoint resultat = entre(nouveau, identite, jeton, false);
@@ -116,6 +125,15 @@ public class EnregistrementEntreeNotee {
         if (!session.identiteNonVerifieeAutorisee()) {
             journal.regleRefusee("connexion_refusee_non_autorisee", Map.of("idSession", session.idSession()));
             throw new ConnexionIutRequiseException();
+        }
+    }
+
+    private void compterEntree(Long idSession, UUID appareil) {
+        try {
+            limiteur.compter(idSession, appareil);
+        } catch (TropDEntreesException e) {
+            journal.regleRefusee("connexion_refusee_appareil", Map.of("idSession", idSession));
+            throw e;
         }
     }
 

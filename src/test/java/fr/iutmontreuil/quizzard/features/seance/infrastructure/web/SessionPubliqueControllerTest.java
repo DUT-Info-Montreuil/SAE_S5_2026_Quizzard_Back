@@ -30,6 +30,8 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import com.jayway.jsonpath.JsonPath;
 
+import jakarta.servlet.http.Cookie;
+
 import fr.iutmontreuil.quizzard.TestcontainersConfiguration;
 import fr.iutmontreuil.quizzard.features.seance.FixturesSeance;
 import fr.iutmontreuil.quizzard.features.seance.FixturesSeance.Seance;
@@ -236,6 +238,37 @@ class SessionPubliqueControllerTest {
         rejoindreAvec("Alice").andExpect(status().isCreated());
 
         rejoindre(autre.codeAcces(), "{\"pseudonyme\":\"Alice\"}").andExpect(status().isCreated());
+    }
+
+    // ---- Limite d'entrées par appareil (QUIZZARD-81) ----
+
+    @Test
+    void le_meme_appareil_cree_trois_participants_au_plus_dans_une_seance() throws Exception {
+        Cookie appareil = rejoindreAvec("Alice").andExpect(status().isCreated())
+                .andReturn().getResponse().getCookie(CookieAppareil.NOM);
+        assertThat(appareil.isHttpOnly()).isTrue();
+        rejoindreDepuis(appareil, seance, "Bob").andExpect(status().isCreated());
+        // Une entrée refusée annule la transaction : elle ne compte pas.
+        rejoindreDepuis(appareil, seance, "Alice").andExpect(status().isConflict());
+        rejoindreDepuis(appareil, seance, "Chloe").andExpect(status().isCreated());
+
+        rejoindreDepuis(appareil, seance, "David")
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("TROP_D_ENTREES"))
+                .andExpect(jsonPath("$.error").value(
+                        "Trop d'entrées dans ce quiz depuis cet appareil. Préviens ton enseignant."));
+
+        assertThat(nombreDeParticipants()).isEqualTo(3);
+        rejoindreAvec("David").andExpect(status().isCreated());
+        rejoindreDepuis(appareil, fixtures.creerSeance(EtatSession.PREPAREE, false), "David")
+                .andExpect(status().isCreated());
+    }
+
+    private ResultActions rejoindreDepuis(Cookie appareil, Seance cible, String pseudonyme) throws Exception {
+        return mvc.perform(post("/api/public/sessions/{code}/participants", cible.codeAcces())
+                .cookie(appareil)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"pseudonyme\":\"" + pseudonyme + "\"}"));
     }
 
     @ParameterizedTest

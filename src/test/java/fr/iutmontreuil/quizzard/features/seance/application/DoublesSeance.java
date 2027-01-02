@@ -8,11 +8,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import fr.iutmontreuil.quizzard.features.seance.application.dto.TitresQuiz;
 import fr.iutmontreuil.quizzard.features.seance.application.port.DiffuseurConnectes;
 import fr.iutmontreuil.quizzard.features.seance.application.port.GenerateurJeton;
 import fr.iutmontreuil.quizzard.features.seance.application.port.InformationsQuiz;
+import fr.iutmontreuil.quizzard.features.seance.application.port.LimiteurEntrees;
 import fr.iutmontreuil.quizzard.features.seance.application.port.EntreeParticipantRepository;
 import fr.iutmontreuil.quizzard.features.seance.application.port.SessionQuizRepository;
 import fr.iutmontreuil.quizzard.features.seance.domain.IdentifiantIut;
@@ -21,6 +23,7 @@ import fr.iutmontreuil.quizzard.features.seance.domain.ParticipantEntrant;
 import fr.iutmontreuil.quizzard.features.seance.domain.PseudonymeDejaPrisException;
 import fr.iutmontreuil.quizzard.features.seance.domain.Pseudonyme;
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionQuiz;
+import fr.iutmontreuil.quizzard.features.seance.domain.TropDEntreesException;
 import fr.iutmontreuil.quizzard.shared.application.port.JournalEvenements;
 
 /** Doublures écrites à la main pour tester les cas d'usage de la feature {@code seance} sans Spring ni base. */
@@ -114,6 +117,21 @@ final class DoublesSeance {
         @Override
         public int compter(Long idSession) {
             return (int) enregistres.stream().filter(p -> p.idSession().equals(idSession)).count();
+        }
+    }
+
+    /** Garde les appareils comptés ; {@code bloque} simule un appareil qui a atteint la limite. */
+    static class LimiteurEnregistreur implements LimiteurEntrees {
+
+        final List<UUID> comptes = new ArrayList<>();
+        boolean bloque;
+
+        @Override
+        public void compter(Long idSession, UUID appareil) {
+            if (bloque) {
+                throw new TropDEntreesException();
+            }
+            comptes.add(appareil);
         }
     }
 

@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import fr.iutmontreuil.quizzard.features.seance.application.DoublesSeance.DiffuseurEnregistreur;
 import fr.iutmontreuil.quizzard.features.seance.application.DoublesSeance.GenerateurFixe;
 import fr.iutmontreuil.quizzard.features.seance.application.DoublesSeance.JournalEnregistreur;
+import fr.iutmontreuil.quizzard.features.seance.application.DoublesSeance.LimiteurEnregistreur;
 import fr.iutmontreuil.quizzard.features.seance.application.DoublesSeance.ParticipantsEnMemoire;
 import fr.iutmontreuil.quizzard.features.seance.application.DoublesSeance.SessionsEnMemoire;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.ParticipantRejoint;
@@ -28,17 +30,20 @@ import fr.iutmontreuil.quizzard.features.seance.domain.PseudonymeInvalideExcepti
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionCloseException;
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionIntrouvableException;
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionQuiz;
+import fr.iutmontreuil.quizzard.features.seance.domain.TropDEntreesException;
 
 class RejoindreSessionUseCaseTest {
 
     private static final String CODE = "code-de-la-seance";
     private static final Long ID_SESSION = 5L;
+    private static final UUID APPAREIL = UUID.randomUUID();
     private static final ZoneId ZONE = ZoneId.of("Europe/Paris");
     private static final LocalDateTime MAINTENANT = LocalDateTime.of(2026, 11, 24, 10, 30, 0);
     private static final Clock HORLOGE = Clock.fixed(MAINTENANT.atZone(ZONE).toInstant(), ZONE);
 
     private SessionsEnMemoire sessions;
     private ParticipantsEnMemoire participants;
+    private LimiteurEnregistreur limiteur;
     private DiffuseurEnregistreur diffuseur;
     private JournalEnregistreur journal;
     private RejoindreSessionUseCase casUsage;
@@ -47,10 +52,11 @@ class RejoindreSessionUseCaseTest {
     void preparer() {
         sessions = new SessionsEnMemoire().avec(session(EtatSession.PREPAREE, false));
         participants = new ParticipantsEnMemoire();
+        limiteur = new LimiteurEnregistreur();
         diffuseur = new DiffuseurEnregistreur();
         journal = new JournalEnregistreur();
-        casUsage = new RejoindreSessionUseCase(sessions, participants, new GenerateurFixe(), diffuseur, journal,
-                HORLOGE);
+        casUsage = new RejoindreSessionUseCase(sessions, participants, limiteur, new GenerateurFixe(), diffuseur,
+                journal, HORLOGE);
     }
 
     private static SessionQuiz session(EtatSession etat, boolean estNotee) {
@@ -58,7 +64,7 @@ class RejoindreSessionUseCaseTest {
     }
 
     private ParticipantRejoint rejoindre(String pseudonyme) {
-        return casUsage.executer(new RejoindreSessionDto(CODE, pseudonyme));
+        return casUsage.executer(new RejoindreSessionDto(CODE, pseudonyme, APPAREIL));
     }
 
     // ---- Scénario nominal ----
@@ -138,11 +144,30 @@ class RejoindreSessionUseCaseTest {
 
     @Test
     void un_code_d_acces_inconnu_est_refuse_sans_rien_enregistrer() {
-        assertThatThrownBy(() -> casUsage.executer(new RejoindreSessionDto("inconnu", "Alice")))
+        assertThatThrownBy(() -> casUsage.executer(new RejoindreSessionDto("inconnu", "Alice", APPAREIL)))
                 .isInstanceOf(SessionIntrouvableException.class);
 
         assertThat(participants.enregistres).isEmpty();
         assertThat(diffuseur.envois).isEmpty();
+    }
+
+    @Test
+    void chaque_entree_est_comptee_pour_l_appareil() {
+        rejoindre("Alice");
+
+        assertThat(limiteur.comptes).containsExactly(APPAREIL);
+    }
+
+    @Test
+    void un_appareil_qui_a_atteint_la_limite_est_refuse_sans_rien_enregistrer() {
+        limiteur.bloque = true;
+
+        assertThatThrownBy(() -> rejoindre("Alice")).isInstanceOf(TropDEntreesException.class);
+
+        assertThat(participants.enregistres).isEmpty();
+        assertThat(diffuseur.envois).isEmpty();
+        assertThat(journal.refus).containsExactly(new JournalEnregistreur.Ligne("entree_refusee_appareil",
+                java.util.Map.of("idSession", ID_SESSION)));
     }
 
     @Test
@@ -254,7 +279,8 @@ class RejoindreSessionUseCaseTest {
     @Test
     void l_horloge_est_celle_du_constructeur() {
         Clock autre = Clock.fixed(Instant.parse("2030-01-01T12:00:00Z"), ZoneId.of("UTC"));
-        casUsage = new RejoindreSessionUseCase(sessions, participants, new GenerateurFixe(), diffuseur, journal, autre);
+        casUsage = new RejoindreSessionUseCase(sessions, participants, limiteur, new GenerateurFixe(), diffuseur,
+                journal, autre);
 
         rejoindre("Alice");
 

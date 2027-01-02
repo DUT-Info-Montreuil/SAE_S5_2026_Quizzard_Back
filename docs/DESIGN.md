@@ -256,7 +256,10 @@ Règles :
 - Arrivée en retard : le participant rejoint la question en cours, sans points pour les questions manquées.
 - Coupure réseau : le front renvoie son jeton de reconnexion ; le participant retrouve la question en cours et ses
   réponses déjà confirmées.
-- Le nombre de connexions par appareil et de tentatives LDAP est limité.
+- Le nombre de tentatives LDAP est limité, comme le nombre de participants créés par un même appareil dans une séance :
+  3 **(à valider)**, pour qu'un étudiant puisse entrer de nouveau si le réseau coupe avant qu'il reçoive son jeton.
+  L'entrée est comptée avant l'écriture, puis retirée si la transaction est annulée ; une reprise ne compte pas
+  (`LimiteurEntrees`, QUIZZARD-81).
 
 ## 5. Réponses libres et motifs (UC4, UC9, UC16)
 
