@@ -3,6 +3,7 @@ package fr.iutmontreuil.quizzard.features.cours.infrastructure.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -105,14 +106,19 @@ class ConsultationCoursWebTest {
     }
 
     @Test
-    void la_liste_et_l_ouverture_donnent_la_derniere_version_et_comptent_les_quiz_non_archives() throws Exception {
+    void la_liste_et_l_ouverture_donnent_la_derniere_version_et_comptent_ses_quiz_non_archives() throws Exception {
         Long idCours = fixtures.creerCours(enseignant, "Réseaux", DATE);
         // La version la plus récente est insérée la première : seul son numéro la désigne.
         Long derniere = fixtures.ajouterVersion(idCours, 2, 15);
-        fixtures.ajouterVersion(idCours, 1, 12);
+        Long ancienne = fixtures.ajouterVersion(idCours, 1, 12);
+        Long deuxPages = fixtures.ajouterQuiz(idCours, false);
+        fixtures.ajouterPageQuiz(deuxPages, derniere, 2);
+        fixtures.ajouterPageQuiz(deuxPages, derniere, 4);
+        fixtures.ajouterPageQuiz(fixtures.ajouterQuiz(idCours, false), derniere, 6);
+        // Pas comptés : sans page, présent dans l'ancienne version seulement, archivé.
         fixtures.ajouterQuiz(idCours, false);
-        fixtures.ajouterQuiz(idCours, false);
-        fixtures.ajouterQuiz(idCours, true);
+        fixtures.ajouterPageQuiz(fixtures.ajouterQuiz(idCours, false), ancienne, 2);
+        fixtures.ajouterPageQuiz(fixtures.ajouterQuiz(idCours, true), derniere, 8);
 
         lister(enseignant)
                 .andExpect(jsonPath("$.length()").value(1))
@@ -130,6 +136,24 @@ class ConsultationCoursWebTest {
                 .andExpect(jsonPath("$.nbPages").value(15))
                 .andExpect(jsonPath("$.nbQuiz").value(2))
                 .andExpect(jsonPath("$.dateModification").value("2026-11-25T14:00:00"));
+    }
+
+    @Test
+    void supprimer_la_derniere_page_d_un_quiz_diminue_le_nombre_de_quiz() throws Exception {
+        Long idCours = fixtures.creerCours(enseignant, "Réseaux", DATE);
+        Long version = fixtures.ajouterVersion(idCours, 1, 12);
+        Long quiz = fixtures.ajouterQuiz(idCours, false);
+        Long premiere = fixtures.ajouterPageQuiz(quiz, version, 2);
+        Long seconde = fixtures.ajouterPageQuiz(quiz, version, 4);
+
+        // « Supprimer la question » (E3) : il reste une page au quiz.
+        supprimer("/api/questions/{id}", question(premiere));
+        lister(enseignant).andExpect(jsonPath("$[0].nbQuiz").value(1));
+
+        // « Retirer » la page (aperçu de l'UC6) : plus aucune page.
+        supprimer("/api/pages/{id}", seconde);
+        lister(enseignant).andExpect(jsonPath("$[0].nbQuiz").value(0));
+        ouvrir(enseignant, idCours).andExpect(jsonPath("$.nbQuiz").value(0));
     }
 
     @Test
@@ -203,6 +227,16 @@ class ConsultationCoursWebTest {
         Long idCours = fixtures.creerCours(auteur, "Réseaux", dateModification);
         fixtures.ajouterVersion(idCours, 1, 1);
         return idCours;
+    }
+
+    private Long question(Long idPage) {
+        return jdbc.sql("SELECT id_question FROM page_inseree WHERE id_page = :id").param("id", idPage)
+                .query(Long.class).single();
+    }
+
+    private void supprimer(String route, Long id) throws Exception {
+        mvc.perform(delete(route, id).with(csrf()).with(user(enseignant.identifiant()).roles("ENSEIGNANT")))
+                .andExpect(status().isNoContent());
     }
 
     private ResultActions lister(Enseignant auteur) throws Exception {

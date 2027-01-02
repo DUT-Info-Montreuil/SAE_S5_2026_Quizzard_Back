@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
  * @param idVersion        dernière version : celle de numéro le plus élevé
  * @param numeroVersion    numéro de cette version
  * @param nbPages          pages du PDF de cette version
- * @param nbQuiz           quiz non archivés du cours ; un quiz appartient au cours, pas à une version
+ * @param nbQuiz           quiz non archivés qui ont au moins une page dans cette version
  * @param dateModification dernière modification du cours
  * @param archive          vrai si le cours est archivé : il s'ouvre en lecture seule et n'est plus listé
  */
