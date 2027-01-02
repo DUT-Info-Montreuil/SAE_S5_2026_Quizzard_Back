@@ -19,10 +19,17 @@ import fr.iutmontreuil.quizzard.features.cours.application.port.ConsultationCour
 @Repository
 class PostgresConsultationCoursRepository implements ConsultationCoursRepository {
 
-    /** Cours d'un enseignant, archivés compris ; un cours a toujours au moins une version (UC2). */
+    /**
+     * Cours d'un enseignant, archivés compris ; un cours a toujours au moins une version (UC2). Un quiz dont la dernière
+     * page a été supprimée n'est plus compté (QUIZZARD-72) ; il est conservé, et resservira à la prochaine question.
+     */
     private static final String COURS_DE_L_ENSEIGNANT = """
             SELECT c.id_cours, c.titre, c.date_modification, c.archive, v.id_version, v.numero, v.nb_pages,
-                   (SELECT count(*) FROM quiz q WHERE q.id_cours = c.id_cours AND NOT q.archive) AS nb_quiz
+                   (SELECT count(DISTINCT q.id_quiz)
+                      FROM page_inseree p
+                      JOIN question qu ON qu.id_question = p.id_question
+                      JOIN quiz q ON q.id_quiz = qu.id_quiz
+                     WHERE p.id_version = v.id_version AND NOT q.archive) AS nb_quiz
               FROM cours c
               JOIN LATERAL (SELECT id_version, numero, nb_pages FROM version_cours
                              WHERE id_cours = c.id_cours ORDER BY numero DESC LIMIT 1) v ON TRUE

@@ -76,14 +76,36 @@ public class FixturesImport {
                 .query(Long.class).single();
     }
 
-    public void ajouterQuiz(Long idCours, boolean archive) {
-        jdbc.sql("""
+    public Long ajouterQuiz(Long idCours, boolean archive) {
+        return jdbc.sql("""
                         INSERT INTO quiz (titre, duree_par_defaut_sec, affichage_cours, archive, id_cours)
                         VALUES ('Quiz', 20, 'PROJETE_SEUL', :archive, :idCours)
+                        RETURNING id_quiz
                         """)
                 .param("archive", archive)
                 .param("idCours", idCours)
-                .update();
+                .query(Long.class).single();
+    }
+
+    /** Question vierge du quiz et sa page, insérée après la page {@code numeroPage} de la version ; renvoie la page. */
+    public Long ajouterPageQuiz(Long idQuiz, Long idVersion, int numeroPage) {
+        Long idQuestion = jdbc.sql("""
+                        INSERT INTO question (type, enonce, points_max, decroissance_temps, points_partiels,
+                                              verrouillee, archivee, id_quiz)
+                        VALUES ('QCM', '', 1000, TRUE, FALSE, FALSE, FALSE, :idQuiz)
+                        RETURNING id_question
+                        """)
+                .param("idQuiz", idQuiz)
+                .query(Long.class).single();
+        return jdbc.sql("""
+                        INSERT INTO page_inseree (numero_page, ordre, valide, id_version, id_question)
+                        VALUES (:numeroPage, 0, TRUE, :idVersion, :idQuestion)
+                        RETURNING id_page
+                        """)
+                .param("numeroPage", numeroPage)
+                .param("idVersion", idVersion)
+                .param("idQuestion", idQuestion)
+                .query(Long.class).single();
     }
 
     public void archiver(Long idCours) {

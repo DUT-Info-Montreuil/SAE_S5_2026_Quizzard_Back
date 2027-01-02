@@ -60,7 +60,8 @@ Les objets du domaine sont des classes Java simples (records pour les objets val
 - Un cours archivé n'est plus listé. Son propriétaire peut encore l'ouvrir : la réponse porte `archive` à vrai et
   l'éditeur le montre en lecture seule.
 - La liste présente le cours modifié le plus récemment en premier, à date égale le dernier créé *(à valider)*.
-- La dernière version est celle de numéro le plus élevé. Le nombre de quiz est celui des quiz non archivés du cours.
+- La dernière version est celle de numéro le plus élevé. Le nombre de quiz est celui des quiz non
+  archivés qui ont au moins une page dans cette version (QUIZZARD-72).
 - Lecture directe en SQL dans le modèle `CoursConsulte` (une requête, quel que soit le nombre de cours) : ces écrans
   n'appliquent aucune règle de modification.
 

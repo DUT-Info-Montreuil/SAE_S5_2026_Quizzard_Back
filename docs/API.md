@@ -217,7 +217,8 @@ front ouvre l'éditeur en lecture seule :
 ```
 
 `numeroVersion` et `nbPages` (pages du PDF) sont ceux de la dernière version. `nbQuiz` compte les quiz non archivés
-du cours : un quiz appartient au cours, pas à une version. `dateModification` est celle du cours.
+qui ont au moins une page dans cette version : supprimer la dernière page d'un quiz le retire du compte (le quiz,
+lui, est conservé). `dateModification` est celle du cours.
 
 | Cas (liste et ouverture) | Statut | `code` | `error` |
 |---|---|---|---|
