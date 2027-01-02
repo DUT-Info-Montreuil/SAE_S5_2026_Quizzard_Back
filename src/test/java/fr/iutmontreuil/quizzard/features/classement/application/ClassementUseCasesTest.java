@@ -55,6 +55,7 @@ class ClassementUseCasesTest {
     private final List<Participation> lesParticipations = new ArrayList<>();
     private final Map<Long, Integer> pagesParClassement = new HashMap<>();
     private final List<String> evenements = new ArrayList<>();
+    private final List<Map<String, Object>> champsEvenements = new ArrayList<>();
     private final List<String> refus = new ArrayList<>();
     private final List<String> actionsSensibles = new ArrayList<>();
     private final List<Map<String, Object>> champsSensibles = new ArrayList<>();
@@ -124,6 +125,10 @@ class ClassementUseCasesTest {
         assertThat(d.classement().lignes()).extracting(LigneCumulee::scoreTotal).containsExactly(1500, 900, 800);
         assertThat(lesClassements).containsKey(d.idClassement());
         assertThat(evenements).containsExactly("classement_cree");
+        // Critère CA7 : ces quatre champs seulement, jamais le nom du classement (QUIZZARD-169).
+        assertThat(champsEvenements).containsExactly(Map.of("idClassement", d.idClassement(), "cumule", true,
+                "nombreQuiz", 2, "nombreCours", 2));
+        assertThat(actionsSensibles).isEmpty();
     }
 
     @Test
@@ -353,6 +358,7 @@ class ClassementUseCasesTest {
         @Override
         public void evenement(String nom, Map<String, Object> champs) {
             evenements.add(nom);
+            champsEvenements.add(champs);
         }
 
         @Override
