@@ -7,19 +7,20 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
+import fr.iutmontreuil.quizzard.shared.application.port.CompteConnecte;
 import fr.iutmontreuil.quizzard.shared.application.port.EnseignantConnecte;
 import fr.iutmontreuil.quizzard.shared.domain.ExceptionAccesRefuse;
 import fr.iutmontreuil.quizzard.shared.domain.ExceptionNonAuthentifie;
 
 /**
- * Enseignant lu dans Spring Security : le nom de l'utilisateur connecté est son {@code identifiant_ldap}. La feature
- * {@code compte} (connexion, UC1) remplira ce contexte ; d'ici là, les tests le simulent ({@code @WithMockUser}).
+ * Compte lu dans Spring Security : le nom de l'utilisateur connecté est son {@code identifiant_ldap}. La feature
+ * {@code compte} (connexion, UC1) remplit ce contexte ; la plupart des tests le simulent ({@code @WithMockUser}).
  * <p>
  * Développement seulement : avec {@code SECURITE_OUVERTE=true}, un visiteur non connecté est pris pour
  * l'enseignant {@code quizzard.dev.identifiant-enseignant}, s'il est renseigné. À supprimer avec l'interrupteur.
  */
 @Component
-class EnseignantConnecteSecurite implements EnseignantConnecte {
+class EnseignantConnecteSecurite implements EnseignantConnecte, CompteConnecte {
 
     private final JdbcClient jdbc;
     private final boolean securiteOuverte;
@@ -67,7 +68,8 @@ class EnseignantConnecteSecurite implements EnseignantConnecte {
         return compte.idEnseignant();
     }
 
-    private String identifiant() {
+    @Override
+    public String identifiant() {
         Authentication connecte = SecurityContextHolder.getContext().getAuthentication();
         if (connecte != null && connecte.isAuthenticated() && !(connecte instanceof AnonymousAuthenticationToken)) {
             return connecte.getName();

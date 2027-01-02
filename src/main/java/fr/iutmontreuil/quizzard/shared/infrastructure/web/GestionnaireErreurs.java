@@ -31,6 +31,7 @@ import fr.iutmontreuil.quizzard.shared.domain.ExceptionDonneesInvalides;
 import fr.iutmontreuil.quizzard.shared.domain.ExceptionIntrouvable;
 import fr.iutmontreuil.quizzard.shared.domain.ExceptionMetier;
 import fr.iutmontreuil.quizzard.shared.domain.ExceptionNonAuthentifie;
+import fr.iutmontreuil.quizzard.shared.domain.ExceptionTropDeTentatives;
 import fr.iutmontreuil.quizzard.shared.domain.ExceptionTropVolumineux;
 import fr.iutmontreuil.quizzard.shared.domain.ExceptionTypeNonSupporte;
 import fr.iutmontreuil.quizzard.shared.infrastructure.journalisation.ChampsJournal;
@@ -72,6 +73,7 @@ public class GestionnaireErreurs extends ResponseEntityExceptionHandler {
             case ExceptionNonAuthentifie _ -> HttpStatus.UNAUTHORIZED;
             case ExceptionTypeNonSupporte _ -> HttpStatus.UNSUPPORTED_MEDIA_TYPE;
             case ExceptionTropVolumineux _ -> HttpStatus.CONTENT_TOO_LARGE;
+            case ExceptionTropDeTentatives _ -> HttpStatus.TOO_MANY_REQUESTS;
             default -> HttpStatus.UNPROCESSABLE_ENTITY;
         };
     }

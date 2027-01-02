@@ -27,7 +27,8 @@ Contrat entre le back-end Spring Boot et le front React : routes REST et canal t
 
 - **Enseignant** : session HTTP côté serveur, cookie de session `HttpOnly` envoyé automatiquement par le navigateur
   (`credentials: "include"` côté front). Le front lit le jeton CSRF et le renvoie dans l'en-tête `X-XSRF-TOKEN` sur
-  toute requête qui modifie des données (`POST`, `PUT`, `PATCH`, `DELETE`).
+  toute requête qui modifie des données (`POST`, `PUT`, `PATCH`, `DELETE`). La session et le jeton CSRF changent à la
+  connexion : le front redemande le jeton après s'être connecté. Session fermée après 2 h sans requête *(à valider)*.
 - **Étudiant** : routes `/api/public/**`. Après avoir rejoint une séance, l'étudiant reçoit un **jeton de
   participant** à renvoyer dans l'en-tête `X-Jeton-Participant`. Le jeton n'est valable que pour cette séance.
   Ces routes sont ouvertes sans session et hors CSRF : le contrôle d'accès repose sur ce jeton.
@@ -42,12 +43,13 @@ Contrat entre le back-end Spring Boot et le front React : routes REST et canal t
 | `204 No Content` | Action réussie sans corps |
 | `400 Bad Request` | Corps JSON illisible, valeur du mauvais type dans le corps ou champ refusé par la validation (`@Valid`) : code `REQUETE_INVALIDE`, « Certaines valeurs sont invalides. ». Paramètre de chemin ou de requête au mauvais type, fichier absent : sans code, « La requête est mal formée. » |
 | `401 Unauthorized` | Pas connecté, session expirée, jeton de participant absent ou invalide |
-| `403 Forbidden` | Connecté sans le droit : rôle non autorisé (administrateur sur une route enseignant, enseignant sur `/api/admin/**`), ressource d'un autre enseignant ; jeton CSRF absent |
+| `403 Forbidden` | Connecté sans le droit : rôle non autorisé (administrateur sur une route enseignant, enseignant sur `/api/admin/**`), ressource d'un autre enseignant ; jeton CSRF absent ou périmé. Sans session, l'absence de jeton CSRF donne `401`, sauf sur `/api/auth/connexion` (`403`) |
 | `404 Not Found` | Ressource introuvable |
 | `409 Conflict` | Conflit avec l'état actuel : doublon, question verrouillée, réponse hors délai ou déjà donnée, séance close |
 | `413 Payload Too Large` | Fichier de plus de 50 Mo, ou image de plus de 2 Mo (`IMAGE_TROP_VOLUMINEUSE`) |
 | `415 Unsupported Media Type` | Fichier qui n'est pas un PDF ou une image acceptée |
 | `422 Unprocessable Entity` | Données bien formées refusées par une règle métier |
+| `429 Too Many Requests` | Trop de tentatives de connexion (`TENTATIVES_DEPASSEES`) |
 | `500 Internal Server Error` | Erreur imprévue ou contrainte de base violée : message générique et code `ERREUR_SERVEUR`, détail seulement dans les logs ; rien n'est enregistré |
 
 ### Format des erreurs
@@ -109,7 +111,7 @@ suffit pas à choisir le message (plusieurs causes de 409, par exemple). Sans co
   l'attente de la première question.
 - **Temps réel** : une fois l'entrée validée, le serveur pousse `{nombre}` sur
   `/topic/sessions/{codeAcces}/connectes` (compteur de l'écran E5). Une entrée refusée ne pousse rien. La poignée de
-  main `/ws` est publique ; le contrôle du jeton à la connexion STOMP et des abonnements arrive avec l'UC9.
+  main `/ws` est publique ; le jeton est contrôlé à la connexion STOMP, puis à chaque abonnement (§4).
 - **Format du code d'accès** : 32 caractères au plus, lu dans l'adresse ; il est secret tant que la séance dure.
 - **Messages d'erreur** : tutoyés, sans pseudonyme, jeton ni code d'accès.
 
@@ -131,12 +133,32 @@ la ressource), « Étu. » = étudiant avec jeton de participant, « Admin » = 
 
 ### 3.1 Compte (`compte`) : UC1, UC15
 
+**Fait (UC1)**, écran E1 :
+
 | Méthode | Route | Accès | Prio | Description |
 |---|---|---|---|---|
-| `POST` | `/api/auth/connexion` | Public | M | Connexion enseignant `{identifiant, motDePasse}` → `200` profil + cookie de session ; `401` message générique |
-| `POST` | `/api/auth/deconnexion` | Ens. | M | Ferme la session → `204` |
-| `GET` | `/api/auth/moi` | Ens. | M | Profil connecté `{idEnseignant, nom, prenom, role}` ; `401` si non connecté |
-| `GET` | `/api/auth/csrf` | Public | M | Fournit le jeton CSRF au front |
+| `GET` | `/api/auth/csrf` | Public | M | Jeton CSRF `{token}`, lié à la session ; `204` sans corps si le CSRF est coupé (`SECURITE_OUVERTE`) |
+| `POST` | `/api/auth/connexion` | Public, jeton CSRF | M | `{identifiant, motDePasse}` → `200` profil + cookie de session |
+| `GET` | `/api/auth/moi` | Ens., Admin | M | Profil connecté ; `401` si non connecté |
+| `POST` | `/api/auth/deconnexion` | Ens., Admin, jeton CSRF | M | Ferme la session → `204` |
+
+Profil renvoyé par la connexion et par `/moi` (`role` : `ENSEIGNANT` ou `ADMINISTRATEUR`) :
+
+```json
+{ "idEnseignant": 12, "nom": "Lovelace", "prenom": "Ada", "role": "ENSEIGNANT" }
+```
+
+L'identifiant est comparé sans tenir compte des majuscules ni des espaces autour. Erreurs de la connexion :
+
+| Cas | Statut | `code` | Message |
+|---|---|---|---|
+| Identifiant (64 caractères au plus) ou mot de passe (128 au plus) absent ou trop long | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. (détail dans `champs`) |
+| Compte inconnu ou mot de passe faux, sans distinction | `401` | `IDENTIFIANTS_INVALIDES` | Identifiant ou mot de passe incorrect. Vérifiez vos informations et réessayez. |
+| Jeton CSRF absent ou périmé : redemander un jeton, puis rejouer une fois | `403` | — | Action non autorisée. |
+| 5 échecs de suite sur le même identifiant : refus pendant 15 min après le dernier, même avec le bon mot de passe *(à valider)* | `429` | `TENTATIVES_DEPASSEES` | Trop de tentatives de connexion. Réessayez dans quelques minutes. |
+
+Le dossier prévoit aussi `503` `ANNUAIRE_INDISPONIBLE` : il arrivera avec l'annuaire LDAP. D'ici là, les comptes viennent
+de `COMPTES_PROVISOIRES` ([ARCHITECTURE.md](ARCHITECTURE.md) §6).
 
 ### 3.2 Cours et versions (`cours`) : UC2, UC3, UC6, UC11
 
@@ -1139,8 +1161,11 @@ La purge à échéance (3 mois, 12 mois, 6 mois) est une tâche planifiée, sans
 - Authentification : cookie de session pour l'enseignant ; en-tête STOMP `X-Jeton-Participant` dans la trame
   `CONNECT` pour l'étudiant. Un abonnement à une séance d'un autre enseignant est refusé.
 - **Fait (UC9)** : la poignée de main `/ws` est publique, le contrôle se fait dans la trame STOMP.
-  - `CONNECT` avec un jeton inconnu, ou sans jeton hors mode développement (`SECURITE_OUVERTE`) : trame `ERROR`
-    dont l'en-tête `message` vaut `JETON_INVALIDE`. La connexion de l'enseignant arrivera avec la feature `compte`.
+  - `CONNECT` avec un jeton inconnu, ou sans jeton ni session d'enseignant (un administrateur est refusé), hors mode
+    développement (`SECURITE_OUVERTE`) : trame `ERROR` dont l'en-tête `message` vaut `JETON_INVALIDE`.
+  - **Fait (UC1)** : l'enseignant se connecte sans jeton, avec son cookie de session envoyé à la poignée de main. Il ne
+    s'abonne qu'à `/topic/sessions/{codeAcces}/…` de ses propres séances et à `/user/queue/**` ; tout autre
+    abonnement reçoit une trame `ERROR` `ABONNEMENT_REFUSE`.
   - Un étudiant ne s'abonne qu'à `/topic/sessions/{sonCode}/etat`, `/question`, `/correction` et à
     `/user/queue/**` ; tout autre abonnement reçoit une trame `ERROR` `ABONNEMENT_REFUSE`.
   - Envoi d'une réponse par STOMP (dossier de conception) : `SEND /app/sessions/{idSession}/reponses`, même corps

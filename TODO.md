@@ -5,6 +5,10 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
 
 ## Fait
 
+- **UC1 « S'authentifier »** (QUIZZARD-198, feature `compte`) : `GET /api/auth/csrf`, `POST /api/auth/connexion`,
+  `GET /api/auth/moi`, `POST /api/auth/deconnexion` ; comptes provisoires `COMPTES_PROVISOIRES`, limite de tentatives ;
+  connexion STOMP de l'enseignant, limitée à ses propres séances. Sans migration. Contrat dans
+  [docs/API.md](docs/API.md) §3.1 et §4.
 - **UC9 « Répondre à une question »** (QUIZZARD-33) : `POST /api/public/sessions/{codeAcces}/reponses`,
   `GET .../etat`, envoi STOMP `/app/sessions/{idSession}/reponses`, contrôle du jeton à la connexion STOMP,
   répartition en direct vers l'enseignant. Contrat dans [docs/API.md](docs/API.md) §3.5 et §4.
@@ -61,10 +65,10 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
 
 ## MUST
 
-- **UC1 « Se connecter »** (feature `compte`) : remplir le contexte Spring Security avec l'identifiant LDAP de
-  l'enseignant, lu par `EnseignantConnecte`. En attendant, les tests simulent l'enseignant (`@WithMockUser`).
+- **Annuaire LDAP de l'UC1** : second adaptateur du port `AnnuaireComptes`, avec `503` `ANNUAIRE_INDISPONIBLE`. Bloqué :
+  attribut ou groupe qui distingue un enseignant d'un étudiant, à obtenir de M. Groff. Remplace `COMPTES_PROVISOIRES`.
+- Supprimer `SECURITE_OUVERTE` avec le profil `demo`, seul à en dépendre encore.
 - `POST /api/public/sessions/{codeAcces}/reconnexion` : forme de la réponse à définir avec le front.
-- Connexion STOMP de l'enseignant (feature `compte`) : aujourd'hui possible seulement avec `SECURITE_OUVERTE=true`.
 - Supprimer le profil `demo` : l'UC7 et l'UC8 sont fusionnées, il double maintenant l'UC7.
 - PDF d'une version pour les étudiants (affichage du cours en séance) : la lecture enseignant est faite.
 - Rapprocher `LectureFichiersCours` (UC3, lecture) et `StockageFichiers` (UC2, écriture) : l'UC2 est fusionnée.

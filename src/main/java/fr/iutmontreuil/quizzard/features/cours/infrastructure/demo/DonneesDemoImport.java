@@ -13,11 +13,11 @@ import org.springframework.stereotype.Component;
 
 /**
  * <b>Démonstration seulement</b> (profil Spring {@code demo-uc2}) : crée au démarrage l'enseignant de
- * {@code demo/import-demo.sql}, que l'application ne sait pas encore connecter, pour importer un PDF avec la route
- * de l'UC2. Les cours importés sont gardés d'un démarrage à l'autre.
+ * {@code demo/import-demo.sql}, pour importer un PDF avec la route de l'UC2. Les cours importés sont gardés d'un
+ * démarrage à l'autre.
  * <p>
- * À lancer avec {@code SECURITE_OUVERTE=true}, tant que la connexion n'existe pas. Ce bean n'existe pas hors du
- * profil. À supprimer quand la feature {@code compte} sera faite.
+ * Pour s'y connecter, déclarer le compte {@code demo.import} dans {@code COMPTES_PROVISOIRES}. Ce bean n'existe pas
+ * hors du profil.
  */
 @Profile("demo-uc2")
 @Component

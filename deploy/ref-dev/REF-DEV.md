@@ -93,9 +93,9 @@ n'accepte que `back|front develop-<7 caractères hexadécimaux>`. Une fuite de l
 
 ## 6. Décision à prendre : `SECURITE_OUVERTE` sur la réf
 
-`docs/ARCHITECTURE.md` interdit `SECURITE_OUVERTE=true` « sur le serveur ». Or, tant que l'UC1 « Se connecter »
-n'est pas livrée, les routes enseignant ne sont utilisables qu'avec cette option : sans elle, la réf ne permet de
-tester que les routes publiques (UC8, UC9).
+`docs/ARCHITECTURE.md` interdit `SECURITE_OUVERTE=true` « sur le serveur ». Depuis l'UC1, les routes enseignant
+s'utilisent sans cette option : déclarer un compte dans `COMPTES_PROVISOIRES` (`.env`, format dans `.env.example`),
+puis redémarrer le back.
 
 Proposition à valider par l'équipe (et l'enseignant) :
 
@@ -103,11 +103,12 @@ Proposition à valider par l'équipe (et l'enseignant) :
 - `true` **uniquement sur la réf dev**, acceptable parce que le mot de passe de Caddy protège toute la réf :
   seuls les membres de l'équipe atteignent les routes ouvertes ;
 - jamais sur la recette ni la production ;
-- retour à `false` le jour où l'UC1 est fusionnée.
+- retour à `false` dès qu'une version avec l'UC1 est déployée et que `COMPTES_PROVISOIRES` est rempli.
 
 Les profils de démonstration (`demo-uc2,demo-uc7` dans `SPRING_PROFILES_ACTIVE`) recréent à chaque démarrage un
-enseignant, un cours et le quiz `910000`. Ils forment le jeu de données de référence commun, et ils exigent eux aussi
-`SECURITE_OUVERTE=true`.
+enseignant, un cours et le quiz `910000`. Ils forment le jeu de données de référence commun. Pour les utiliser sans
+`SECURITE_OUVERTE`, déclarer dans `COMPTES_PROVISOIRES` un compte dont l'identifiant est celui de l'enseignant de
+démonstration : `demo.import` (`demo-uc2`) ou `demo.lancement` (`demo-uc7`).
 
 ## 7. Installation (une fois)
 
