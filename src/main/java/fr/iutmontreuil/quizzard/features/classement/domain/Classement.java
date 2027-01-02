@@ -35,7 +35,7 @@ public final class Classement {
     /**
      * Nouveau classement, pas encore enregistré. Les doublons de {@code idQuiz} sont ignorés.
      *
-     * @throws NomClassementInvalideException nom absent, vide ou trop long (422)
+     * @throws ClassementNomInvalideException nom absent, vide ou trop long (422)
      * @throws ClassementSansQuizException    aucun quiz relié (422)
      */
     public static Classement creer(Long idEnseignant, String nom, Collection<Long> idQuiz) {
@@ -51,7 +51,7 @@ public final class Classement {
      * Renomme le classement et remplace ses quiz reliés (bouton « Enregistrer » d'E4).
      *
      * @return les quiz nouvellement reliés et ceux déliés
-     * @throws NomClassementInvalideException nom absent, vide ou trop long (422)
+     * @throws ClassementNomInvalideException nom absent, vide ou trop long (422)
      * @throws ClassementSansQuizException    aucun quiz relié (422)
      */
     public ChangementQuiz modifier(String nouveauNom, Collection<Long> nouveauxQuiz) {
@@ -99,7 +99,7 @@ public final class Classement {
     private static String nomValide(String nom) {
         String nettoye = nom == null ? "" : nom.strip();
         if (nettoye.isEmpty() || nettoye.length() > NOM_MAX) {
-            throw new NomClassementInvalideException();
+            throw new ClassementNomInvalideException();
         }
         return nettoye;
     }

@@ -24,7 +24,7 @@ import fr.iutmontreuil.quizzard.features.classement.domain.LigneClassement;
 import fr.iutmontreuil.quizzard.features.classement.domain.RangParticipant;
 import fr.iutmontreuil.quizzard.features.classement.domain.ScoreAClasser;
 import fr.iutmontreuil.quizzard.features.classement.domain.SeanceAClasser;
-import fr.iutmontreuil.quizzard.features.classement.domain.SessionClasseeIntrouvableException;
+import fr.iutmontreuil.quizzard.features.classement.domain.SessionIntrouvableException;
 import fr.iutmontreuil.quizzard.features.seance.domain.EtatSession;
 import fr.iutmontreuil.quizzard.features.seance.domain.JetonParticipant;
 import fr.iutmontreuil.quizzard.features.seance.domain.ParticipantInvalideException;
@@ -100,13 +100,13 @@ class ClassementEtudiantUseCaseTest {
     @Test
     void un_code_inconnu_trop_long_ou_vide_donne_session_introuvable() {
         assertThatThrownBy(() -> consulterMonRang.executer("INCONNU", "jeton-alice"))
-                .isInstanceOf(SessionClasseeIntrouvableException.class);
+                .isInstanceOf(SessionIntrouvableException.class);
         assertThatThrownBy(() -> consulterMonRang.executer("INCONNU", null))
-                .isInstanceOf(SessionClasseeIntrouvableException.class);
+                .isInstanceOf(SessionIntrouvableException.class);
         assertThatThrownBy(() -> consulterMonRang.executer("x".repeat(33), "jeton-alice"))
-                .isInstanceOf(SessionClasseeIntrouvableException.class);
+                .isInstanceOf(SessionIntrouvableException.class);
         assertThatThrownBy(() -> consulterMonRang.executer(" ", "jeton-alice"))
-                .isInstanceOf(SessionClasseeIntrouvableException.class);
+                .isInstanceOf(SessionIntrouvableException.class);
     }
 
     @Test

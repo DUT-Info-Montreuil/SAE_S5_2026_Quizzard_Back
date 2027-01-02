@@ -5,7 +5,7 @@ import java.util.Optional;
 
 import fr.iutmontreuil.quizzard.features.classement.application.dto.ClassementResume;
 import fr.iutmontreuil.quizzard.features.classement.domain.Classement;
-import fr.iutmontreuil.quizzard.features.classement.domain.NomClassementDejaUtiliseException;
+import fr.iutmontreuil.quizzard.features.classement.domain.ClassementNomDejaUtiliseException;
 
 /** Classements enregistrés (tables {@code classement} et {@code classement_quiz}). */
 public interface ClassementRepository {
@@ -29,14 +29,14 @@ public interface ClassementRepository {
     /**
      * Enregistre un nouveau classement et ses quiz reliés, puis lui donne son identifiant.
      *
-     * @throws NomClassementDejaUtiliseException si un enregistrement concurrent a pris le même nom
+     * @throws ClassementNomDejaUtiliseException si un enregistrement concurrent a pris le même nom
      */
     void creer(Classement classement);
 
     /**
      * Enregistre le nom et les quiz reliés d'un classement existant.
      *
-     * @throws NomClassementDejaUtiliseException si un enregistrement concurrent a pris le même nom
+     * @throws ClassementNomDejaUtiliseException si un enregistrement concurrent a pris le même nom
      */
     void mettreAJour(Classement classement);
 

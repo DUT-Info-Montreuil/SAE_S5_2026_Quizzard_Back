@@ -7,11 +7,11 @@ import fr.iutmontreuil.quizzard.shared.domain.ExceptionIntrouvable;
  * disparu (ticket 146). 404 {@code IMAGE_INTROUVABLE}, sans dire laquelle de ces raisons : l'image d'une question pas
  * encore ouverte ne doit pas se deviner.
  */
-public class ImageQuestionIntrouvableException extends ExceptionIntrouvable {
+public class ImageIntrouvableException extends ExceptionIntrouvable {
 
     public static final String CODE = "IMAGE_INTROUVABLE";
 
-    public ImageQuestionIntrouvableException() {
+    public ImageIntrouvableException() {
         super("Image introuvable.");
     }
 
