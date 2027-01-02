@@ -149,7 +149,8 @@ L'UC7 n'ajoute aucun conflit. Les seuls conflits de la fusion simulée existent 
 
 - Passage automatique sans délai réglé : 5 s.
 - « Clore le quiz » pendant une question la clôt et publie sa correction.
-- Les pages d'une nouvelle version pas encore validées (`valide = false`) sont présentées.
+- Les pages d'une nouvelle version pas encore validées (`valide = false`) bloquent le lancement depuis l'UC6
+  (`409` `VERSION_A_VALIDER`).
 - À score égal, un étudiant sans réponse (temps cumulé nul) passe devant un étudiant qui a répondu faux : conséquence
   de la règle de `DESIGN.md` §7.
 

@@ -4,7 +4,7 @@ import java.time.LocalDateTime;
 import java.util.regex.Pattern;
 
 /**
- * Version d'un cours créée par un import (UC2) ; le dossier de conception la nomme {@code VersionCours}. Elle décrit
+ * Version d'un cours créée par un import (UC2, UC6) ; le dossier de conception la nomme {@code VersionCours}. Elle décrit
  * le fichier PDF rangé sur le serveur.
  *
  * @param idVersion              {@code null} tant que la version n'est pas enregistrée
@@ -39,6 +39,22 @@ public record VersionImportee(
      */
     public static VersionImportee premiere(String nomFichier, String cheminStockage, long tailleOctets, int nbPages,
                                            String empreinte, LocalDateTime maintenant) {
+        return creer(1, nomFichier, cheminStockage, tailleOctets, nbPages, empreinte, maintenant);
+    }
+
+    /**
+     * Version qui suit {@code precedente} (UC6), non encore enregistrée.
+     *
+     * @throws IllegalArgumentException dans les mêmes cas que {@link #premiere}
+     */
+    public static VersionImportee suivante(VersionImportee precedente, String nomFichier, String cheminStockage,
+                                           long tailleOctets, int nbPages, String empreinte,
+                                           LocalDateTime maintenant) {
+        return creer(precedente.numero + 1, nomFichier, cheminStockage, tailleOctets, nbPages, empreinte, maintenant);
+    }
+
+    private static VersionImportee creer(int numero, String nomFichier, String cheminStockage, long tailleOctets,
+                                         int nbPages, String empreinte, LocalDateTime maintenant) {
         if (nbPages < 1) {
             throw new IllegalArgumentException("nbPages doit être au moins 1 : " + nbPages);
         }
@@ -48,7 +64,7 @@ public record VersionImportee(
         if (cheminStockage == null || cheminStockage.isBlank() || tailleOctets < 0 || maintenant == null) {
             throw new IllegalArgumentException("chemin de stockage, taille et date sont obligatoires");
         }
-        return new VersionImportee(null, 1, nomSansDossier(nomFichier), cheminStockage, tailleOctets, nbPages,
+        return new VersionImportee(null, numero, nomSansDossier(nomFichier), cheminStockage, tailleOctets, nbPages,
                 empreinte, maintenant, null);
     }
 

@@ -62,6 +62,11 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
   Sans migration. Contrat dans [docs/API.md](docs/API.md) §3.3 et §3.4. Reste : le contenu des écrans dans
   `…/ecran` (bonne réponse, répartition, lignes du classement) prévu par le dossier ; aujourd'hui E5 les compose avec
   `…/correction` et `…/classement`. Côté front : appeler la route depuis E3, porter les écrans par question.
+- **UC6 « Réutiliser les quiz d'un cours modifié »** (QUIZZARD-210) : `POST /api/cours/{idCours}/versions` (nouvelle
+  version du PDF, positions proposées) et `POST .../versions/{idVersion}/pages/validation` ; `valide`,
+  `etatProposition` et `numeroPagePrecedent` dans toutes les réponses de pages ; lancement refusé
+  (`VERSION_A_VALIDER`) tant qu'une position reste à valider. Migration V9. Contrat dans
+  [docs/API.md](docs/API.md) §3.2. Reste : essayer les seuils (80 %, 5 mots) sur de vrais cours.
 
 ## MUST
 

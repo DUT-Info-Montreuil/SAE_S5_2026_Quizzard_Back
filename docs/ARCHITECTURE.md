@@ -142,8 +142,8 @@ flowchart LR
    nombre de pages, empreinte SHA-256 (doublons), stockage sur disque, création du cours et de la version 1.
 3. Il crée un quiz et ses questions (`quiz`), puis insère des pages de quiz entre deux pages du PDF (`cours`,
    table `page_inseree`).
-4. Lors d'une nouvelle version du PDF, les pages insérées sont **proposées** à la même position (numéro de page +
-   repère de texte) et l'enseignant valide l'aperçu (UC6).
+4. Lors d'une nouvelle version du PDF, chaque page insérée est **proposée** après la page qui la précédait, reconnue à
+   son texte, et l'enseignant valide l'aperçu avant de pouvoir lancer un quiz (UC6, DESIGN.md §6).
 
 ### 3.2 Animer un quiz en séance (P2 : UC7 à UC9, UC15)
 
