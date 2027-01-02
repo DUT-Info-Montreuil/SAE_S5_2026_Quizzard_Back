@@ -51,8 +51,9 @@ public class CreerClassementUseCase {
             throw new NomClassementDejaUtiliseException();
         }
         classements.creer(classement);
-        journal.evenement("classement_cree", Map.of("idClassement", classement.idClassement(),
-                "nombreQuiz", classement.idQuiz().size()));
-        return detail.de(classement);
+        ClassementDetaille cree = detail.de(classement);
+        journal.evenement("classement_cree", Map.of("idClassement", cree.idClassement(), "cumule", cree.cumule(),
+                "nombreQuiz", cree.quiz().size(), "nombreCours", cree.nombreCours()));
+        return cree;
     }
 }
