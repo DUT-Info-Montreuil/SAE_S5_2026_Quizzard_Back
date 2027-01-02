@@ -8,8 +8,11 @@ import java.util.UUID;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
 import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 
 /** PDF fabriqués pour les tests : aucun cours réel n'entre dans le dépôt. */
 public final class PdfDeTest {
@@ -20,6 +23,31 @@ public final class PdfDeTest {
     /** PDF valide de {@code nbPages} pages blanches, différent à chaque appel. */
     public static byte[] pages(int nbPages) {
         return ecrire(nbPages, null);
+    }
+
+    /** PDF d'une page par texte ; un texte vide donne une page blanche. */
+    public static byte[] avecTextes(String... textes) {
+        try (PDDocument document = new PDDocument()) {
+            for (String texte : textes) {
+                PDPage page = new PDPage();
+                document.addPage(page);
+                if (!texte.isEmpty()) {
+                    try (PDPageContentStream contenu = new PDPageContentStream(document, page)) {
+                        contenu.beginText();
+                        contenu.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 8);
+                        contenu.newLineAtOffset(20, 700);
+                        contenu.showText(texte);
+                        contenu.endText();
+                    }
+                }
+            }
+            document.getDocumentInformation().setTitle(UUID.randomUUID().toString());
+            ByteArrayOutputStream sortie = new ByteArrayOutputStream();
+            document.save(sortie);
+            return sortie.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** PDF chiffré ; un mot de passe d'ouverture vide laisse le lire sans le saisir. */

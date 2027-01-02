@@ -16,8 +16,8 @@ import org.springframework.stereotype.Component;
  * quiz {@code 910000} (données de {@code demo/lancement-demo.sql}), que l'application ne sait pas encore créer. Le
  * lancement et le déroulement passent par les routes de l'UC7.
  * <p>
- * À lancer avec {@code SECURITE_OUVERTE=true}, tant que la connexion n'existe pas. Ce bean n'existe pas hors du
- * profil. À supprimer quand les quiz pourront être créés dans l'application.
+ * Pour s'y connecter, déclarer le compte {@code demo.lancement} dans {@code COMPTES_PROVISOIRES}. Ce bean n'existe pas
+ * hors du profil. À supprimer quand les quiz pourront être créés dans l'application.
  */
 @Profile("demo-uc7")
 @Component

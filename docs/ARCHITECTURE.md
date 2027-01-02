@@ -98,7 +98,7 @@ features/<feature>/
 └── infrastructure/
     ├── web/                    Contrôleurs REST, DTO HTTP, validation (@Valid)
     ├── persistance/            Entités JPA, repositories Spring Data, adaptateurs des ports
-    └── <technique>/            Adaptateurs spécifiques : pdf/ (cours), ldap/ (compte),
+    └── <technique>/            Adaptateurs spécifiques : pdf/ (cours), securite/, provisoire/ puis ldap/ (compte),
                                 tempsreel/ (seance, STOMP), planification/ (administration)
 ```
 
@@ -122,7 +122,7 @@ flowchart LR
 
 | Élément | Emplacement | Rôle |
 |---|---|---|
-| Exceptions métier | `shared/domain/Exception*.java` | Six catégories (`Introuvable` → 404, `Conflit` → 409, `AccesRefuse` → 403, `NonAuthentifie` → 401, `TypeNonSupporte` → 415, `DonneesInvalides` → 422). Chaque feature crée ses exceptions nommées en héritant d'une catégorie. |
+| Exceptions métier | `shared/domain/Exception*.java` | Sept catégories (`Introuvable` → 404, `Conflit` → 409, `AccesRefuse` → 403, `NonAuthentifie` → 401, `TypeNonSupporte` → 415, `DonneesInvalides` → 422, `TropDeTentatives` → 429). Chaque feature crée ses exceptions nommées en héritant d'une catégorie. |
 | Port de journalisation | `shared/application/port/JournalEvenements.java` | `evenement`, `regleRefusee`, `actionSensible` (cette dernière écrit aussi dans `journal_evenement`). |
 | Journalisation HTTP | `shared/infrastructure/journalisation/` | Filtre placé avant Spring Security : `request_id` (MDC + en-tête `X-Request-Id`), une ligne `request_handled` par requête. Logs au format JSON Lines (`logstash`). |
 | Sécurité | `shared/infrastructure/securite/SecurityConfig.java` | Refus par défaut, CORS limité à `FRONT_URL`, pas de formulaire ni de Basic ; interrupteur de développement `SECURITE_OUVERTE`. |
@@ -142,8 +142,8 @@ flowchart LR
    nombre de pages, empreinte SHA-256 (doublons), stockage sur disque, création du cours et de la version 1.
 3. Il crée un quiz et ses questions (`quiz`), puis insère des pages de quiz entre deux pages du PDF (`cours`,
    table `page_inseree`).
-4. Lors d'une nouvelle version du PDF, les pages insérées sont **proposées** à la même position (numéro de page +
-   repère de texte) et l'enseignant valide l'aperçu (UC6).
+4. Lors d'une nouvelle version du PDF, chaque page insérée est **proposée** après la page qui la précédait, reconnue à
+   son texte, et l'enseignant valide l'aperçu avant de pouvoir lancer un quiz (UC6, DESIGN.md §6).
 
 ### 3.2 Animer un quiz en séance (P2 : UC7 à UC9, UC15)
 
@@ -211,19 +211,20 @@ Principes :
 
 | Sujet | Décision |
 |---|---|
-| Authentification enseignant | Comptes locaux (empreinte BCrypt, `origine_compte = LOCAL`) pendant les premiers sprints, puis LDAP (`LDAP`, aucun mot de passe conservé). L'accès passe par un port `compte/application/port` pour pouvoir changer d'implémentation sans toucher aux cas d'usage. |
-| Session | Session HTTP côté serveur, cookie `HttpOnly`, `Secure`, `SameSite`, expiration après inactivité. |
-| CSRF | Actif pour les routes authentifiées (jeton lu par le front React). Désactivé seulement avec `SECURITE_OUVERTE=true`. |
-| Étudiants | Sans compte : jeton de participant propre à la session, invalidé à la clôture. Quiz noté : authentification LDAP, rôle étudiant exigé. Les routes `/api/public/**` sont ouvertes et exemptées de CSRF (ni cookie ni session) ; la poignée de main `/ws` est publique, et le contrôle du jeton à la connexion STOMP arrive avec l'UC9. |
+| Authentification enseignant | Aujourd'hui des comptes provisoires (`COMPTES_PROVISOIRES`, empreinte BCrypt, `origine_compte = LOCAL`), puis LDAP (`LDAP`, aucun mot de passe conservé). L'accès passe par le port `AnnuaireComptes` (`compte/application/port`) pour pouvoir changer d'implémentation sans toucher aux cas d'usage. |
+| Session | Session HTTP côté serveur, cookie `HttpOnly`, `SameSite=Lax`, et `Secure` en HTTPS (schéma lu dans `X-Forwarded-Proto`, accepté seulement d'un proxy du réseau interne). Identifiant de session renouvelé à la connexion ; expiration après 2 h d'inactivité *(à valider)*. |
+| CSRF | Actif pour les routes authentifiées et la connexion. Jeton gardé dans la session, lu par le front sur `GET /api/auth/csrf`, renouvelé à la connexion. Désactivé seulement avec `SECURITE_OUVERTE=true`. |
+| Étudiants | Sans compte : jeton de participant propre à la session, invalidé à la clôture. Quiz noté : authentification LDAP, rôle étudiant exigé. Les routes `/api/public/**` sont ouvertes et exemptées de CSRF (ni cookie ni session) ; la poignée de main `/ws` est publique, et le contrôle se fait à la connexion STOMP puis à chaque abonnement. |
 | Contrôle d'accès | Rôle vérifié pour toutes les routes `/api` non publiques : `/api/admin/**` exige `ADMINISTRATEUR`, `/api/auth/**` tout compte connecté, les autres `ENSEIGNANT` ; un rôle non autorisé reçoit `403` (chaîne Spring Security, puis rôle relu en base par `EnseignantConnecte`, ce qui couvre aussi `SECURITE_OUVERTE`). Chaque cours, quiz, classement et séance n'est accessible qu'à son enseignant propriétaire (vérifié dans le cas d'usage, pas seulement dans le contrôleur). |
 | CORS | Seule l'origine `FRONT_URL` est autorisée, cookies compris. |
-| Abus | Limitation des tentatives de connexion et du nombre de connexions par appareil. |
+| Abus | Connexion : 5 échecs de suite bloquent l'identifiant 15 min *(à valider)*, compteurs en mémoire du serveur. Nombre de connexions par appareil : à faire. |
 | Fichiers | Type et taille contrôlés, stockage hors de l'espace public, PDF servi seulement par une route protégée. |
 | Motifs (regex) | Exécution avec limite de temps et de longueur, moteur à temps linéaire de préférence (voir [DESIGN.md](DESIGN.md)). |
 | Journal | Connexions et actions sensibles (import, suppression, lancement, correction, export) dans `journal_evenement`, conservées 6 mois. Aucune donnée personnelle dans les logs applicatifs. |
 
-L'interrupteur `SECURITE_OUVERTE` (fichier `.env`) ouvre toutes les routes pour le développement tant que la feature
-`compte` n'existe pas. Il ne doit **jamais** être activé sur le serveur et sera supprimé une fois la connexion faite.
+L'interrupteur `SECURITE_OUVERTE` (fichier `.env`) ouvre toutes les routes pour le développement. Il ne doit **jamais**
+être activé sur le serveur. La connexion existe (UC1) : il ne sert plus qu'au profil `demo`, dont les routes n'ont pas de
+connexion, et aux essais sans session. Il sera supprimé avec ce profil.
 
 ## 6. Configuration et environnements
 
@@ -234,6 +235,7 @@ L'interrupteur `SECURITE_OUVERTE` (fichier `.env`) ouvre toutes les routes pour 
 | `STOCKAGE_DOSSIER` | `stockage` | Dossier des PDF importés (UC2), servi par aucune route ; un volume sauvegardé en production |
 | `FRONT_URL` | `http://localhost:5173` | Origine autorisée par CORS |
 | `SECURITE_OUVERTE` | `false` | Développement uniquement |
+| `COMPTES_PROVISOIRES` | vide | Comptes de connexion en attendant LDAP (UC1) : `identifiant\|ROLE\|prénom\|nom\|mot de passe`, séparés par `;`. Alignés sur la table `enseignant` à chaque démarrage : un compte retiré ne peut plus se connecter, ses cours restent. Vide : personne ne peut se connecter. Une valeur mal écrite empêche le démarrage |
 | `LDAP_URL` | vide | Annuaire de l'IUT en `ldaps://`, lu au lancement d'un quiz noté (UC7). Vide : annuaire indisponible |
 
 - En développement, `spring-boot-docker-compose` démarre PostgreSQL au lancement de l'application.

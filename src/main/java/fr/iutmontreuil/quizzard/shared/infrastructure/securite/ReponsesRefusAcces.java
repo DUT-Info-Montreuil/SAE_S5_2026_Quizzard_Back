@@ -11,6 +11,8 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Component;
 
 import fr.iutmontreuil.quizzard.shared.infrastructure.journalisation.ChampsJournal;
@@ -25,6 +27,8 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Component
 class ReponsesRefusAcces implements AuthenticationEntryPoint, AccessDeniedHandler {
+
+    private static final RequestMatcher CONNEXION = PathPatternRequestMatcher.pathPattern(SecurityConfig.ROUTE_CONNEXION);
 
     private final JsonMapper json;
     private final AuthenticationTrustResolver confiance = new AuthenticationTrustResolverImpl();
@@ -43,12 +47,13 @@ class ReponsesRefusAcces implements AuthenticationEntryPoint, AccessDeniedHandle
     /**
      * Connecté sans le droit, ou jeton CSRF absent. Le filtre CSRF passe avant le contrôle de connexion : une requête
      * sans session ni jeton CSRF arrive donc ici, et reçoit 401 comme toute requête sans session (QUIZZARD-74,
-     * QUIZZARD-68).
+     * QUIZZARD-68). Sauf la connexion elle-même : son 401 veut dire « identifiants incorrects ». Un jeton CSRF périmé
+     * y reçoit 403, et le front redemande un jeton puis rejoue la requête.
      */
     @Override
     public void handle(HttpServletRequest requete, HttpServletResponse reponse, AccessDeniedException e)
             throws IOException {
-        if (!estConnecte()) {
+        if (!estConnecte() && !CONNEXION.matches(requete)) {
             ecrire(requete, reponse, e, HttpServletResponse.SC_UNAUTHORIZED, "Vous devez être connecté.");
             return;
         }

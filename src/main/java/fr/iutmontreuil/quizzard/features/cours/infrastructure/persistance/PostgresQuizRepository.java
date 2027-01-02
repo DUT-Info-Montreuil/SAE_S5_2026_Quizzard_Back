@@ -58,6 +58,21 @@ class PostgresQuizRepository implements QuizRepository {
     }
 
     @Override
+    public void verrouillerQuizDuCours(Long idCours) {
+        jdbc.sql("SELECT id_quiz FROM quiz WHERE id_cours = :idCours ORDER BY id_quiz FOR UPDATE")
+                .param("idCours", idCours).query(Long.class).list();
+    }
+
+    @Override
+    public boolean aUneSeanceOuverte(Long idCours) {
+        return jdbc.sql("""
+                        SELECT EXISTS (SELECT 1 FROM session_quiz s JOIN quiz q ON q.id_quiz = s.id_quiz
+                                        WHERE q.id_cours = :idCours AND s.etat IN ('PREPAREE', 'EN_COURS'))
+                        """)
+                .param("idCours", idCours).query(Boolean.class).single();
+    }
+
+    @Override
     public Quiz enregistrer(Quiz quiz) {
         if (quiz.estNouveau()) {
             quiz.identifier(jdbc.sql("""

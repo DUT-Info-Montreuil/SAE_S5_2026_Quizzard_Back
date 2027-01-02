@@ -9,7 +9,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
  * Enseignants de test, que l'application ne sait pas encore créer, et leurs cours. {@link #nettoyer()} supprime les
- * enseignants créés, avec leurs cours, versions et quiz.
+ * enseignants créés, avec leurs cours, versions, pages, quiz, séances et classements.
  */
 public class FixturesImport {
 
@@ -92,6 +92,18 @@ public class FixturesImport {
 
     public void nettoyer() {
         for (Long id : enseignants) {
+            for (String sql : List.of(
+                    "DELETE FROM session_quiz WHERE id_quiz IN (SELECT id_quiz FROM quiz JOIN cours USING (id_cours) "
+                            + "WHERE id_enseignant = :id)",
+                    "DELETE FROM page_inseree WHERE id_version IN (SELECT id_version FROM version_cours "
+                            + "JOIN cours USING (id_cours) WHERE id_enseignant = :id)",
+                    "DELETE FROM ecran_intermediaire WHERE id_question IN (SELECT id_question FROM question "
+                            + "JOIN quiz USING (id_quiz) JOIN cours USING (id_cours) WHERE id_enseignant = :id)",
+                    "DELETE FROM question WHERE id_quiz IN (SELECT id_quiz FROM quiz JOIN cours USING (id_cours) "
+                            + "WHERE id_enseignant = :id)",
+                    "DELETE FROM classement WHERE id_enseignant = :id")) {
+                jdbc.sql(sql).param("id", id).update();
+            }
             jdbc.sql("DELETE FROM quiz WHERE id_cours IN "
                     + "(SELECT id_cours FROM cours WHERE id_enseignant = :id)").param("id", id).update();
             jdbc.sql("DELETE FROM version_cours WHERE id_cours IN "

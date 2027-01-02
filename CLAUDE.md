@@ -90,8 +90,9 @@ Règles à respecter :
 
 ## Points d'attention actuels
 
-- `SECURITE_OUVERTE=true` (fichier `.env`) ouvre toutes les routes en développement ; à supprimer quand la feature
-  `compte` sera faite. Ne jamais l'activer par défaut.
-- L'authentification LDAP arrive dans un second temps : comptes locaux (BCrypt) d'abord, derrière un port.
+- `SECURITE_OUVERTE=true` (fichier `.env`) ouvre toutes les routes en développement ; à supprimer avec le profil `demo`,
+  qui en dépend encore. Ne jamais l'activer par défaut.
+- L'authentification LDAP arrive dans un second temps : la connexion (UC1) utilise des comptes locaux (BCrypt,
+  `COMPTES_PROVISOIRES`), derrière le port `AnnuaireComptes`.
 - Plusieurs règles sont « à valider » avec le client (voir `docs/DESIGN.md`) : ne pas les
   présenter comme définitives.

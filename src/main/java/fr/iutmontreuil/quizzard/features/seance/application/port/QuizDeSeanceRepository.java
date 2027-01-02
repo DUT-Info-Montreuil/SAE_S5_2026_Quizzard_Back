@@ -22,6 +22,12 @@ public interface QuizDeSeanceRepository {
     Optional<Quiz> trouverParId(Long idQuiz);
 
     /**
+     * Vrai si une page de cette version du cours attend que l'enseignant valide sa position (UC6). À lire une fois le
+     * quiz verrouillé : l'import d'une version prend le même verrou.
+     */
+    boolean aDesPositionsAValider(Long idVersion);
+
+    /**
      * Quiz d'une séance déjà lancée, avec les questions de la version présentée, même archivé depuis. La durée de
      * chaque question est celle figée au lancement dans {@code seance_question} (UC5 : le décompte fait foi côté
      * serveur), comme pour le calcul des points (UC9) ; une question absente de la copie prend sa durée actuelle.
