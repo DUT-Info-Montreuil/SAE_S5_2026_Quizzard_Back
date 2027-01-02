@@ -1216,10 +1216,76 @@ action sensible `reponses_libres_corrigees` (sans texte ni pseudonyme).
 |---|---|---|---|---|
 | `DELETE` | `/api/admin/sessions/{idSession}` | Admin | S | Supprimer une séance et ses données (droit à l'oubli) |
 | `DELETE` | `/api/admin/participants/{idParticipant}` | Admin | S | Supprimer les données d'un participant |
-| `GET` | `/api/admin/fichiers/orphelins` | Admin | C | Images sans question, fichiers de versions anciennes |
+| `GET` | `/api/admin/stockage` | Admin | S | **Fait (UC19).** Occupation du disque, part de l'historique et des orphelins, alerte ; journalise la consultation |
+| `GET` | `/api/admin/contenus` | Admin | S | **Fait (UC19).** Cours et quiz de tous les enseignants, avec leur taille et leurs séances clôturées |
+| `GET` | `/api/admin/fichiers/orphelins` | Admin | S | **Fait (UC19).** Fichiers et images qui ne servent plus à aucun cours ni quiz |
+| `GET` | `/api/admin/journal` | Admin | S | **Fait (UC19).** 50 dernières actions d'administration |
 | `DELETE` | `/api/admin/versions/{idVersion}/fichier` | Admin | C | Supprimer le fichier d'une version (la ligne reste) |
 
 La purge à échéance (3 mois, 12 mois, 6 mois) est une tâche planifiée, sans route.
+
+**Fait (UC19) : suivre l'espace de stockage** (écran E12). Une route par bloc de l'écran, sans paramètre : si l'une
+échoue, les autres s'affichent. Tailles en octets, dates avec le décalage horaire du serveur. Aucune réponse, aucun
+score, aucune identité d'étudiant ; d'un contenu, l'administrateur voit le titre et le nom de l'enseignant.
+
+`GET /api/admin/stockage`
+
+```json
+{ "totalOctets": 536870912000, "utiliseOctets": 323196289024, "historiqueSeancesOctets": 12884901888,
+  "orphelinsOctets": 437256192, "seuilAlertePourcent": 80, "alerte": false }
+```
+
+- Espace du disque qui porte `STOCKAGE_DOSSIER`. `alerte` vaut `true` dès que l'espace utilisé atteint le seuil
+  (`STOCKAGE_SEUIL_ALERTE`, 80 % par défaut).
+- `historiqueSeancesOctets` : tables des séances et des réponses en base. Si PostgreSQL est sur un autre disque que les
+  fichiers, cette part n'est pas incluse dans `utiliseOctets` *(à vérifier sur le serveur de l'IUT)*.
+- Seule route qui écrit `stockage_consulte` dans le journal : à appeler à l'ouverture de E12, pas après une suppression.
+
+`GET /api/admin/contenus`
+
+```json
+[ { "type": "COURS", "id": 12, "titre": "CM 2 Réseaux", "numeroVersion": 4, "enseignant": "J. Martin",
+    "taille": 1932735283, "nombreSeances": 6, "dateDerniereSeance": "2026-09-12T10:15:00+02:00", "archive": false },
+  { "type": "QUIZ", "id": 31, "titre": "Quiz révision S3", "numeroVersion": null, "enseignant": "J. Martin",
+    "taille": 220200960, "nombreSeances": 2, "dateDerniereSeance": "2026-06-19T09:00:00+02:00", "archive": true } ]
+```
+
+- Du plus volumineux au plus léger ; à taille égale, par titre. Contenus archivés compris.
+- `taille` d'un quiz : ses images encore présentes (questions, même archivées, propositions, éléments à relier). D'un
+  cours : les PDF encore présents de toutes ses versions et les images de ses quiz *(proposé)*. Un quiz compte donc dans
+  sa ligne et dans celle de son cours : ne pas additionner les lignes.
+- `nombreSeances` et `dateDerniereSeance` (`null` sans séance) : séances clôturées seulement.
+
+`GET /api/admin/fichiers/orphelins`
+
+```json
+[ { "idFichier": "f-dGVtcG9yYWlyZS9pbXBvcnQtNDgyOTEzLnBkZg", "nom": "import-482913.pdf", "taille": 432013312,
+    "date": "2026-09-14T08:30:00+02:00" } ]
+```
+
+- Fichier du stockage qu'aucune ligne `version_cours` ou `image` ne désigne (import interrompu compris), ou image sans
+  question qu'aucune proposition ni paire n'utilise. Jamais avant **24 h** *(proposé)* : une image envoyée dans
+  l'éditeur reste sans question jusqu'à l'enregistrement.
+- `idFichier` est opaque : `f-` et le chemin relatif en Base64url, ou `i-` et l'identifiant de l'image. `nom` est le nom
+  sur le disque, tiré au hasard, jamais celui donné par l'enseignant. Du plus volumineux au plus léger.
+
+`GET /api/admin/journal`
+
+```json
+[ { "date": "2026-10-09T14:02:00+02:00", "action": "SUPPRESSION_FICHIERS", "nom": "Quiz révision S3",
+    "espaceLibere": 220200960, "nombreSeances": null },
+  { "date": "2026-09-25T17:15:00+02:00", "action": "CONSULTATION", "nom": null, "espaceLibere": null,
+    "nombreSeances": null } ]
+```
+
+- `action` : `CONSULTATION` (`stockage_consulte`), `ARCHIVAGE` (`contenu_archive`), `SUPPRESSION` (`contenu_supprime`,
+  `orphelin_supprime`) ou `SUPPRESSION_FICHIERS` (`fichiers_supprimes`). Seule la première est écrite aujourd'hui, les
+  autres viendront avec l'UC20, avec `cible`, `type` (`COURS` ou `QUIZ`), `nombreSeances` et `espaceLibere`.
+- `nom` : titre relu dans `cours` ou `quiz` ; « Cours n° 12 » ou « Quiz n° 31 » si le contenu a été supprimé ; `cible`
+  telle quelle pour un fichier orphelin.
+
+Erreurs des quatre routes : `401` « Vous devez être connecté. » ; `403` « Action non autorisée. » (compte enseignant) ;
+`500` `ERREUR_SERVEUR` (base en panne, ou dossier de stockage illisible pour `stockage` et `fichiers/orphelins`).
 
 ## 4. Temps réel (WebSocket / STOMP)
 

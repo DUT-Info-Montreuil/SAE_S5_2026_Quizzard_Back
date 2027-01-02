@@ -81,7 +81,7 @@ src/main/java/fr/iutmontreuil/quizzard/
 │   ├── seance/          UC7, UC8, UC9, UC12 : sessions en direct, participants, réponses, temps réel
 │   ├── classement/      UC10, UC11, UC12 : classements simples ou cumulés
 │   ├── resultat/        UC16, UC17, UC18 : résultats, correction des réponses libres, export CSV
-│   └── administration/  RGPD, purge planifiée, fichiers orphelins (UC19, UC20 du dossier de conception)
+│   └── administration/  UC19 : espace de stockage, fichiers orphelins ; à venir : UC20, RGPD, purge planifiée
 └── shared/              socle commun : exceptions, journalisation, sécurité, erreurs HTTP
 ```
 
@@ -233,6 +233,7 @@ connexion, et aux essais sans session. Il sera supprimé avec ce profil.
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD` | `quizzard` | Base PostgreSQL de développement (`compose.yaml`) |
 | `DB_PORT` | `5433` | Port côté machine (le 5432 est souvent déjà pris) |
 | `STOCKAGE_DOSSIER` | `stockage` | Dossier des PDF importés (UC2), servi par aucune route ; un volume sauvegardé en production |
+| `STOCKAGE_SEUIL_ALERTE` | `80` | Pourcentage d'occupation du disque qui déclenche l'alerte de E12 (UC19) : entier de 1 à 100, une autre valeur empêche le démarrage |
 | `FRONT_URL` | `http://localhost:5173` | Origine autorisée par CORS |
 | `SECURITE_OUVERTE` | `false` | Développement uniquement |
 | `COMPTES_PROVISOIRES` | vide | Comptes de connexion en attendant LDAP (UC1) : `identifiant\|ROLE\|prénom\|nom\|mot de passe`, séparés par `;`. Alignés sur la table `enseignant` à chaque démarrage : un compte retiré ne peut plus se connecter, ses cours restent. Vide : personne ne peut se connecter. Une valeur mal écrite empêche le démarrage |
