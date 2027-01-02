@@ -46,6 +46,28 @@ public record Pseudonyme(String valeur) {
     }
 
     /**
+     * Pseudonyme d'un quiz noté, où le champ peut rester vide.
+     *
+     * @return {@code null} si rien n'est saisi
+     * @throws PseudonymeInvalideException si le texte saisi n'est pas un pseudonyme valide
+     */
+    public static Pseudonyme facultatif(String texte) {
+        return texte == null || nettoyer(texte).isEmpty() ? null : de(texte);
+    }
+
+    /**
+     * Premier nom libre parmi « Joueur1 », « Joueur2 »… pour l'étudiant d'un quiz noté qui n'a pas choisi de
+     * pseudonyme. Jamais tiré de son identité : ce nom s'affiche devant la salle.
+     */
+    public static Pseudonyme attribuer(Set<String> pris) {
+        int rang = 1;
+        while (pris.contains("Joueur" + rang)) {
+            rang++;
+        }
+        return new Pseudonyme("Joueur" + rang);
+    }
+
+    /**
      * Premier pseudonyme libre obtenu en ajoutant 2, 3, 4… à la fin de celui-ci, en raccourcissant la racine
      * pour rester à 20 caractères : « Alice » donne « Alice2 ». Si le raccourcissement retire toutes les lettres
      * (lettre seulement en fin de pseudonyme), la racine est prise à la fin du pseudonyme plutôt qu'au début.

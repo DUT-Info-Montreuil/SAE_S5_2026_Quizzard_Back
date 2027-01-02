@@ -37,7 +37,7 @@ class ServirImageQuestionUseCaseTest {
 
     private void seance(EtatSession etat, Long idQuestionOuverte) {
         when(sessions.trouverParCodeAcces(CODE)).thenReturn(Optional.of(new SessionQuiz(1L, CODE, etat, false, 1,
-                idQuestionOuverte, LocalDateTime.of(2026, 12, 1, 10, 0))));
+                idQuestionOuverte, LocalDateTime.of(2026, 12, 1, 10, 0), false)));
     }
 
     private void imageEnregistree() {

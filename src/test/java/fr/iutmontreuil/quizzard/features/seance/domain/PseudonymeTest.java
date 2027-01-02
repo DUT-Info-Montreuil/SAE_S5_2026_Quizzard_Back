@@ -141,6 +141,16 @@ class PseudonymeTest {
     }
 
     @Test
+    void un_pseudonyme_laisse_vide_recoit_le_premier_nom_joueur_libre() {
+        assertThat(Pseudonyme.facultatif(null)).isNull();
+        assertThat(Pseudonyme.facultatif(" \t ")).isNull();
+        assertThat(Pseudonyme.facultatif(" Alice ")).isEqualTo(Pseudonyme.de("Alice"));
+
+        assertThat(Pseudonyme.attribuer(Set.of()).valeur()).isEqualTo("Joueur1");
+        assertThat(Pseudonyme.attribuer(Set.of("Joueur1", "Joueur3", "Alice")).valeur()).isEqualTo("Joueur2");
+    }
+
+    @Test
     void le_pseudonyme_ne_apparait_pas_dans_tostring() {
         assertThat(Pseudonyme.de("Alice").toString()).doesNotContain("Alice");
     }

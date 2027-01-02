@@ -11,7 +11,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 class ConditionsEntreeTest {
 
     private static SessionQuiz session(EtatSession etat, boolean estNotee) {
-        return new SessionQuiz(1L, "code-secret", etat, estNotee, 0, null, null);
+        return new SessionQuiz(1L, "code-secret", etat, estNotee, 0, null, null, false);
     }
 
     @ParameterizedTest
@@ -46,6 +46,22 @@ class ConditionsEntreeTest {
     @Test
     void une_seance_cloturee_refuse_l_entree_sans_compte() {
         assertThatThrownBy(() -> ConditionsEntree.verifierEntreeSansCompte(session(EtatSession.CLOTUREE, false)))
+                .isInstanceOf(SessionCloseException.class);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = EtatSession.class, names = {"PREPAREE", "EN_COURS"})
+    void la_connexion_avec_un_compte_est_reservee_aux_quiz_notes(EtatSession etat) {
+        assertThatCode(() -> ConditionsEntree.verifierEntreeAvecCompte(session(etat, true)))
+                .doesNotThrowAnyException();
+        assertThatThrownBy(() -> ConditionsEntree.verifierEntreeAvecCompte(session(etat, false)))
+                .isInstanceOf(CompteInutileException.class)
+                .hasMessage("Ce quiz n'est pas noté : entre avec un pseudonyme.");
+    }
+
+    @Test
+    void une_seance_cloturee_refuse_aussi_la_connexion_avec_un_compte() {
+        assertThatThrownBy(() -> ConditionsEntree.verifierEntreeAvecCompte(session(EtatSession.CLOTUREE, true)))
                 .isInstanceOf(SessionCloseException.class);
     }
 

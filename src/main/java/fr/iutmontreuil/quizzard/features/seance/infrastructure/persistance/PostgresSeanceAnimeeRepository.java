@@ -61,7 +61,6 @@ class PostgresSeanceAnimeeRepository implements SeanceAnimeeRepository {
         entite.dateLancement = seance.dateLancement();
         entite.idQuiz = seance.idQuiz();
         entite.idVersion = seance.idVersion();
-        entite.identiteNonVerifieeAutorisee = seance.identiteNonVerifieeAutorisee();
         reporterEtat(seance, entite);
         return seance.avecIdentifiant(jpa.saveAndFlush(entite).idSession);
     }
@@ -97,6 +96,7 @@ class PostgresSeanceAnimeeRepository implements SeanceAnimeeRepository {
         entite.positionCourante = seance.positionCourante();
         entite.echeanceQuestion = seance.echeanceQuestion();
         entite.dateCloture = seance.dateCloture();
+        entite.identiteNonVerifieeAutorisee = seance.identiteNonVerifieeAutorisee();
     }
 
     private SeanceAnimee versDomaine(SessionEntity s) {

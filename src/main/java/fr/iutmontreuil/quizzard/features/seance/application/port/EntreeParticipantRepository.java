@@ -1,7 +1,10 @@
 package fr.iutmontreuil.quizzard.features.seance.application.port;
 
+import java.time.LocalDateTime;
+import java.util.Optional;
 import java.util.Set;
 
+import fr.iutmontreuil.quizzard.features.seance.domain.IdentifiantIut;
 import fr.iutmontreuil.quizzard.features.seance.domain.ParticipantEntrant;
 import fr.iutmontreuil.quizzard.features.seance.domain.Pseudonyme;
 
@@ -24,6 +27,15 @@ public interface EntreeParticipantRepository {
      *         pseudonyme au même instant
      */
     ParticipantEntrant enregistrer(ParticipantEntrant participant);
+
+    /** Le participant de la séance qui porte cet identifiant de l'IUT, vérifié ou non (UC15). */
+    Optional<ParticipantEntrant> trouverParIdentifiant(Long idSession, IdentifiantIut identifiant);
+
+    /**
+     * Remplace l'empreinte du jeton et la date de dernière activité ; l'ancien jeton devient inconnu. Seules ces deux
+     * colonnes sont écrites : réécrire la ligne pourrait effacer des points ajoutés au même instant.
+     */
+    void remplacerJeton(Long idParticipant, String empreinteJeton, LocalDateTime maintenant);
 
     /** Nombre de participants de la séance. */
     int compter(Long idSession);

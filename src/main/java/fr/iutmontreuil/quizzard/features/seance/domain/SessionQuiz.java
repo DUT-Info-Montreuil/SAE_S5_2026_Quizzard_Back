@@ -9,6 +9,8 @@ import java.time.LocalDateTime;
  *
  * @param idQuestionOuverte question de la position courante, ou {@code null} s'il n'y en a pas
  * @param echeanceQuestion  échéance de la question ouverte (horloge du serveur), ou {@code null}
+ * @param identiteNonVerifieeAutorisee vrai si l'enseignant laisse entrer sans mot de passe quand l'annuaire ne répond
+ *                                     pas (UC15)
  */
 public record SessionQuiz(
         Long idSession,
@@ -17,7 +19,8 @@ public record SessionQuiz(
         boolean estNotee,
         int positionCourante,
         Long idQuestionOuverte,
-        LocalDateTime echeanceQuestion) {
+        LocalDateTime echeanceQuestion,
+        boolean identiteNonVerifieeAutorisee) {
 
     /** Vrai si une question attend des réponses (avant ou après son échéance). */
     public boolean aUneQuestionOuverte() {

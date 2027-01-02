@@ -50,7 +50,7 @@ final class Doublures {
     /** Séance en cours, question 12 ouverte depuis 5 s (échéance dans 15 s). */
     static SessionQuiz seanceEnCours() {
         return new SessionQuiz(ID_SESSION, CODE, EtatSession.EN_COURS, false, 1, ID_QUESTION,
-                MAINTENANT.plusSeconds(15));
+                MAINTENANT.plusSeconds(15), false);
     }
 
     static class Sessions implements SessionQuizRepository {
@@ -64,6 +64,11 @@ final class Doublures {
         @Override
         public Optional<SessionQuiz> trouverParId(Long idSession) {
             return parCode.values().stream().filter(s -> s.idSession().equals(idSession)).findFirst();
+        }
+
+        @Override
+        public Optional<SessionQuiz> trouverPourEntree(Long idSession) {
+            return trouverParId(idSession);
         }
     }
 

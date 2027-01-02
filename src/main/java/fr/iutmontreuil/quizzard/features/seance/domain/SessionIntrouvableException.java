@@ -6,6 +6,6 @@ import fr.iutmontreuil.quizzard.shared.domain.ExceptionIntrouvable;
 public class SessionIntrouvableException extends ExceptionIntrouvable {
 
     public SessionIntrouvableException() {
-        super("Ce quiz est introuvable.");
+        super("Ce quiz n'existe pas : vérifie le lien ou scanne à nouveau le QR code.");
     }
 }

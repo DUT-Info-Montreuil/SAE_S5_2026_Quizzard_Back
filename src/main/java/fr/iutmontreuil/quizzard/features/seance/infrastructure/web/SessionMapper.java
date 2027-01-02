@@ -30,8 +30,8 @@ class SessionMapper {
     DeroulementResponse versReponse(DeroulementSeance etat) {
         SeanceAnimee seance = etat.seance();
         return new DeroulementResponse(seance.idSession(), seance.idQuiz(), etat.titre(), seance.etat().name(),
-                seance.modeNote(), etat.nbQuestions(), seance.positionCourante(), seance.codeAcces(),
-                etat.lienAcces(), base64(etat.qrCode()), format.date(seance.dateLancement()),
+                seance.modeNote(), seance.identiteNonVerifieeAutorisee(), etat.nbQuestions(),
+                seance.positionCourante(), seance.codeAcces(), etat.lienAcces(), base64(etat.qrCode()), format.date(seance.dateLancement()),
                 format.date(seance.dateCloture()), etat.connectes(), seance.aUneQuestionOuverte(),
                 format.question(etat.question()), etat.tempsRestantMs(),
                 etat.reponses() == null ? null : format.repartition(etat.question().idQuestion(), etat.reponses()),

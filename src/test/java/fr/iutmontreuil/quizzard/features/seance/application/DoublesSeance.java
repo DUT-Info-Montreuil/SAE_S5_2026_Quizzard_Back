@@ -1,5 +1,6 @@
 package fr.iutmontreuil.quizzard.features.seance.application;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -14,6 +15,7 @@ import fr.iutmontreuil.quizzard.features.seance.application.port.GenerateurJeton
 import fr.iutmontreuil.quizzard.features.seance.application.port.InformationsQuiz;
 import fr.iutmontreuil.quizzard.features.seance.application.port.EntreeParticipantRepository;
 import fr.iutmontreuil.quizzard.features.seance.application.port.SessionQuizRepository;
+import fr.iutmontreuil.quizzard.features.seance.domain.IdentifiantIut;
 import fr.iutmontreuil.quizzard.features.seance.domain.JetonParticipant;
 import fr.iutmontreuil.quizzard.features.seance.domain.ParticipantEntrant;
 import fr.iutmontreuil.quizzard.features.seance.domain.PseudonymeDejaPrisException;
@@ -45,6 +47,11 @@ final class DoublesSeance {
         @Override
         public Optional<SessionQuiz> trouverParId(Long idSession) {
             return parCode.values().stream().filter(s -> s.idSession().equals(idSession)).findFirst();
+        }
+
+        @Override
+        public Optional<SessionQuiz> trouverPourEntree(Long idSession) {
+            return trouverParId(idSession);
         }
     }
 
@@ -92,6 +99,19 @@ final class DoublesSeance {
         }
 
         @Override
+        public Optional<ParticipantEntrant> trouverParIdentifiant(Long idSession, IdentifiantIut identifiant) {
+            return enregistres.stream().filter(p -> p.idSession().equals(idSession) && p.identite() != null
+                    && p.identite().identifiant().equals(identifiant)).findFirst();
+        }
+
+        @Override
+        public void remplacerJeton(Long idParticipant, String empreinteJeton, LocalDateTime maintenant) {
+            enregistres.replaceAll(p -> !p.idParticipant().equals(idParticipant) ? p
+                    : ParticipantEntrant.reconstituer(p.idParticipant(), p.idSession(), p.pseudonyme(),
+                            empreinteJeton, p.scoreTotal(), p.identite(), p.dateEntree(), maintenant));
+        }
+
+        @Override
         public int compter(Long idSession) {
             return (int) enregistres.stream().filter(p -> p.idSession().equals(idSession)).count();
         }
@@ -129,6 +149,8 @@ final class DoublesSeance {
         record Ligne(String nom, Map<String, Object> champs) {
         }
 
+        final List<String> acteurs = new ArrayList<>();
+
         final List<Ligne> evenements = new ArrayList<>();
         final List<Ligne> refus = new ArrayList<>();
         final List<Ligne> actionsSensibles = new ArrayList<>();
@@ -146,6 +168,12 @@ final class DoublesSeance {
         @Override
         public void actionSensible(String nom, Map<String, Object> champs) {
             actionsSensibles.add(new Ligne(nom, champs));
+        }
+
+        @Override
+        public void actionSensible(String nom, String acteur, Map<String, Object> champs) {
+            acteurs.add(acteur);
+            actionSensible(nom, champs);
         }
     }
 

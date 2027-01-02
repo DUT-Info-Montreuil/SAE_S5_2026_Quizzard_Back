@@ -105,7 +105,7 @@ class LireEtatSeanceUseCaseTest {
 
     @Test
     void sans_question_ouverte_la_question_est_nulle() {
-        sessions.parCode.put(CODE, new SessionQuiz(ID_SESSION, CODE, EtatSession.PREPAREE, false, 0, null, null));
+        sessions.parCode.put(CODE, new SessionQuiz(ID_SESSION, CODE, EtatSession.PREPAREE, false, 0, null, null, false));
         EtatSeanceEtudiant etat = useCase.executer(CODE, JETON);
         assertThat(etat.question()).isNull();
         assertThat(etat.dejaRepondu()).isFalse();
@@ -135,7 +135,7 @@ class LireEtatSeanceUseCaseTest {
     void pendant_une_question_ouverte_ses_points_ne_comptent_pas_encore() {
         // QUIZZARD-84 : l'étudiant a gagné 800 points sur la question ouverte, qui le feraient passer devant.
         sessions.parCode.put(CODE, new SessionQuiz(ID_SESSION, CODE, EtatSession.EN_COURS, false, 2, ID_QUESTION,
-                MAINTENANT.plusSeconds(15)));
+                MAINTENANT.plusSeconds(15), false));
         suivi.scores = List.of(score(ID_PARTICIPANT, 2050, 800), score(20L, 1500, 0));
 
         EtatSeanceEtudiant etat = useCase.executer(CODE, JETON);
@@ -148,7 +148,7 @@ class LireEtatSeanceUseCaseTest {
     @Test
     void entre_deux_questions_le_score_et_le_rang_comptent_la_question_close() {
         sessions.parCode.put(CODE, new SessionQuiz(ID_SESSION, CODE, EtatSession.EN_COURS, false, 2, ID_QUESTION,
-                null));
+                null, false));
         suivi.scores = List.of(score(ID_PARTICIPANT, 2050, 800), score(20L, 1500, 0));
 
         EtatSeanceEtudiant etat = useCase.executer(CODE, JETON);

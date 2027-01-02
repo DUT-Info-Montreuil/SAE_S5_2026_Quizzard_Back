@@ -54,7 +54,7 @@ class RejoindreSessionUseCaseTest {
     }
 
     private static SessionQuiz session(EtatSession etat, boolean estNotee) {
-        return new SessionQuiz(ID_SESSION, CODE, etat, estNotee, 0, null, null);
+        return new SessionQuiz(ID_SESSION, CODE, etat, estNotee, 0, null, null, false);
     }
 
     private ParticipantRejoint rejoindre(String pseudonyme) {

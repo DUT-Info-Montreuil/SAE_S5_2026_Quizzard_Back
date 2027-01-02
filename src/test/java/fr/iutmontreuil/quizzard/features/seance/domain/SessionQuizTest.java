@@ -14,7 +14,7 @@ class SessionQuizTest {
     private static final LocalDateTime ECHEANCE = MAINTENANT.plusSeconds(15);
 
     private static SessionQuiz seance(EtatSession etat, Long idQuestionOuverte, LocalDateTime echeance) {
-        return new SessionQuiz(1L, "ABC123", etat, false, 1, idQuestionOuverte, echeance);
+        return new SessionQuiz(1L, "ABC123", etat, false, 1, idQuestionOuverte, echeance, false);
     }
 
     @Test

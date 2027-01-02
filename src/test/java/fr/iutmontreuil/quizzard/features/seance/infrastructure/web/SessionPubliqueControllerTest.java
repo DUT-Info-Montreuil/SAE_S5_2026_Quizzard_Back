@@ -114,7 +114,8 @@ class SessionPubliqueControllerTest {
     void un_code_d_acces_inconnu_donne_404_avec_le_message_pour_l_etudiant() throws Exception {
         consulter("code-qui-n-existe-pas")
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.error").value("Ce quiz est introuvable."))
+                .andExpect(jsonPath("$.error").value(
+                        "Ce quiz n'existe pas : vérifie le lien ou scanne à nouveau le QR code."))
                 .andExpect(jsonPath("$.request_id").isNotEmpty());
     }
 
@@ -174,7 +175,8 @@ class SessionPubliqueControllerTest {
     void un_code_d_acces_inconnu_donne_404() throws Exception {
         rejoindre("code-qui-n-existe-pas", "{\"pseudonyme\":\"Alice\"}")
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.error").value("Ce quiz est introuvable."));
+                .andExpect(jsonPath("$.error").value(
+                        "Ce quiz n'existe pas : vérifie le lien ou scanne à nouveau le QR code."));
     }
 
     @Test

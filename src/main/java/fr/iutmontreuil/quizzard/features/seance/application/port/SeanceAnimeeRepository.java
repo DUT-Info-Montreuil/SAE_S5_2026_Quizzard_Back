@@ -41,7 +41,10 @@ public interface SeanceAnimeeRepository {
      */
     Optional<SeanceAnimee> trouverPourModification(Long idSession);
 
-    /** Écrit l'état, la position, l'échéance et la date de clôture d'une séance existante. */
+    /**
+     * Écrit l'état, la position, l'échéance, la date de clôture et l'autorisation des entrées non vérifiées d'une séance
+     * existante.
+     */
     void mettreAJour(SeanceAnimee seance);
 
     List<QuestionOuverte> listerQuestionsOuvertes();

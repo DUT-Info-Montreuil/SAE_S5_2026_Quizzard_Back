@@ -18,7 +18,6 @@ dans `TODO.md` une fois toutes les branches fusionnées.
 - **S** Limite du nombre d'entrées par appareil (cahier des charges §3.2.2.4) : seuil à fixer avec le client.
 - **S** Reprise après une coupure réseau (`POST /api/public/sessions/{codeAcces}/reconnexion`) : relire le jeton par
   `JetonParticipant.empreinte`.
-- **S** Quiz noté : `POST /api/public/sessions/{codeAcces}/participants/ldap` (UC15), avec le pseudonyme d'affichage.
 - **C** Compteur de connectés = nombre de participants ; le départ d'un participant (`derniere_activite`) reste à
   gérer.
 - À valider avec le client : pseudonymes sensibles à la casse (`Alice` ≠ `alice`), caractères de mise en forme

@@ -19,8 +19,8 @@ public final class SeanceAnimee {
     private final Long idVersion;
     private final JetonSession jeton;
     private final boolean modeNote;
-    private final boolean identiteNonVerifieeAutorisee;
     private final LocalDateTime dateLancement;
+    private boolean identiteNonVerifieeAutorisee;
     private EtatSession etat;
     private int positionCourante;
     private LocalDateTime echeanceQuestion;
@@ -147,6 +147,23 @@ public final class SeanceAnimee {
         etat = EtatSession.CLOTUREE;
         echeanceQuestion = null;
         dateCloture = precision(maintenant);
+    }
+
+    /**
+     * Autorise les entrées en identité non vérifiée, ou retire cette autorisation (UC15).
+     *
+     * @return vrai si la valeur a changé
+     * @throws SeanceTermineeException si la séance est close
+     * @throws CompteInutileException  si le quiz n'est pas noté
+     */
+    public boolean autoriserNonVerifies(boolean autorise) {
+        verifierNonTerminee();
+        if (!modeNote) {
+            throw CompteInutileException.pourEnseignant();
+        }
+        boolean change = identiteNonVerifieeAutorisee != autorise;
+        identiteNonVerifieeAutorisee = autorise;
+        return change;
     }
 
     /** La milliseconde suffit au jeu, et la base ne garde pas les fractions plus fines. */

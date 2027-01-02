@@ -37,6 +37,30 @@ class SeanceAnimeeTest {
     }
 
     @Test
+    void l_autorisation_des_entrees_non_verifiees_change_pendant_la_seance() {
+        SeanceAnimee seance = SeanceAnimee.ouvrir(FabriqueLancement.quizNote(qcm(1, 3)), ID_ENSEIGNANT, JETON, false,
+                MAINTENANT);
+
+        assertThat(seance.autoriserNonVerifies(true)).isTrue();
+        assertThat(seance.autoriserNonVerifies(true)).isFalse();
+        assertThat(seance.identiteNonVerifieeAutorisee()).isTrue();
+        assertThat(seance.autoriserNonVerifies(false)).isTrue();
+        assertThat(seance.identiteNonVerifieeAutorisee()).isFalse();
+
+        seance.cloturer(MAINTENANT);
+        assertThatThrownBy(() -> seance.autoriserNonVerifies(true)).isInstanceOf(SeanceTermineeException.class);
+    }
+
+    @Test
+    void l_autorisation_n_existe_pas_dans_un_quiz_non_note() {
+        SeanceAnimee seance = SeanceAnimee.ouvrir(FabriqueLancement.quiz(qcm(1, 3)), ID_ENSEIGNANT, JETON, false,
+                MAINTENANT);
+
+        assertThatThrownBy(() -> seance.autoriserNonVerifies(true)).isInstanceOf(CompteInutileException.class)
+                .hasMessage("Ce quiz n'est pas noté : aucune connexion n'est demandée.");
+    }
+
+    @Test
     void un_parametre_obligatoire_absent_est_une_erreur_de_programmation() {
         assertThatThrownBy(() -> SeanceAnimee.ouvrir(null, ID_ENSEIGNANT, JETON, false, MAINTENANT))
                 .isInstanceOf(IllegalArgumentException.class);
