@@ -26,7 +26,7 @@ class PostgresSessionQuizRepository implements SessionQuizRepository {
 
     private static final String SELECT_SEANCE = """
                         SELECT s.id_session, s.code_acces, s.etat, s.est_notee, s.position_courante,
-                               s.echeance_question,
+                               s.echeance_question, s.identite_non_verifiee_autorisee,
                                (SELECT pages.id_question
                                   FROM (SELECT p.id_question,
                                                row_number() OVER (ORDER BY p.numero_page, p.ordre) AS rang
@@ -47,6 +47,11 @@ class PostgresSessionQuizRepository implements SessionQuizRepository {
         return lire("s.id_session = :valeur", idSession);
     }
 
+    @Override
+    public Optional<SessionQuiz> trouverPourEntree(Long idSession) {
+        return lire("s.id_session = :valeur FOR UPDATE OF s", idSession);
+    }
+
     private Optional<SessionQuiz> lire(String condition, Object valeur) {
         return jdbc.sql(SELECT_SEANCE + " WHERE " + condition)
                 .param("valeur", valeur)
@@ -59,7 +64,8 @@ class PostgresSessionQuizRepository implements SessionQuizRepository {
                             ligne.getBoolean("est_notee"),
                             ligne.getInt("position_courante"),
                             ligne.getObject("id_question_ouverte", Long.class),
-                            echeance == null ? null : echeance.toLocalDateTime());
+                            echeance == null ? null : echeance.toLocalDateTime(),
+                            ligne.getBoolean("identite_non_verifiee_autorisee"));
                 })
                 .optional();
     }

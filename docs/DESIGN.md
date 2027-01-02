@@ -240,6 +240,18 @@ Règles :
   empreinte SHA-256 (64 caractères hexadécimaux minuscules) est stockée dans `participant.jeton_reconnexion`.
 - Entrée tout ou rien : le participant est enregistré dans une transaction, l'écriture est forcée, et le nombre de
   connectés n'est diffusé à l'enseignant qu'après le commit.
+- Quiz noté (UC15) : l'annuaire est appelé **avant** la transaction (jusqu'à 2 s par échange), pour ne pas garder une
+  connexion à la base pendant l'attente. L'écriture, courte, verrouille la séance (`SELECT … FOR UPDATE`) et relit son
+  état : deux connexions simultanées du même compte passent l'une après l'autre, la seconde reprend la place de la
+  première. La reprise n'écrit que le jeton et la dernière activité, jamais le score.
+- Vérification dans l'annuaire : recherche de la fiche avec le compte de lecture, puis liaison avec cette fiche et le mot de
+  passe. Un mot de passe vide est refusé avant l'appel (liaison anonyme) ; l'identifiant est un paramètre du filtre, donc
+  échappé ; l'identifiant enregistré est celui de l'annuaire, en minuscules.
+- Entrée non vérifiée : refusée si l'annuaire répond ou si l'identifiant est déjà présent dans la séance, sinon connaître
+  l'identifiant d'un camarade suffirait pour prendre sa place.
+- Journal : `etudiant_connecte` et `etudiant_entre_non_verifie` sont des actions sensibles dont l'acteur est l'identifiant
+  de l'étudiant (colonne `acteur` seulement) ; `mode_non_verifie_modifie` trace la décision de l'enseignant. Les refus
+  (`connexion_refusee_…`) vont dans les logs, avec l'identifiant de séance seulement.
 - Arrivée en retard : le participant rejoint la question en cours, sans points pour les questions manquées.
 - Coupure réseau : le front renvoie son jeton de reconnexion ; le participant retrouve la question en cours et ses
   réponses déjà confirmées.

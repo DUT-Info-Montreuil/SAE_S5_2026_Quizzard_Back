@@ -9,6 +9,11 @@ ce fichier donne la vue d'ensemble et se met à jour à chaque Sprint Review.
   `GET /api/auth/moi`, `POST /api/auth/deconnexion` ; comptes provisoires `COMPTES_PROVISOIRES`, limite de tentatives ;
   connexion STOMP de l'enseignant, limitée à ses propres séances. Sans migration. Contrat dans
   [docs/API.md](docs/API.md) §3.1 et §4.
+- **UC15 « S'authentifier à un quiz noté »** (QUIZZARD-202, feature `seance`) :
+  `POST /api/public/sessions/{codeAcces}/participants/ldap` et `…/participants/non-verifie`,
+  `POST /api/sessions/{idSession}/identites-non-verifiees` ; reprise du même compte, limite de tentatives. Sans migration.
+  Contrat dans [docs/API.md](docs/API.md) §3.4 et §3.5. Jamais essayé sur le vrai annuaire : réglages `LDAP_…`, compte de
+  lecture, certificat et règle de verrouillage des comptes à obtenir de M. Groff.
 - **UC9 « Répondre à une question »** (QUIZZARD-33) : `POST /api/public/sessions/{codeAcces}/reponses`,
   `GET .../etat`, envoi STOMP `/app/sessions/{idSession}/reponses`, contrôle du jeton à la connexion STOMP,
   répartition en direct vers l'enseignant. Contrat dans [docs/API.md](docs/API.md) §3.5 et §4.

@@ -6,11 +6,11 @@ import java.util.regex.Pattern;
 /**
  * Étudiant présent dans une séance. Un participant n'existe que dans une séance.
  * <p>
- * Cette vue couvre l'entrée sans compte d'un quiz non noté : aucune identité, {@code identiteVerifiee} faux.
- * L'identité (identifiant, nom, prénom) s'ajoutera avec le cas « S'authentifier à un quiz noté ».
+ * Dans un quiz non noté, il entre sans compte : aucune identité, {@code identiteVerifiee} faux. Dans un quiz noté, son
+ * identité est lue dans l'annuaire, ou déclarée si l'annuaire ne répond pas (UC15).
  * <p>
  * Le jeton du participant n'est jamais conservé : seule son empreinte SHA-256 l'est. {@link #toString()} ne
- * montre ni le pseudonyme ni l'empreinte.
+ * montre ni le pseudonyme, ni l'identité, ni l'empreinte.
  */
 public final class ParticipantEntrant {
 
@@ -21,19 +21,19 @@ public final class ParticipantEntrant {
     private final Pseudonyme pseudonyme;
     private final String empreinteJeton;
     private final int scoreTotal;
-    private final boolean identiteVerifiee;
+    private final IdentiteParticipant identite;
     private final LocalDateTime dateEntree;
     private final LocalDateTime derniereActivite;
 
     private ParticipantEntrant(Long idParticipant, Long idSession, Pseudonyme pseudonyme, String empreinteJeton,
-                        int scoreTotal, boolean identiteVerifiee, LocalDateTime dateEntree,
+                        int scoreTotal, IdentiteParticipant identite, LocalDateTime dateEntree,
                         LocalDateTime derniereActivite) {
         this.idParticipant = idParticipant;
         this.idSession = idSession;
         this.pseudonyme = pseudonyme;
         this.empreinteJeton = empreinteJeton;
         this.scoreTotal = scoreTotal;
-        this.identiteVerifiee = identiteVerifiee;
+        this.identite = identite;
         this.dateEntree = dateEntree;
         this.derniereActivite = derniereActivite;
     }
@@ -48,23 +48,40 @@ public final class ParticipantEntrant {
      */
     public static ParticipantEntrant rejoindre(Long idSession, Pseudonyme pseudonyme, String empreinteJeton,
                                         LocalDateTime maintenant) {
+        return entrer(idSession, pseudonyme, null, empreinteJeton, maintenant);
+    }
+
+    /**
+     * Fabrique le participant d'un quiz noté, avec son identité : mêmes règles que {@link #rejoindre}.
+     *
+     * @throws IllegalArgumentException si l'empreinte n'a pas 64 caractères hexadécimaux
+     */
+    public static ParticipantEntrant rejoindreQuizNote(Long idSession, Pseudonyme pseudonyme,
+                                        IdentiteParticipant identite, String empreinteJeton,
+                                        LocalDateTime maintenant) {
+        return entrer(idSession, pseudonyme, identite, empreinteJeton, maintenant);
+    }
+
+    private static ParticipantEntrant entrer(Long idSession, Pseudonyme pseudonyme, IdentiteParticipant identite,
+                                        String empreinteJeton, LocalDateTime maintenant) {
         if (empreinteJeton == null || !EMPREINTE.matcher(empreinteJeton).matches()) {
             throw new IllegalArgumentException("L'empreinte du jeton doit faire 64 caractères hexadécimaux minuscules.");
         }
-        return new ParticipantEntrant(null, idSession, pseudonyme, empreinteJeton, 0, false, maintenant, maintenant);
+        return new ParticipantEntrant(null, idSession, pseudonyme, empreinteJeton, 0, identite, maintenant,
+                maintenant);
     }
 
     /** Reconstitue un participant déjà enregistré (adaptateur de persistance). */
     public static ParticipantEntrant reconstituer(Long idParticipant, Long idSession, Pseudonyme pseudonyme,
-                                           String empreinteJeton, int scoreTotal, boolean identiteVerifiee,
+                                           String empreinteJeton, int scoreTotal, IdentiteParticipant identite,
                                            LocalDateTime dateEntree, LocalDateTime derniereActivite) {
-        return new ParticipantEntrant(idParticipant, idSession, pseudonyme, empreinteJeton, scoreTotal, identiteVerifiee,
+        return new ParticipantEntrant(idParticipant, idSession, pseudonyme, empreinteJeton, scoreTotal, identite,
                 dateEntree, derniereActivite);
     }
 
     /** Le même participant, avec l'identifiant attribué à l'enregistrement. */
     public ParticipantEntrant avecIdentifiant(Long id) {
-        return new ParticipantEntrant(id, idSession, pseudonyme, empreinteJeton, scoreTotal, identiteVerifiee, dateEntree,
+        return new ParticipantEntrant(id, idSession, pseudonyme, empreinteJeton, scoreTotal, identite, dateEntree,
                 derniereActivite);
     }
 
@@ -88,8 +105,13 @@ public final class ParticipantEntrant {
         return scoreTotal;
     }
 
+    /** Identité du participant, ou {@code null} dans un quiz non noté. */
+    public IdentiteParticipant identite() {
+        return identite;
+    }
+
     public boolean identiteVerifiee() {
-        return identiteVerifiee;
+        return identite != null && identite.verifiee();
     }
 
     public LocalDateTime dateEntree() {

@@ -15,4 +15,10 @@ public interface SessionQuizRepository {
 
     /** Même lecture, par identifiant de séance. */
     Optional<SessionQuiz> trouverParId(Long idSession);
+
+    /**
+     * Même lecture, en verrouillant la séance jusqu'à la fin de la transaction : les entrées d'un quiz noté passent
+     * l'une après l'autre (UC15).
+     */
+    Optional<SessionQuiz> trouverPourEntree(Long idSession);
 }

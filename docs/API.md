@@ -50,7 +50,7 @@ Contrat entre le back-end Spring Boot et le front React : routes REST et canal t
 | `413 Payload Too Large` | Fichier de plus de 50 Mo, ou image de plus de 2 Mo (`IMAGE_TROP_VOLUMINEUSE`) |
 | `415 Unsupported Media Type` | Fichier qui n'est pas un PDF ou une image acceptée |
 | `422 Unprocessable Entity` | Données bien formées refusées par une règle métier |
-| `429 Too Many Requests` | Trop de tentatives de connexion (`TENTATIVES_DEPASSEES`) |
+| `429 Too Many Requests` | Trop de tentatives de connexion : enseignant (`TENTATIVES_DEPASSEES`) ou étudiant d'un quiz noté (`TROP_DE_TENTATIVES`) |
 | `500 Internal Server Error` | Erreur imprévue ou contrainte de base violée : message générique et code `ERREUR_SERVEUR`, détail seulement dans les logs ; rien n'est enregistré |
 
 ### Format des erreurs
@@ -749,7 +749,7 @@ lancement d'une séance : un déroulé ne change jamais pendant qu'une séance d
 | `POST` | `/api/sessions/{idSession}/questions/suivante` | Ens. | M | **Fait (UC7).** Ouvre la question suivante (la première après le lancement) ; après la dernière, termine la séance |
 | `POST` | `/api/sessions/{idSession}/questions/courante/cloture` | Ens. | M | **Fait (UC7).** Clôt la question en cours avant la fin du temps |
 | `POST` | `/api/sessions/{idSession}/cloture` | Ens. | M | **Fait (UC7).** Termine la séance ; le lien et le QR code ne valent plus rien |
-| `POST` | `/api/sessions/{idSession}/identites-non-verifiees` | Ens. | S | Autorise l'entrée « identité non vérifiée » si le LDAP ne répond pas `{autorise}` *(prévue, UC15)* |
+| `POST` | `/api/sessions/{idSession}/identites-non-verifiees` | Ens. | S | **Fait (UC15).** Autorise l'entrée « identité non vérifiée » quand l'annuaire ne répond pas, ou retire l'autorisation : `{autorise}` (booléen obligatoire) → `200`, état de la séance |
 
 #### Lancer et dérouler une séance (UC7)
 
@@ -778,7 +778,7 @@ l'enseignant propriétaire. Les `POST` du déroulement n'ont pas de corps et ren
 ```json
 {
   "idSession": 7, "idQuiz": 3, "titre": "Quiz du chapitre 3", "statut": "EN_COURS", "modeNote": false,
-  "nbQuestions": 3, "position": 1, "codeAcces": "…", "lienAcces": "…", "qrCode": "…",
+  "identiteNonVerifieeAutorisee": false, "nbQuestions": 3, "position": 1, "codeAcces": "…", "lienAcces": "…", "qrCode": "…",
   "dateLancement": "2026-11-25T14:00:00+01:00", "connectes": 24, "questionOuverte": true,
   "question": { "idQuestion": 12, "position": 1, "type": "QCM", "enonce": "…", "dureeSec": 20,
     "echeance": "2026-11-25T14:01:20+01:00", "choixMultiple": false,
@@ -793,6 +793,7 @@ l'enseignant propriétaire. Les `POST` du déroulement n'ont pas de corps et ren
 - `prochainPassage` (UC14) : en passage automatique, après la clôture, date d'ouverture de la question suivante, pour
   le décompte de E5. Absent en manuel, pendant une question, et après un redémarrage du serveur (les tâches sont en
   mémoire) : l'enseignant continue alors avec « Suivant ».
+- `identiteNonVerifieeAutorisee` (UC15) : toujours présent, toujours faux dans un quiz non noté.
 - Séance terminée : `statut = CLOTUREE`, `dateCloture`, plus de `lienAcces` ni de `qrCode`.
 
 | Cas (UC7) | Statut | `code` | `error` |
@@ -809,6 +810,7 @@ l'enseignant propriétaire. Les `POST` du déroulement n'ont pas de corps et ren
 | Séance terminée | `409` | `SEANCE_TERMINEE` | Cette séance est terminée. |
 | « Suivant » pendant une question ouverte | `409` | `QUESTION_DEJA_OUVERTE` | Une question est déjà ouverte. Clôturez-la avant de passer à la suivante. |
 | Clôture sans question ouverte | `409` | `AUCUNE_QUESTION_OUVERTE` | Aucune question n'est ouverte. |
+| Autorisation des entrées non vérifiées sur un quiz non noté (UC15) | `409` | `QUIZ_NON_NOTE` | Ce quiz n'est pas noté : aucune connexion n'est demandée. |
 
 **Temps réel du déroulement.** Les envois partent une fois le changement enregistré.
 
@@ -833,13 +835,46 @@ dernier écran ; sans délai réglé, 5 s après le dernier écran).
 |---|---|---|---|---|
 | `GET` | `/api/public/sessions/{codeAcces}` | Public | M | **Fait (§2).** Titre du cours et du quiz, mode noté, état ; `404` code inconnu ; `409` séance close |
 | `POST` | `/api/public/sessions/{codeAcces}/participants` | Public | M | **Fait (§2).** Rejoindre sans compte `{pseudonyme}` → `201` `{idParticipant, jeton, pseudonyme}` ; `409` séance close, quiz noté ou pseudonyme pris (avec `suggestion`) ; `400` / `422` pseudonyme invalide |
-| `POST` | `/api/public/sessions/{codeAcces}/participants/ldap` | Public | S | Rejoindre un quiz noté `{identifiant, motDePasse, pseudonyme?}` → `201` ; `401` message générique |
+| `POST` | `/api/public/sessions/{codeAcces}/participants/ldap` | Public | S | **Fait (UC15).** Entrer dans un quiz noté avec son compte de l'IUT `{identifiant, motDePasse, pseudonyme?}` → `201` `{idParticipant, jeton, pseudonyme}` (voir « Entrer dans un quiz noté » ci-dessous) |
+| `POST` | `/api/public/sessions/{codeAcces}/participants/non-verifie` | Public | S | **Fait (UC15).** Formulaire de secours quand l'annuaire ne répond pas `{identifiant, nom, prenom?, pseudonyme?}` → même `201` |
 | `POST` | `/api/public/sessions/{codeAcces}/reconnexion` | Étu. | M | Reprendre après une coupure → état courant + score |
 | `GET` | `/api/public/sessions/{codeAcces}/etat` | Étu. | M | **Fait (UC9).** Question ouverte **sans réponses attendues**, déjà répondu, score (voir ci-dessous) ; `401` `JETON_INVALIDE` |
 | `GET` | `/api/public/sessions/{codeAcces}/questions/{idQuestion}/image` | Public | M | **Fait (ticket 146).** Image de la question ouverte, pour les téléphones et l'écran projeté (voir ci-dessous) ; `404` `IMAGE_INTROUVABLE` |
 | `GET` | `…/questions/{idQuestion}/propositions/{idProposition}/image`, `…/elements-gauche/{id}/image`, `…/elements-droite/{id}/image` | Public | M | **Fait (tickets 145 et 146).** Images des réponses de la question ouverte, mêmes règles (voir ci-dessous) |
 | `POST` | `/api/public/sessions/{codeAcces}/reponses` | Étu. | M | **Fait (UC9).** Répondre (voir ci-dessous) → `201` `{idQuestion, horodatageServeur}`, sans points ni justesse ; erreurs ci-dessous |
 | `GET` | `/api/public/sessions/{codeAcces}/classement/moi` | Étu. | M | **Fait (UC12).** Rang de l'étudiant à la dernière question close, pour E9 (voir « Rang de l'étudiant » ci-dessous) |
+
+**Entrer dans un quiz noté (UC15).** Les deux routes répondent comme l'entrée sans compte : `201`, jeton remis une seule
+fois, `Cache-Control: no-store`. Le front affiche le pseudonyme de la réponse, pas celui qui a été saisi.
+
+- `identifiant` : 1 à 64 lettres sans accent, chiffres, `.`, `-`, `_` ; espaces autour et majuscules sans importance
+  *(format à confirmer avec M. Groff)*. `motDePasse` : 1 à 128 caractères, pris tel quel. `nom` : 1 à 100 caractères ;
+  `prenom` : 100 au plus ; sans caractère de contrôle.
+- `pseudonyme` : mêmes règles que l'UC8. Absent ou vide, le serveur donne « Joueur1 », « Joueur2 »… Le nom et
+  l'identifiant ne sont jamais renvoyés ni montrés à la salle.
+- **Reprise** : le même compte retrouve son participant, son pseudonyme (celui envoyé est ignoré), ses réponses et ses
+  points, avec un nouveau jeton. L'ancien appareil reçoit `401` `JETON_INVALIDE` à sa requête suivante.
+- **Secours** : accepté seulement si l'enseignant l'a autorisé et si l'annuaire ne répond toujours pas. Le participant est
+  signalé (`identite_verifiee` faux) et le reste même s'il se connecte ensuite avec son mot de passe.
+- **Tentatives** : 5 échecs de suite bloquent l'identifiant dans la séance pendant 1 minute après le dernier *(à valider)*.
+  Un annuaire qui ne répond pas ne compte pas comme un échec.
+
+| Cas (UC15) | Statut | `code` | `error` |
+|---|---|---|---|
+| Corps illisible, champ obligatoire absent, champ trop long ou pseudonyme mal formé | `400` | `REQUETE_INVALIDE` | Certaines valeurs sont invalides. (détail dans `champs`) |
+| Identifiant inconnu, mot de passe faux ou compte sans rôle étudiant, sans distinction | `401` | `IDENTIFIANTS_REFUSES` | Connexion refusée : vérifie ton identifiant et ton mot de passe étudiant. |
+| Code d'accès inconnu | `404` | — | Ce quiz n'existe pas : vérifie le lien ou scanne à nouveau le QR code. |
+| Séance close, avant ou pendant la connexion | `409` | — | Ce quiz est terminé. |
+| Quiz non noté | `409` | `QUIZ_NON_NOTE` | Ce quiz n'est pas noté : entre avec un pseudonyme. |
+| Annuaire injoignable, entrée non vérifiée non autorisée | `409` | `ANNUAIRE_INDISPONIBLE` | L'annuaire de l'IUT ne répond pas. Préviens ton enseignant. |
+| Annuaire injoignable, entrée non vérifiée autorisée : afficher le formulaire de secours | `409` | `ENTREE_NON_VERIFIEE` | L'annuaire de l'IUT ne répond pas. Entre avec ton nom et ton identifiant. |
+| Secours non autorisé, ou annuaire de nouveau disponible : revenir à la connexion | `409` | — | Ce quiz est noté : connecte-toi avec ton compte IUT. |
+| Secours avec un identifiant déjà présent dans la séance | `409` | `DEJA_PRESENT` | Cet identifiant participe déjà au quiz. Préviens ton enseignant. |
+| Pseudonyme déjà pris | `409` | — | Ce pseudonyme est déjà pris. Essaie celui qui t'est proposé. (champ `suggestion`) |
+| Identifiant mal formé | `422` | `IDENTITE_INVALIDE` | Vérifie ton identifiant. |
+| Nom ou prénom refusé (caractère de contrôle) | `422` | `IDENTITE_INVALIDE` | Vérifie ton nom et ton prénom. |
+| Pseudonyme refusé après nettoyage | `422` | — | Message de l'UC8 |
+| Identifiant bloqué après 5 échecs, même avec le bon mot de passe | `429` | `TROP_DE_TENTATIVES` | Trop d'essais : attends une minute avant de réessayer. |
 
 Les deux routes de l'UC9 lisent le participant dans l'en-tête `X-Jeton-Participant` et répondent avec
 `Cache-Control: no-store`.

@@ -13,6 +13,8 @@ import fr.iutmontreuil.quizzard.features.seance.infrastructure.format.Repartitio
  * question avant la première, temps restant d'une question close, correction d'une question ouverte, prochain
  * passage en passage manuel.
  *
+ * @param identiteNonVerifieeAutorisee vrai si l'enseignant laisse entrer sans mot de passe quand l'annuaire ne répond
+ *                                     pas (UC15) ; toujours faux dans un quiz non noté
  * @param prochainPassage ouverture prévue de la question suivante en passage automatique (UC14), pour le décompte de
  *                        E5 ; absent en manuel, pendant une question ou après un redémarrage du serveur
  */
@@ -23,6 +25,7 @@ record DeroulementResponse(
         String titre,
         String statut,
         boolean modeNote,
+        boolean identiteNonVerifieeAutorisee,
         int nbQuestions,
         int position,
         String codeAcces,

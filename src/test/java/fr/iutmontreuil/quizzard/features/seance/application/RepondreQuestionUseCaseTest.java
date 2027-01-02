@@ -128,7 +128,7 @@ class RepondreQuestionUseCaseTest {
     @Test
     void une_seance_close_refuse_la_reponse_avec_question_close() {
         sessions.parCode.put(CODE, new SessionQuiz(ID_SESSION, CODE, EtatSession.CLOTUREE, false, 1, ID_QUESTION,
-                MAINTENANT.plusSeconds(15)));
+                MAINTENANT.plusSeconds(15), false));
         assertThatThrownBy(() -> useCase.executer(qcm(JETON, ID_QUESTION, 41L)))
                 .isInstanceOf(QuestionCloseException.class);
     }
@@ -142,7 +142,7 @@ class RepondreQuestionUseCaseTest {
     @Test
     void une_reponse_apres_l_echeance_est_refusee_et_tracee_sans_donnee_personnelle() {
         sessions.parCode.put(CODE, new SessionQuiz(ID_SESSION, CODE, EtatSession.EN_COURS, false, 1, ID_QUESTION,
-                MAINTENANT.minusSeconds(1)));
+                MAINTENANT.minusSeconds(1), false));
         assertThatThrownBy(() -> useCase.executer(qcm(JETON, ID_QUESTION, 41L)))
                 .isInstanceOf(HorsDelaiException.class);
         assertThat(journal.refus).containsExactly("reponse_hors_delai");
@@ -152,7 +152,7 @@ class RepondreQuestionUseCaseTest {
     @Test
     void une_reponse_a_la_question_deja_close_par_la_minuterie_est_hors_delai_et_tracee() {
         sessions.parCode.put(CODE, new SessionQuiz(ID_SESSION, CODE, EtatSession.EN_COURS, false, 1, ID_QUESTION,
-                null));
+                null, false));
         assertThatThrownBy(() -> useCase.executer(qcm(JETON, ID_QUESTION, 41L)))
                 .isInstanceOf(HorsDelaiException.class);
         assertThat(journal.refus).containsExactly("reponse_hors_delai");

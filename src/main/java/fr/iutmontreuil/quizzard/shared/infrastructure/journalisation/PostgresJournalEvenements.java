@@ -20,7 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Implémentation du port {@link JournalEvenements} : les événements vont dans les logs (logger « metier »,
  * avec le {@code request_id} du MDC) ; les actions sensibles sont aussi écrites dans {@code journal_evenement},
- * avec l'acteur connecté et l'adresse IP de la requête.
+ * avec l'acteur (celui de la session, sauf s'il est donné) et l'adresse IP de la requête.
  */
 @Component
 class PostgresJournalEvenements implements JournalEvenements {
@@ -49,6 +49,11 @@ class PostgresJournalEvenements implements JournalEvenements {
 
     @Override
     public void actionSensible(String nom, Map<String, Object> champs) {
+        actionSensible(nom, acteurConnecte(), champs);
+    }
+
+    @Override
+    public void actionSensible(String nom, String acteur, Map<String, Object> champs) {
         if (nom == null || nom.isBlank() || nom.length() > TAILLE_MAX_NOM) {
             throw new IllegalArgumentException("Nom d'action sensible vide ou de plus de 30 caractères : " + nom);
         }
@@ -59,7 +64,7 @@ class PostgresJournalEvenements implements JournalEvenements {
                 VALUES (:dateHeure, :acteur, :typeAction, :cible, :adresseIp, :details)
                 """)
                 .param("dateHeure", LocalDateTime.now())
-                .param("acteur", acteurConnecte())
+                .param("acteur", acteur == null ? null : tronquer(acteur, 64))
                 .param("typeAction", nom)
                 .param("cible", cible == null ? null : tronquer(cible.toString(), TAILLE_MAX_CIBLE))
                 .param("adresseIp", adresseIp())
@@ -78,7 +83,7 @@ class PostgresJournalEvenements implements JournalEvenements {
         if (connecte == null || connecte instanceof AnonymousAuthenticationToken || !connecte.isAuthenticated()) {
             return null;
         }
-        return tronquer(connecte.getName(), 64);
+        return connecte.getName();
     }
 
     /**

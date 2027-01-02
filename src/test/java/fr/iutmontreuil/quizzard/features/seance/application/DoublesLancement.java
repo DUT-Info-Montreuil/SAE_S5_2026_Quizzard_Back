@@ -22,6 +22,7 @@ import fr.iutmontreuil.quizzard.features.seance.application.dto.QuestionProjetee
 import fr.iutmontreuil.quizzard.features.seance.application.dto.RepartitionReponses;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.ResultatPersonnel;
 import fr.iutmontreuil.quizzard.features.seance.application.dto.SeanceOuverte;
+import fr.iutmontreuil.quizzard.features.seance.application.dto.CompteAnnuaire;
 import fr.iutmontreuil.quizzard.features.seance.application.port.AnnuaireLdap;
 import fr.iutmontreuil.quizzard.features.seance.application.port.DiffuseurSeance;
 import fr.iutmontreuil.quizzard.features.seance.application.port.GenerateurQrCode;
@@ -32,6 +33,7 @@ import fr.iutmontreuil.quizzard.features.seance.application.port.QuizDeSeanceRep
 import fr.iutmontreuil.quizzard.features.seance.application.port.SeanceAnimeeRepository;
 import fr.iutmontreuil.quizzard.features.seance.application.port.SuiviSeanceRepository;
 import fr.iutmontreuil.quizzard.features.seance.domain.EcranIntermediaire;
+import fr.iutmontreuil.quizzard.features.seance.domain.IdentifiantIut;
 import fr.iutmontreuil.quizzard.features.seance.domain.JetonSession;
 import fr.iutmontreuil.quizzard.features.seance.domain.Quiz;
 import fr.iutmontreuil.quizzard.features.seance.domain.ScoreParticipant;
@@ -106,6 +108,10 @@ class DoublesLancement {
 
     CloturerSeanceUseCase cloturer() {
         return new CloturerSeanceUseCase(acces(), finDeSeance(), vue());
+    }
+
+    AutoriserNonVerifiesUseCase autoriserNonVerifies() {
+        return new AutoriserNonVerifiesUseCase(acces(), seances, vue(), journal);
     }
 
     ConsulterSeanceUseCase consulter() {
@@ -261,6 +267,11 @@ class DoublesLancement {
         public boolean estDisponible() {
             appels.add("annuaire");
             return disponible;
+        }
+
+        @Override
+        public Optional<CompteAnnuaire> authentifier(IdentifiantIut identifiant, String motDePasse) {
+            throw new UnsupportedOperationException("L'UC7 n'authentifie personne.");
         }
     }
 

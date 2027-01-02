@@ -75,10 +75,10 @@ Le code est organisé **par fonctionnalité métier** (« feature »), et chaque
 src/main/java/fr/iutmontreuil/quizzard/
 ├── SaeS52026QuizzardBackApplication.java
 ├── features/
-│   ├── compte/          UC1, UC15 : connexion enseignant, connexion LDAP des étudiants (quiz noté)
+│   ├── compte/          UC1 : connexion des enseignants et des administrateurs
 │   ├── cours/           UC2, UC3, UC6, UC11 : import PDF, versions, pages insérées, réapplication des quiz
 │   ├── quiz/            UC4, UC5, UC13, UC14 : quiz, questions, barème, déroulé, motifs, images
-│   ├── seance/          UC7, UC8, UC9, UC12 : sessions en direct, participants, réponses, temps réel
+│   ├── seance/          UC7, UC8, UC9, UC12, UC15 : sessions en direct, participants, réponses, temps réel
 │   ├── classement/      UC10, UC11, UC12 : classements simples ou cumulés
 │   ├── resultat/        UC16, UC17, UC18 : résultats, correction des réponses libres, export CSV
 │   └── administration/  UC19 : espace de stockage, fichiers orphelins ; à venir : UC20, RGPD, purge planifiée
@@ -217,7 +217,7 @@ Principes :
 | Étudiants | Sans compte : jeton de participant propre à la session, invalidé à la clôture. Quiz noté : authentification LDAP, rôle étudiant exigé. Les routes `/api/public/**` sont ouvertes et exemptées de CSRF (ni cookie ni session) ; la poignée de main `/ws` est publique, et le contrôle se fait à la connexion STOMP puis à chaque abonnement. |
 | Contrôle d'accès | Rôle vérifié pour toutes les routes `/api` non publiques : `/api/admin/**` exige `ADMINISTRATEUR`, `/api/auth/**` tout compte connecté, les autres `ENSEIGNANT` ; un rôle non autorisé reçoit `403` (chaîne Spring Security, puis rôle relu en base par `EnseignantConnecte`, ce qui couvre aussi `SECURITE_OUVERTE`). Chaque cours, quiz, classement et séance n'est accessible qu'à son enseignant propriétaire (vérifié dans le cas d'usage, pas seulement dans le contrôleur). |
 | CORS | Seule l'origine `FRONT_URL` est autorisée, cookies compris. |
-| Abus | Connexion : 5 échecs de suite bloquent l'identifiant 15 min *(à valider)*, compteurs en mémoire du serveur. Nombre de connexions par appareil : à faire. |
+| Abus | Connexion : 5 échecs de suite bloquent l'identifiant 15 min *(à valider)*, compteurs en mémoire du serveur. Étudiant d'un quiz noté : 5 échecs bloquent l'identifiant 1 min dans la séance *(à valider)*, jamais l'adresse IP (partagée par une salle). Nombre de connexions par appareil : à faire. |
 | Fichiers | Type et taille contrôlés, stockage hors de l'espace public, PDF servi seulement par une route protégée. |
 | Motifs (regex) | Exécution avec limite de temps et de longueur, moteur à temps linéaire de préférence (voir [DESIGN.md](DESIGN.md)). |
 | Journal | Connexions et actions sensibles (import, suppression, lancement, correction, export) dans `journal_evenement`, conservées 6 mois. Aucune donnée personnelle dans les logs applicatifs. |
@@ -237,7 +237,11 @@ connexion, et aux essais sans session. Il sera supprimé avec ce profil.
 | `FRONT_URL` | `http://localhost:5173` | Origine autorisée par CORS |
 | `SECURITE_OUVERTE` | `false` | Développement uniquement |
 | `COMPTES_PROVISOIRES` | vide | Comptes de connexion en attendant LDAP (UC1) : `identifiant\|ROLE\|prénom\|nom\|mot de passe`, séparés par `;`. Alignés sur la table `enseignant` à chaque démarrage : un compte retiré ne peut plus se connecter, ses cours restent. Vide : personne ne peut se connecter. Une valeur mal écrite empêche le démarrage |
-| `LDAP_URL` | vide | Annuaire de l'IUT en `ldaps://`, lu au lancement d'un quiz noté (UC7). Vide : annuaire indisponible |
+| `LDAP_URL` | vide | Annuaire de l'IUT en `ldaps://` : lancement d'un quiz noté (UC7) et connexion des étudiants (UC15). Une adresse non chiffrée est refusée. Son certificat doit être reconnu par le Java du conteneur |
+| `LDAP_COMPTE_DN`, `LDAP_COMPTE_MOT_DE_PASSE` | vide | Compte de lecture qui cherche la fiche de l'étudiant ; jamais commité |
+| `LDAP_BASE` | vide | Branche où chercher les comptes. Si l'une de ces quatre valeurs est vide, l'annuaire est considéré comme indisponible |
+| `LDAP_ATTRIBUT_IDENTIFIANT`, `LDAP_ATTRIBUT_NOM`, `LDAP_ATTRIBUT_PRENOM` | `uid`, `sn`, `givenName` | Attributs lus dans la fiche *(à confirmer avec M. Groff)* |
+| `LDAP_ATTRIBUT_ROLE`, `LDAP_VALEUR_ETUDIANT` | `eduPersonAffiliation`, `student` | Attribut et valeur qui marquent un étudiant *(à confirmer avec M. Groff)* ; pour un groupe : `memberOf` et le nom complet du groupe |
 
 - En développement, `spring-boot-docker-compose` démarre PostgreSQL au lancement de l'application.
 - En test, **Testcontainers** démarre un PostgreSQL 18 (`TestcontainersConfiguration`) : Docker est nécessaire.

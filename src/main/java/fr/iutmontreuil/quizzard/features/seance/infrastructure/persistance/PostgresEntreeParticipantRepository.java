@@ -1,6 +1,8 @@
 package fr.iutmontreuil.quizzard.features.seance.infrastructure.persistance;
 
 import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.util.Optional;
 import java.util.Set;
 
 import org.hibernate.exception.ConstraintViolationException;
@@ -8,6 +10,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 
 import fr.iutmontreuil.quizzard.features.seance.application.port.EntreeParticipantRepository;
+import fr.iutmontreuil.quizzard.features.seance.domain.IdentifiantIut;
+import fr.iutmontreuil.quizzard.features.seance.domain.IdentiteParticipant;
 import fr.iutmontreuil.quizzard.features.seance.domain.ParticipantEntrant;
 import fr.iutmontreuil.quizzard.features.seance.domain.Pseudonyme;
 import fr.iutmontreuil.quizzard.features.seance.domain.PseudonymeDejaPrisException;
@@ -55,6 +59,20 @@ class PostgresEntreeParticipantRepository implements EntreeParticipantRepository
     }
 
     @Override
+    public Optional<ParticipantEntrant> trouverParIdentifiant(Long idSession, IdentifiantIut identifiant) {
+        return jpa.findByIdSessionAndIdentifiantLdap(idSession, identifiant.valeur())
+                .map(p -> ParticipantEntrant.reconstituer(p.idParticipant, p.idSession, new Pseudonyme(p.pseudonyme),
+                        p.jetonReconnexion, p.scoreTotal,
+                        new IdentiteParticipant(identifiant, p.nom, p.prenom, p.identiteVerifiee), p.dateEntree,
+                        p.derniereActivite));
+    }
+
+    @Override
+    public void remplacerJeton(Long idParticipant, String empreinteJeton, LocalDateTime maintenant) {
+        jpa.remplacerJeton(idParticipant, empreinteJeton, maintenant);
+    }
+
+    @Override
     public int compter(Long idSession) {
         return Math.toIntExact(jpa.countByIdSession(idSession));
     }
@@ -66,6 +84,12 @@ class PostgresEntreeParticipantRepository implements EntreeParticipantRepository
         entite.pseudonyme = participant.pseudonyme().valeur();
         entite.jetonReconnexion = participant.empreinteJeton();
         entite.scoreTotal = participant.scoreTotal();
+        IdentiteParticipant identite = participant.identite();
+        if (identite != null) {
+            entite.identifiantLdap = identite.identifiant().valeur();
+            entite.nom = identite.nom();
+            entite.prenom = identite.prenom();
+        }
         entite.identiteVerifiee = participant.identiteVerifiee();
         entite.dateEntree = participant.dateEntree();
         entite.derniereActivite = participant.derniereActivite();
