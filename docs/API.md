@@ -506,7 +506,7 @@ cas que le `PUT`.
 | Image inexistante, d'un autre enseignant ou dont le fichier a été supprimé | `404` | `IMAGE_INTROUVABLE` | Image introuvable : ajoutez-la à nouveau. |
 | Une séance du quiz est lancée et pas terminée | `409` | `QUIZ_EN_SEANCE` | Ce quiz est en cours de séance : réessayez après sa clôture. |
 | Image (de la question, d'une proposition ou d'un élément à relier) qui illustre déjà une autre question ou une réponse d'une autre question | `409` | `IMAGE_DEJA_RATTACHEE` | Cette image illustre déjà une autre question. |
-| Énoncé, libellé ou élément trop long ou vide, trop d'éléments, doublon, liste d'un autre type (`champs` désigne la valeur : `propositions[3].libelle`, `paires`…) | `422` | `CONTENU_INVALIDE` | Message propre à la règle, par exemple « 10 propositions au plus. » |
+| Énoncé, libellé ou élément trop long ou vide, trop d'éléments, doublon, liste d'un autre type (`champs` désigne la valeur : `propositions[3].libelle`, `propositions[10]` pour une onzième proposition, `paires` pour une liste d'un autre type…) | `422` | `CONTENU_INVALIDE` | Message propre à la règle, par exemple « 10 propositions au plus. » |
 | Expression régulière qui ne compile pas (`champs['motifs[0].motif']`) | `422` | `MOTIF_INVALIDE` | Ce motif n'est pas une expression régulière valide. |
 | Base ou disque en panne (contenu inchangé) | `500` | `ERREUR_SERVEUR` | Message générique ; le front affiche « L'enregistrement a échoué, réessayez. » |
 

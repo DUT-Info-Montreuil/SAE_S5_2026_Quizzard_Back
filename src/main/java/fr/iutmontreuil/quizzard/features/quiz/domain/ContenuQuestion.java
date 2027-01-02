@@ -251,7 +251,7 @@ public sealed interface ContenuQuestion permits ContenuQuestion.ContenuQcm, Cont
 
     private static List<PropositionSaisie> propositions(List<PropositionSaisie> saisies) {
         if (saisies.size() > PROPOSITIONS_MAX) {
-            throw new ContenuInvalideException("propositions", "10 propositions au plus.");
+            throw new ContenuInvalideException("propositions[" + PROPOSITIONS_MAX + "]", "10 propositions au plus.");
         }
         List<PropositionSaisie> resultat = new ArrayList<>();
         Set<String> vus = new HashSet<>();
@@ -281,7 +281,7 @@ public sealed interface ContenuQuestion permits ContenuQuestion.ContenuQcm, Cont
      */
     private static List<PaireSaisie> paires(List<PaireSaisie> saisies) {
         if (saisies.size() > PAIRES_MAX) {
-            throw new ContenuInvalideException("paires", "10 paires au plus.");
+            throw new ContenuInvalideException("paires[" + PAIRES_MAX + "]", "10 paires au plus.");
         }
         List<PaireSaisie> resultat = new ArrayList<>();
         Set<String> gauches = new HashSet<>();
@@ -330,7 +330,7 @@ public sealed interface ContenuQuestion permits ContenuQuestion.ContenuQcm, Cont
 
     private static List<MotifSaisi> motifs(List<MotifSaisi> saisis, VerificateurMotif verificateur) {
         if (saisis.size() > MOTIFS_MAX) {
-            throw new ContenuInvalideException("motifs", "20 motifs au plus.");
+            throw new ContenuInvalideException("motifs[" + MOTIFS_MAX + "]", "20 motifs au plus.");
         }
         List<MotifSaisi> resultat = new ArrayList<>();
         Set<MotifSaisi> vus = new HashSet<>();

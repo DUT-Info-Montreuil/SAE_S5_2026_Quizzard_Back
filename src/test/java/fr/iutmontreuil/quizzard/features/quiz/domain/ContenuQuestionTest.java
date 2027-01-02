@@ -152,7 +152,7 @@ class ContenuQuestionTest {
     void les_propositions_sont_bornees_et_sans_doublon() {
         List<PropositionSaisie> onze = IntStream.range(0, 11)
                 .mapToObj(i -> new PropositionSaisie("P" + i, i == 0)).toList();
-        refuse(() -> qcm("Q", onze), "propositions");
+        refuse(() -> qcm("Q", onze), "propositions[10]");
         refuse(() -> qcm("Q", List.of(new PropositionSaisie("A", true), new PropositionSaisie("  ", false))),
                 "propositions[1].libelle");
         refuse(() -> qcm("Q", List.of(new PropositionSaisie("x".repeat(501), true))), "propositions[0].libelle");
@@ -163,7 +163,7 @@ class ContenuQuestionTest {
     @Test
     void les_paires_sont_bornees_et_sans_element_en_double() {
         refuse(() -> relier(IntStream.range(0, 11).mapToObj(i -> new PaireSaisie("G" + i, "D" + i)).toList()),
-                "paires");
+                "paires[10]");
         refuse(() -> relier(List.of(new PaireSaisie("A", "x".repeat(301)))), "paires[0].elementDroit");
         refuse(() -> relier(List.of(new PaireSaisie("A", "1"), new PaireSaisie("A", "2"))), "paires[1].elementGauche");
         refuse(() -> relier(List.of(new PaireSaisie("A", "1"), new PaireSaisie("B", "1"))), "paires[1].elementDroit");
@@ -172,7 +172,7 @@ class ContenuQuestionTest {
     @Test
     void les_motifs_sont_bornes_et_une_regex_doit_compiler() {
         refuse(() -> libre(IntStream.range(0, 21).mapToObj(i -> new MotifSaisi("m" + i, ModeMotif.SIMPLE))
-                .toList()), "motifs");
+                .toList()), "motifs[20]");
         refuse(() -> libre(List.of(new MotifSaisi("", ModeMotif.SIMPLE))), "motifs[0].motif");
         refuse(() -> libre(List.of(new MotifSaisi("x".repeat(501), ModeMotif.REGEX))), "motifs[0].motif");
         refuse(() -> libre(List.of(new MotifSaisi("a", ModeMotif.SIMPLE), new MotifSaisi("a", ModeMotif.SIMPLE))),
