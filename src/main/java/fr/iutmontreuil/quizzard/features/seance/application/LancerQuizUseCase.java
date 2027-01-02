@@ -27,6 +27,7 @@ import fr.iutmontreuil.quizzard.features.seance.domain.QuizIncompletException;
 import fr.iutmontreuil.quizzard.features.seance.domain.QuizIntrouvableException;
 import fr.iutmontreuil.quizzard.features.seance.domain.SeanceAnimee;
 import fr.iutmontreuil.quizzard.features.seance.domain.SessionDejaOuverteException;
+import fr.iutmontreuil.quizzard.features.seance.domain.VersionAValiderException;
 import fr.iutmontreuil.quizzard.shared.application.port.JournalEvenements;
 
 /**
@@ -68,6 +69,7 @@ public class LancerQuizUseCase {
     /**
      * @throws QuizIntrouvableException                                                  quiz inconnu ou archivé (404)
      * @throws fr.iutmontreuil.quizzard.features.seance.domain.AccesQuizRefuseException quiz d'un autre enseignant (403)
+     * @throws VersionAValiderException                                                  positions à valider, UC6 (409)
      * @throws QuizIncompletException                                                    quiz non prêt (422)
      * @throws SessionDejaOuverteException                                               une séance est ouverte (409)
      * @throws AnnuaireIndisponibleException                                             quiz noté sans annuaire (409)
@@ -79,6 +81,7 @@ public class LancerQuizUseCase {
         quizzes.verrouiller(dto.idQuiz());
         Quiz quiz = quizzes.trouverParId(dto.idQuiz()).orElseThrow(QuizIntrouvableException::new);
         quiz.verifierPropriete(dto.idEnseignant());
+        verifierPositionsValidees(quiz);
         verifierPret(quiz);
         verifierAucuneSeanceOuverte(dto.idEnseignant(), quiz);
         boolean identiteNonVerifiee = verifierAnnuaire(quiz, dto.autoriserIdentiteNonVerifiee());
@@ -101,6 +104,14 @@ public class LancerQuizUseCase {
         champs.put("nbQuestions", quiz.nbQuestions());
         journal.actionSensible("quiz_lance", champs);
         return new SessionLancee(seance, quiz.titre(), quiz.nbQuestions(), lien, qrCode);
+    }
+
+    private void verifierPositionsValidees(Quiz quiz) {
+        if (quizzes.aDesPositionsAValider(quiz.idVersion())) {
+            journal.regleRefusee("lancement_refuse_version_a_valider",
+                    Map.of("idQuiz", quiz.idQuiz(), "idVersion", quiz.idVersion()));
+            throw new VersionAValiderException();
+        }
     }
 
     private void verifierPret(Quiz quiz) {

@@ -23,4 +23,27 @@ public record Cours(Long idCours, Long idEnseignant, boolean archive, VersionCou
         }
         return derniereVersion;
     }
+
+    /**
+     * Vérifie que le cours accepte ce PDF comme nouvelle version (UC6). Un second envoi du même PDF est signalé comme
+     * identique, même si la version a changé entre-temps.
+     *
+     * @param idVersionLue dernière version au moment où les textes ont été lus, avant le verrou
+     * @param derniere     dernière version, relue après le verrou
+     * @param empreinte    SHA-256 du nouveau fichier
+     * @throws CoursArchiveException     si le cours est archivé
+     * @throws VersionIdentiqueException si le PDF est déjà la dernière version
+     * @throws VersionPerimeeException   si une autre version a été importée entre-temps
+     */
+    public void verifierNouvelleVersion(Long idVersionLue, VersionImportee derniere, String empreinte) {
+        if (archive) {
+            throw new CoursArchiveException();
+        }
+        if (derniere.empreinte().equals(empreinte)) {
+            throw new VersionIdentiqueException();
+        }
+        if (!derniere.idVersion().equals(idVersionLue)) {
+            throw new VersionPerimeeException();
+        }
+    }
 }

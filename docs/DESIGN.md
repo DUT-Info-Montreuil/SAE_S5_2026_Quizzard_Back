@@ -304,15 +304,24 @@ Les questions qui ne sont pas des réponses libres ont le statut `SANS_OBJET`.
 
 Les quiz sont liés au **cours**, pas à une version ; seules les `page_inseree` sont liées à une version.
 
-1. L'enseignant importe une nouvelle version : `version_cours.numero + 1`.
-2. Le back propose, pour chaque page insérée de la version précédente, une position dans la nouvelle :
-   - même `numero_page` si la page existe encore et que le `repere_texte` (texte de la page qui précède) y figure ;
-   - sinon, recherche du repère de texte dans les pages voisines ;
-   - sinon, position conservée mais marquée à vérifier.
-3. Les pages proposées sont créées avec `valide = false` ; l'enseignant voit l'aperçu, ajuste puis valide.
-4. Aucun quiz n'est supprimé ni déplacé sans validation de l'enseignant.
+1. L'enseignant importe une nouvelle version : `version_cours.numero + 1`. Refusé si le PDF est celui de la version
+   actuelle, ou si une séance d'un quiz du cours est préparée ou en cours.
+2. Chaque page insérée de la version précédente est reprise, sauf celles d'une question ou d'un quiz archivé. Le back
+   (`ReapplicationQuiz`) cherche dans le nouveau PDF la page qui la précédait :
+   - repère = les 300 derniers caractères du texte de cette page, relu dans l'ancien PDF (ou `repere_texte`, si
+     l'ancien PDF n'est plus lisible) ;
+   - ressemblance = part des mots distincts du repère présents dans une page du nouveau PDF, sans tenir compte des
+     majuscules ni des nombres (numéro de diapositive) ; la page la plus ressemblante est retenue à partir de 80 % ;
+   - à égalité, la page de même numéro l'emporte, sinon la plus proche, à vérifier ;
+   - repère de moins de 5 mots distincts, texte illisible ou page non retrouvée : numéro conservé, ramené au nombre
+     de pages du nouveau PDF, à vérifier.
+3. Les pages sont créées avec `valide = false` et un état : `INCHANGEE`, `DEPLACEE` ou `A_VERIFIER`. Une page encore à
+   vérifier lors d'un nouvel import le reste. Celles proposées au même endroit gardent leur ordre.
+4. L'enseignant voit l'aperçu, déplace (ce qui valide la page) ou retire des pages, puis valide le reste d'un coup.
+   Aucun quiz du cours ne se lance avant (`VERSION_A_VALIDER`).
 
-La règle exacte de repérage (taille du repère, tolérance) est à confirmer par un prototype.
+Import et lancement verrouillent les quiz du cours : simultanés, ils passent l'un après l'autre et le second est
+refusé. Les seuils (80 %, 5 mots) sont à confirmer par un prototype sur de vrais cours *(à valider)*.
 
 ## 7. Classements (UC10 à UC12)
 

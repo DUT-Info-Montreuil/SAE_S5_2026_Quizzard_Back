@@ -206,16 +206,16 @@ du cours : un quiz appartient au cours, pas à une version. `dateModification` e
 |---|---|---|---|---|
 | `GET` | `/api/cours` | Ens. | M | **Fait (UC2), détail ci-dessus.** Mes cours (E2) : titre, dernière version, nombre de quiz, dernière modification |
 | `POST` | `/api/cours` | Ens. | M | **Fait (UC2), détail ci-dessus.** Importer un PDF → `201` cours en v1 ; `409` PDF déjà importé ; `413` ; `415` ; `422` |
-| `GET` | `/api/cours/{idCours}` | Ens. | M | **Fait (UC2), détail ci-dessus.** Cours et sa dernière version ; la liste de ses versions viendra avec l'UC6 |
+| `GET` | `/api/cours/{idCours}` | Ens. | M | **Fait (UC2), détail ci-dessus.** Cours et sa dernière version |
 | `PATCH` | `/api/cours/{idCours}` | Ens. | M | Renommer ou archiver `{titre?, archive?}` |
-| `POST` | `/api/cours/{idCours}/versions` | Ens. | M | Nouvelle version du PDF (multipart) → `201` version + pages proposées (`valide = false`) |
+| `POST` | `/api/cours/{idCours}/versions` | Ens. | M | **Fait (UC6).** Nouvelle version du PDF (multipart, voir ci-dessous) → `201` version + pages proposées (`valide = false`) |
 | `GET` | `/api/cours/{idCours}/versions/{idVersion}/fichier` | Ens. (Étu. de la séance plus tard) | M | **Fait (éditeur E3, enseignant seulement).** Le PDF (`application/pdf`), jamais servi en accès direct (voir ci-dessous) |
 | `GET` | `/api/cours/{idCours}/versions/{idVersion}/pages` | Ens. | M | **Fait (UC3, éditeur E3).** Pages insérées de la version, dans l'ordre (voir ci-dessous) |
 | `POST` | `/api/cours/{idCours}/pages-quiz` | Ens. | M | **Fait (UC3).** Insérer une page de quiz (voir ci-dessous) → `201` |
 | `POST` | `/api/cours/{idCours}/versions/{idVersion}/pages` | Ens. | M | **Fait (UC11).** Insérer une page de classement (voir ci-dessous) → `201` |
 | `PATCH` | `/api/pages/{idPage}` | Ens. | M | **Fait (éditeur E3).** Déplacer une page `{numeroPage, ordre}` → `200` pages de la version à jour |
 | `DELETE` | `/api/pages/{idPage}` | Ens. | M | **Fait (règle de l'UC3 : confirmation côté front).** Retirer une page (la question n'est pas supprimée) → `204` |
-| `POST` | `/api/cours/{idCours}/versions/{idVersion}/pages/validation` | Ens. | M | Valider les positions proposées après réapplication (UC6) |
+| `POST` | `/api/cours/{idCours}/versions/{idVersion}/pages/validation` | Ens. | M | **Fait (UC6).** Valider les positions proposées (voir ci-dessous) → `200` pages de la version |
 
 **Insérer une page de quiz (UC3).** Route du dossier de conception. Enseignant connecté et propriétaire du cours,
 lu dans la session (jamais dans la requête) ; un cours d'un autre enseignant répond comme un cours inexistant.
@@ -239,9 +239,11 @@ Réponse `201`, en-tête `Location: /api/cours/{idCours}/pages/{idPage}` :
   "idPage": 12, "idQuiz": 3, "titreQuiz": "Quiz 1", "quizCree": false, "idQuestion": 40,
   "numeroPage": 4, "ordre": 0,
   "pages": [ { "idPage": 9, "numeroPage": 2, "ordre": 0, "type": "QUIZ", "idQuestion": 31, "idQuiz": 3, "titreQuiz": "Quiz 1",
-               "idClassement": null, "nomClassement": null },
+               "idClassement": null, "nomClassement": null,
+               "valide": true, "etatProposition": null, "numeroPagePrecedent": null },
              { "idPage": 12, "numeroPage": 4, "ordre": 0, "type": "QUIZ", "idQuestion": 40, "idQuiz": 3, "titreQuiz": "Quiz 1",
-               "idClassement": null, "nomClassement": null } ]
+               "idClassement": null, "nomClassement": null,
+               "valide": true, "etatProposition": null, "numeroPagePrecedent": null } ]
 }
 ```
 
@@ -276,9 +278,11 @@ Réponse `201`, en-tête `Location: /api/cours/{idCours}/pages/{idPage}` :
 {
   "idPage": 13, "idClassement": 2, "nomClassement": "Classement du semestre", "numeroPage": 6, "ordre": 0,
   "pages": [ { "idPage": 12, "numeroPage": 4, "ordre": 0, "type": "QUIZ", "idQuestion": 40, "idQuiz": 3, "titreQuiz": "Quiz 1",
-               "idClassement": null, "nomClassement": null },
+               "idClassement": null, "nomClassement": null,
+               "valide": true, "etatProposition": null, "numeroPagePrecedent": null },
              { "idPage": 13, "numeroPage": 6, "ordre": 0, "type": "CLASSEMENT", "idQuestion": null, "idQuiz": null,
-               "titreQuiz": null, "idClassement": 2, "nomClassement": "Classement du semestre" } ]
+               "titreQuiz": null, "idClassement": 2, "nomClassement": "Classement du semestre",
+               "valide": true, "etatProposition": null, "numeroPagePrecedent": null } ]
 }
 ```
 
@@ -293,6 +297,41 @@ Réponse `201`, en-tête `Location: /api/cours/{idCours}/pages/{idPage}` :
 | Classement inexistant ou d'un autre enseignant | `404` | `CLASSEMENT_INTROUVABLE` | Classement introuvable. |
 | Erreur de base de données (rien n'est créé) | `500` | `ERREUR_SERVEUR` | Message générique |
 
+**Importer une nouvelle version (UC6).** `POST /api/cours/{idCours}/versions`, `multipart/form-data`, partie
+`fichier` (mêmes contrôles que l'UC2). Enseignant connecté, propriétaire du cours. La version suivante du cours est
+créée ; le titre ne change pas. Chaque page insérée de la version précédente y est reprise à une position
+**proposée** (règle dans DESIGN.md §6), sauf celles d'une question ou d'un quiz archivé. Mêmes questions, mêmes
+classements, rien n'est copié ; les anciennes versions et les séances passées ne changent pas.
+
+Réponse `201`, en-tête `Location: /api/cours/{idCours}` (`pages` vide si le cours n'a aucune page insérée) :
+
+```json
+{ "idCours": 7, "idVersion": 42, "numeroVersion": 3, "nbPages": 19,
+  "pages": [ { "idPage": 310, "numeroPage": 6, "ordre": 0, "type": "QUIZ", "idQuestion": 88, "idQuiz": 12, "titreQuiz": "Quiz 1",
+               "idClassement": null, "nomClassement": null,
+               "valide": false, "etatProposition": "DEPLACEE", "numeroPagePrecedent": 5 },
+             { "idPage": 311, "numeroPage": 12, "ordre": 0, "type": "CLASSEMENT", "idQuestion": null, "idQuiz": null,
+               "titreQuiz": null, "idClassement": 4, "nomClassement": "Semestre 5",
+               "valide": false, "etatProposition": "A_VERIFIER", "numeroPagePrecedent": 12 } ] }
+```
+
+**Valider les positions (UC6).** `POST /api/cours/{idCours}/versions/{idVersion}/pages/validation`, sans corps →
+`200`, pages de la version, toutes validées. Un second appel renvoie la même réponse. Pendant l'aperçu, une page se
+déplace ou se retire avec `PATCH` et `DELETE /api/pages/{idPage}` ; la déplacer la valide. Tant qu'une position de la
+dernière version n'est pas validée, aucun quiz du cours ne se lance (`409` `VERSION_A_VALIDER`, §3.4).
+
+| Cas (UC6) | Statut | `code` | `error` |
+|---|---|---|---|
+| Pas connecté | `401` | — | Vous devez être connecté. |
+| Fichier absent ou identifiant mal formé | `400` | — | La requête est mal formée. |
+| Fichier vide, illisible, trop volumineux ou qui n'est pas un PDF | `422`, `413`, `415` | Comme l'UC2 | Comme l'UC2 |
+| Cours inexistant ou d'un autre enseignant | `404` | `COURS_INTROUVABLE` | Cours introuvable. |
+| Cours archivé | `409` | `COURS_ARCHIVE` | Ce cours est archivé : il n'est plus modifiable. |
+| PDF identique à la version actuelle (import) | `409` | `VERSION_IDENTIQUE` | Ce PDF est déjà la version actuelle du cours. |
+| Autre version importée entre-temps | `409` | `VERSION_PERIMEE` | Une nouvelle version du cours a été importée : rechargez l'éditeur. |
+| Séance préparée ou en cours sur un quiz du cours (import) | `409` | `QUIZ_EN_SEANCE` | Une séance est en cours : réessayez après sa clôture. |
+| Disque ou base en panne (rien n'est créé) | `500` | — | Message générique ; le front affiche « L'import a échoué, réessayez. » |
+
 **PDF d'une version (éditeur E3).** `GET /api/cours/{idCours}/versions/{idVersion}/fichier`, lu par PDF.js pour
 l'aperçu, les miniatures et le repère de texte de l'UC3. Enseignant propriétaire seulement ; l'accès des étudiants
 viendra avec l'affichage du cours en séance.
@@ -306,10 +345,15 @@ viendra avec l'affichage du cours en séance.
   `../` n'est jamais lu.
 
 **Pages d'une version (éditeur E3).** Une page se décrit partout de la même façon (réponse du `POST`, du `GET` et du
-`PATCH`) : `{idPage, numeroPage, ordre, type, idQuestion, idQuiz, titreQuiz, idClassement, nomClassement}`,
-`type` = `QUIZ` ou `CLASSEMENT` (`idQuestion`, `idQuiz` et `titreQuiz` nuls pour une page de classement ;
-`idClassement` et `nomClassement` nuls pour une page de quiz). Lire ou paramétrer la question elle-même relève de
-l'UC4/UC5 (§3.3). Retirer ou déplacer une page de classement suit les mêmes règles qu'une page de quiz.
+`PATCH`) : `{idPage, numeroPage, ordre, type, idQuestion, idQuiz, titreQuiz, idClassement, nomClassement, valide,
+etatProposition, numeroPagePrecedent}`, `type` = `QUIZ` ou `CLASSEMENT` (`idQuestion`, `idQuiz` et `titreQuiz` nuls
+pour une page de classement ; `idClassement` et `nomClassement` nuls pour une page de quiz). Lire ou paramétrer la
+question elle-même relève de l'UC4/UC5 (§3.3). Retirer ou déplacer une page de classement suit les mêmes règles qu'une
+page de quiz.
+
+`valide` = `false` tant que l'enseignant n'a pas validé la position proposée à l'import d'une version (UC6).
+`etatProposition` vaut alors `INCHANGEE`, `DEPLACEE` ou `A_VERIFIER`, et `numeroPagePrecedent` donne le numéro de page
+dans la version précédente ; les deux sont nuls quand la position est validée.
 
 - `GET /api/cours/{idCours}/versions/{idVersion}/pages` → `200` tableau dans l'ordre (page du PDF, puis rang). Toute
   version du cours se lit. `404` `COURS_INTROUVABLE` (cours inexistant ou d'un autre enseignant),
@@ -318,7 +362,8 @@ l'UC4/UC5 (§3.3). Retirer ou déplacer une page de classement suit les mêmes r
   pages restées au même endroit sont renumérotées (rangs 0, 1, 2…). Action sensible journalisée. Le front demande
   une confirmation avant l'appel.
 - `PATCH /api/pages/{idPage}` `{numeroPage, ordre}` → `200` pages de la version à jour. `ordre` est le rang parmi les
-  autres pages déjà à cet endroit (de 0 à leur nombre) ; l'ancien et le nouvel endroit sont renumérotés.
+  autres pages déjà à cet endroit (de 0 à leur nombre) ; l'ancien et le nouvel endroit sont renumérotés. La page
+  déplacée est validée (UC6), pas les autres.
 
 | Cas (retirer, déplacer) | Statut | `code` |
 |---|---|---|
@@ -732,6 +777,7 @@ l'enseignant propriétaire. Les `POST` du déroulement n'ont pas de corps et ren
 | Pas connecté | `401` | — | Vous devez être connecté. |
 | Quiz inexistant ou archivé | `404` | — | Ce quiz n'existe pas ou a été supprimé. |
 | Quiz ou séance d'un autre enseignant, jeton CSRF absent | `403` | — | Action non autorisée. |
+| Position de page à valider dans la dernière version du cours (UC6), contrôlée avant les questions | `409` | `VERSION_A_VALIDER` | Validez d'abord la position des quiz dans la nouvelle version du cours. |
 | Quiz sans page de question, ou question incomplète (au lancement ou à son ouverture) | `422` | `QUIZ_INCOMPLET` | Le quiz contient une question incomplète (page 6). Complétez-la avant de lancer. |
 | Séance déjà ouverte | `409` | `SESSION_DEJA_OUVERTE` | Une session est déjà ouverte pour le cours « … ». La reprendre ou la terminer ? |
 | Quiz noté, annuaire indisponible, sans autorisation | `409` | `ANNUAIRE_INDISPONIBLE` | L'annuaire de l'IUT est indisponible. Autoriser l'entrée en identité non vérifiée ? |

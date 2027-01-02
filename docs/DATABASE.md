@@ -15,7 +15,9 @@ copie figée du barème de chaque question au lancement),
 [`V6__image_paire.sql`](../src/main/resources/db/migration/V6__image_paire.sql) (ticket 145 : images des réponses),
 [`V7__graine_melange.sql`](../src/main/resources/db/migration/V7__graine_melange.sql) (graine secrète du mélange des
 points à relier), [`V8__seance_question_position.sql`](../src/main/resources/db/migration/V8__seance_question_position.sql)
-(QUIZZARD-138 : position de chaque question figée au lancement).
+(QUIZZARD-138 : position de chaque question figée au lancement),
+[`V9__reapplication_quiz.sql`](../src/main/resources/db/migration/V9__reapplication_quiz.sql) (UC6 : état et ancien
+numéro de page d'une position proposée).
 
 ---
 
@@ -114,7 +116,7 @@ erDiagram
 
 | Table | Rôle | Points clés |
 |---|---|---|
-| `page_inseree` | Page de quiz ou de classement intercalée dans une version du cours | Ancrée par `numero_page` (0 = avant la première page) + `repere_texte` + `ordre` (plusieurs pages au même endroit) ; **soit** `id_question` **soit** `id_classement` (`num_nonnulls = 1`) ; une question n'apparaît qu'une fois par version ; `uq_page_inseree_position` est `DEFERRABLE INITIALLY DEFERRED` (V2), pour décaler les rangs (`ordre = ordre + 1`) dans la transaction d'insertion (UC3) ; `valide` = position confirmée par l'enseignant après réapplication (UC6). |
+| `page_inseree` | Page de quiz ou de classement intercalée dans une version du cours | Ancrée par `numero_page` (0 = avant la première page) + `repere_texte` + `ordre` (plusieurs pages au même endroit) ; **soit** `id_question` **soit** `id_classement` (`num_nonnulls = 1`) ; une question n'apparaît qu'une fois par version ; `uq_page_inseree_position` est `DEFERRABLE INITIALLY DEFERRED` (V2), pour décaler les rangs (`ordre = ordre + 1`) dans la transaction d'insertion (UC3) ; `valide` = position confirmée par l'enseignant après réapplication (UC6) ; tant qu'elle ne l'est pas, `etat_proposition` (`INCHANGEE`, `DEPLACEE`, `A_VERIFIER`) et `numero_page_precedent` sont remplis, sinon ils sont `NULL` (V9, `ck_page_inseree_proposition`). |
 
 ### 4.4 Séances et résultats
 

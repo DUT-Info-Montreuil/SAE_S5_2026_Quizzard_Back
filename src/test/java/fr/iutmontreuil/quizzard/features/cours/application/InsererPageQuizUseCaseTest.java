@@ -28,10 +28,12 @@ import fr.iutmontreuil.quizzard.features.cours.domain.CoursArchiveException;
 import fr.iutmontreuil.quizzard.features.cours.domain.CoursIntrouvableException;
 import fr.iutmontreuil.quizzard.features.cours.domain.EmplacementInvalideException;
 import fr.iutmontreuil.quizzard.features.cours.domain.FichierVersion;
+import fr.iutmontreuil.quizzard.features.cours.domain.PageAReappliquer;
 import fr.iutmontreuil.quizzard.features.cours.domain.PageClassement;
 import fr.iutmontreuil.quizzard.features.cours.domain.PageInseree;
 import fr.iutmontreuil.quizzard.features.cours.domain.PageInseree.TypePage;
 import fr.iutmontreuil.quizzard.features.cours.domain.PagePlacee;
+import fr.iutmontreuil.quizzard.features.cours.domain.PageProposee;
 import fr.iutmontreuil.quizzard.features.cours.domain.PageQuiz;
 import fr.iutmontreuil.quizzard.features.cours.domain.Question;
 import fr.iutmontreuil.quizzard.features.cours.domain.Quiz;
@@ -192,6 +194,16 @@ class InsererPageQuizUseCaseTest {
         }
 
         @Override
+        public void verrouillerQuizDuCours(Long idCours) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public boolean aUneSeanceOuverte(Long idCours) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public Quiz enregistrer(Quiz quiz) {
             if (quiz.estNouveau()) {
                 quiz.identifier(prochainId++);
@@ -238,11 +250,26 @@ class InsererPageQuizUseCaseTest {
         public List<PageInseree> listerParVersion(Long idVersion) {
             return lesPages.stream()
                     .map(p -> new PageInseree(p.idPage(), p.numeroPage(), p.ordre(), TypePage.QUIZ, p.idQuestion(),
-                            null, null, null, null))
+                            null, null, null, null, true, null, null))
                     .toList();
         }
 
         // Retrait et déplacement : testés de bout en bout sur PostgreSQL (PagesWebTest), pas par l'insertion.
+
+        @Override
+        public List<PageAReappliquer> listerAReappliquer(Long idVersion) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void enregistrerProposees(Long idVersion, List<PageProposee> pages) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public int validerPositions(Long idVersion) {
+            throw new UnsupportedOperationException();
+        }
 
         @Override
         public Optional<PagePlacee> trouverParId(Long idPage) {
