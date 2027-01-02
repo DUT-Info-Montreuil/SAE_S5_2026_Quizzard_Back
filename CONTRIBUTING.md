@@ -45,8 +45,10 @@ Spring Boot démarre lui-même PostgreSQL avec Docker Compose (port `5433`), Fly
 curl http://localhost:8080/actuator/health
 ```
 
-Tant que la connexion n'existe pas, mettre `SECURITE_OUVERTE=true` dans `.env` pour appeler l'API depuis Postman ou
-le front. **Jamais sur le serveur.**
+Pour se connecter depuis le front, déclarer un compte dans `COMPTES_PROVISOIRES` (format dans `.env.example`), puis
+redémarrer le back. Avec l'identifiant `demo.import` ou `demo.lancement`, ce compte ouvre les données des profils
+`demo-uc2` et `demo-uc7`. Pour le profil `demo`, ou pour appeler l'API depuis Postman sans session, mettre
+`SECURITE_OUVERTE=true` dans `.env`. **Jamais sur le serveur.**
 
 ## 3. Tests
 

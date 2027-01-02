@@ -24,6 +24,19 @@ Les règles marquées **(à valider)** sont des propositions de l'équipe qui at
 Les objets du domaine sont des classes Java simples (records pour les objets valeur). Les entités JPA vivent dans
 `infrastructure/persistance` et sont converties vers ou depuis le domaine par l'adaptateur du dépôt.
 
+### S'authentifier (UC1)
+
+- Ordre : identifiant normalisé (espaces, majuscules), limite de tentatives, vérification par le port
+  `AnnuaireComptes`, ouverture de la session, action sensible `connexion`.
+- Limite : 5 échecs de suite bloquent l'identifiant 15 minutes après le dernier ; une réussite remet le compteur à zéro
+  *(à valider)*. La tentative est comptée **avant** la vérification, pour que des essais simultanés ne dépassent pas la
+  limite. Un identifiant inconnu est bloqué comme les autres.
+- Un compte inconnu et un mot de passe faux donnent la même réponse, dans un temps comparable : rien ne révèle quels
+  comptes existent. Les refus sont tracés dans les logs (`connexion_refusee`, `connexion_bloquee`) sans l'identifiant.
+- Un administrateur se connecte et lit son profil, mais n'ouvre pas l'espace enseignant.
+- Comptes provisoires (`COMPTES_PROVISOIRES`) en attendant l'annuaire : il manque l'attribut ou le groupe LDAP qui
+  distingue un enseignant d'un étudiant *(à valider avec M. Groff)*.
+
 ### Importer un cours (UC2)
 
 - Ordre : titre, écriture dans un fichier temporaire (taille réelle et SHA-256), analyse du PDF, doublon, rangement,

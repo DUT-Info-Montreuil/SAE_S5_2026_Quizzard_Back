@@ -32,6 +32,11 @@ final class ClientStompDeTest {
 
     /** Ouvre la connexion ; {@code jeton} nul = sans jeton. Ne lève rien si le serveur refuse : voir erreurs. */
     static ClientStompDeTest connecter(int port, String jeton) throws InterruptedException {
+        return connecter(port, jeton, null);
+    }
+
+    /** {@code cookie} : session de connexion d'un enseignant, envoyée à la poignée de main comme par le navigateur. */
+    static ClientStompDeTest connecter(int port, String jeton, String cookie) throws InterruptedException {
         ClientStompDeTest client = new ClientStompDeTest();
         WebSocketStompClient stomp = new WebSocketStompClient(new StandardWebSocketClient());
         // Octets bruts quel que soit le type (JSON compris) : le test lit et écrit le texte lui-même.
@@ -43,6 +48,9 @@ final class ClientStompDeTest {
         });
         WebSocketHttpHeaders http = new WebSocketHttpHeaders();
         http.setOrigin("http://localhost:5173");
+        if (cookie != null) {
+            http.add(WebSocketHttpHeaders.COOKIE, cookie);
+        }
         StompHeaders connect = new StompHeaders();
         if (jeton != null) {
             connect.add("X-Jeton-Participant", jeton);
